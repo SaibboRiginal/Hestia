@@ -4,7 +4,7 @@
  * <wardrobe-outfit-builder> — pick pieces (tap = added in its usual slot), change slot, name it, save.
  */
 import { HestiaElement, css, html, nothing, plural, talkStyles, tr } from '@hestia/webui-sdk';
-import { API, Meta, seasonIcon, WardrobeElement, call, dayLabel, dots, img, localDay, norm, photo, relDays, vocabOptions, wardrobeStyles } from './util';
+import { API, Meta, branded, named, open, seasonIcon, WardrobeElement, call, dayLabel, dots, img, localDay, norm, photo, relDays, vocabOptions, wardrobeStyles } from './util';
 import { listed } from './lists';
 
 /** 2×2 collage of the pieces when the outfit has no photo of its own. */
@@ -59,12 +59,12 @@ export class WardrobeOutfitBuilder extends HestiaElement {
     const sel = [...this.slots].sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot));
     let list = this.pieces || [];
     if (this.slotTab) list = list.filter(p => (p.kind === 'accessory' ? 'accessory' : p.kind === 'shoes' ? 'shoes' : p.slot) === this.slotTab);
-    if (this.q) { const w = norm(this.q).split(/\s+/).filter(Boolean); list = list.filter(p => w.every(x => norm(`${p.name} ${p.category_label} ${p.subcategory_label} ${(p.colors || []).map((c: any) => c.name).join(' ')}`).includes(x))); }
+    if (this.q) { const w = norm(this.q).split(/\s+/).filter(Boolean); list = list.filter(p => w.every(x => norm(`${named(p)} ${p.category_label} ${p.subcategory_label} ${(p.colors || []).map((c: any) => c.name).join(' ')}`).includes(x))); }
     return html`<div class="col" style="gap:12px">
       <input class="in" placeholder=${tr("Name (empty = from the items)")} .value=${this.nm} @input=${(e: any) => (this.nm = e.target.value)}>
       <div class="sel">${sel.length ? sel.map(s => { const p = byId.get(s.piece_id); return html`<div class="srow">
           <span class="thumb">${img(this.host, p?.photos?.[0], p?.name || '')}</span>
-          <span class="grow truncate">${p?.name || '…'}</span>
+          <span class="grow truncate">${p ? branded(p) : '…'}</span>
           <select class="in" @change=${(e: any) => (this.slots = this.slots.map(x => x.piece_id === s.piece_id ? { ...x, slot: e.target.value } : x))}>
             ${Object.entries(m?.slots || {}).map(([k, v]) => html`<option value=${k} ?selected=${s.slot === k}>${v}</option>`)}</select>
           <hxk-button size="sm" variant="ghost" icon="x" @click=${() => (this.slots = this.slots.filter(x => x.piece_id !== s.piece_id))}></hxk-button></div>`; })
@@ -78,7 +78,7 @@ export class WardrobeOutfitBuilder extends HestiaElement {
           <div class="ph">${img(this.host, p.photos?.[0], p.name)}</div>
           ${this.slots.some(s => s.piece_id === p.id) ? html`<span class="check"><hxk-icon name="check" size="14"></hxk-icon></span>` : nothing}
           ${p.status !== 'active' ? html`<hxk-badge class="badge" tone="info">${p.status_label}</hxk-badge>` : nothing}
-          <div class="tx"><span class="nm">${p.name}</span></div></div>`)}
+          <div class="tx">${branded(p)}</div></div>`)}
         ${list.length ? nothing : html`<div class="empty">${tr("No item here.")}</div>`}</div>`}
       <div class="row"><hxk-button variant="primary" icon="check" @click=${() => this.save()}>${tr("Save outfit")}</hxk-button>
         <hxk-button variant="ghost" @click=${() => this.dispatchEvent(new CustomEvent('cancel', { bubbles: true, composed: true }))}>${tr("Cancel")}</hxk-button></div>
@@ -86,8 +86,8 @@ export class WardrobeOutfitBuilder extends HestiaElement {
   }
 }
 
-async function markWorn(host: any, o: any, day = '', after?: () => void) {
-  const r = await call(host, 'POST', `/outfits/${o.id}/worn`, day ? { date: day } : {});
+async function markWorn(host: any, o: any, day = '', after?: () => void, pieces?: string[]) {
+  const r = await call(host, 'POST', `/outfits/${o.id}/worn`, { ...(day ? { date: day } : {}), ...(pieces ? { piece_ids: pieces } : {}) });
   if (!r.ok) return;
   const w = r.data;
   if (w.already) { host.toast(tr("«{0}» is already recorded {1}", o.name, day ? tr('that day') : tr('today')), 'info'); return; }
@@ -144,20 +144,23 @@ export class WardrobeOutfits extends WardrobeElement {
             .map(([k, v]) => html`<option value=${k} ?selected=${this.f.sort === k}>${v}</option>`)}</select>
       </div>
       ${items === undefined ? html`<hxk-state kind="loading"></hxk-state>` : !items.length ? html`<hxk-empty icon="shirt" heading=${tr("No outfit yet")} example=${tr("Put together an outfit for a dinner out")}>${tr("Create one from «New outfit», from «What should I wear» or by selecting items in the Wardrobe.")}</hxk-empty>` : html`
-        <div class="tiles">${items.map(o => html`<div class="tile" @click=${() => this.host.navigate('outfit/' + o.id)}>
+        <div class="tiles">${items.map(o => html`<a class="tile" href=${this.host.link('outfit/' + o.id)} @click=${open(this.host, 'outfit/' + o.id)}>
           <div class="ph">${collage(this.host, o, 'medium')}</div>
           ${o.favorite ? html`<span class="fav"><hxk-icon name="star" size=${13} tone="warning"></hxk-icon></span>` : nothing}
           ${!o.complete ? html`<hxk-badge class="badge" tone="warning">${tr("to review")}</hxk-badge>` : !o.available ? html`<hxk-badge class="badge" tone="info">${tr("not available")}</hxk-badge>` : nothing}
           <hxk-button class="today" size="sm" variant=${o.last_worn === today ? 'primary' : 'default'} icon="check" title=${tr("Worn today")}
-            @click=${(e: Event) => { e.stopPropagation(); markWorn(this.host, o, '', () => this.load()); }}>${o.last_worn === today ? tr('Today') : ''}</hxk-button>
+            @click=${(e: Event) => { e.stopPropagation(); e.preventDefault(); markWorn(this.host, o, '', () => this.load()); }}>${o.last_worn === today ? tr('Today') : ''}</hxk-button>
           <div class="tx"><span class="nm">${o.name}</span><span class="small muted truncate">${plural(o.pieces.length, 'garment', 'garments')}${o.last_worn ? ' · ' + relDays(o.last_worn) : ''}</span></div>
-        </div>`)}</div>`}
+        </a>`)}</div>`}
     </div>`;
   }
 }
 
 export class WardrobeOutfit extends WardrobeElement {
-  static properties = { ...WardrobeElement.properties, o: { state: true }, editing: { state: true }, day: { state: true }, busy: { state: true } };
+  static properties = { ...WardrobeElement.properties, o: { state: true }, editing: { state: true }, day: { state: true }, busy: { state: true },
+                        swap: { state: true }, or: { state: true }, all: { state: true } };
+  /** `swap`: what is worn today in the place of an item; `or`: the item whose alternatives are being chosen (`*` = still to say which). */
+  declare swap: Record<string, string>; declare or: string; declare all: any[] | undefined;
   declare o: any; declare editing: boolean; declare day: string; declare busy: string;
   static styles = [...WardrobeElement.styles, wardrobeStyles, talkStyles, css`
     .split { display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -171,10 +174,13 @@ export class WardrobeOutfit extends WardrobeElement {
     .bars i { width: 7px; height: calc(6px + var(--n) * 3px); border-radius: 3px; background: var(--surface-3); } .bars [aria-pressed=true] i { background: var(--accent); }
     .deg { display: block; font-size: 19px; line-height: 26px; margin-bottom: 4px; color: var(--text); white-space: nowrap; }
     .need { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 10px; margin-bottom: 15px; }
-    .need button { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; min-width: 0; }
+    .need > div { min-width: 0; } .need .need1 { display: block; }
+    .ors { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-top: 6px; font-size: 12px; color: var(--text-3); }
+    .ors button { width: var(--tap, 38px); height: var(--tap, 38px); padding: 0; border: 2px solid transparent; border-radius: 11px; overflow: hidden; background: var(--surface-2); color: var(--text-2); cursor: pointer; display: grid; place-items: center; }
+    .ors button[aria-pressed=true] { border-color: var(--accent); }
     .need .ph { display: grid; place-items: center; aspect-ratio: 1; border-radius: 15px; overflow: hidden; background: var(--surface-2); color: var(--text-3); }
-    .need img { width: 100%; height: 100%; object-fit: cover; } .need button:hover .ph { box-shadow: 0 0 0 2px var(--accent); }
-    .need b { display: block; font-size: 13px; font-weight: 600; line-height: 1.25; margin-top: 7px; overflow-wrap: anywhere; } small { color: var(--text-3); font-size: 12px; }
+    .need img { width: 100%; height: 100%; object-fit: cover; } .need1:hover .ph { box-shadow: 0 0 0 2px var(--accent); }
+    .need .br, .need .nm { display: block; font-size: 13px; line-height: 1.25; margin-top: 7px; overflow-wrap: anywhere; } .need .br { font-weight: 700; } .need .br + .nm { margin-top: 1px; } small { color: var(--text-3); font-size: 12px; }
     .near { display: flex; align-items: center; gap: 13px; padding: 9px 14px 9px 9px; font: inherit; color: inherit; text-align: left; cursor: pointer; } .near:hover { border-color: var(--border-strong); }
     .near .thumb { width: 58px; height: 74px; border-radius: 13px; } .near b, .near small { display: block; } .near b { font-size: 14.5px; font-weight: 600; }
     summary { cursor: pointer; font-weight: 600; } .more { display: flex; flex-direction: column; gap: 14px; padding-top: 14px; }
@@ -186,7 +192,7 @@ export class WardrobeOutfit extends WardrobeElement {
     .photos img { width: 100%; height: 100%; object-fit: cover; }
     .photos button.x { position: absolute; top: 4px; right: 4px; border: none; border-radius: 50%; width: 22px; height: 22px; background: var(--overlay); color: #fff; cursor: pointer; }
   `];
-  constructor() { super(); this.o = undefined; this.editing = false; this.day = ''; this.busy = ''; }
+  constructor() { super(); this.o = undefined; this.editing = false; this.day = ''; this.busy = ''; this.swap = {}; this.or = ''; this.all = undefined; }
   protected async load() {
     const id = this.ctx?.params?.id;
     if (!id) return;
@@ -214,6 +220,40 @@ export class WardrobeOutfit extends WardrobeElement {
     const r = await call(this.host, 'DELETE', `/outfits/${this.o.id}/photos/${id}`);
     if (r.ok) this.o = { ...this.o, ...r.data.item };
   }
+  /** What is on today: the items, each with the one chosen in its place. */
+  private get worn(): string[] | undefined {
+    return Object.values(this.swap).some(Boolean) ? this.o.pieces.map((p: any) => this.swap[p.id] || p.id) : undefined;
+  }
+  private async openOr(id: string) {
+    this.or = this.or === id ? '' : id;
+    if (this.or && !this.all) { const r = await listed(this.host, 'pieces', { status: 'active,laundry,lent,stored', limit: 1000, sort: 'name' }); this.all = r.ok ? r.data.items : []; }
+  }
+  private async setOr(place: string, piece: any, remove: boolean) {
+    const r = await call(this.host, 'POST', `/outfits/${this.o.id}/alternatives`, { for: place, piece_id: piece.id, remove });
+    if (r.ok) { this.o = r.data; if (this.swap[place] === piece.id) this.swap = {}; }
+  }
+  private need(p: any) {
+    const on = p.alternatives?.find((a: any) => a.id === this.swap[p.id]) || p;
+    const state = !on.available ? this.m?.statuses[on.status] || on.status : on.to_wash ? tr('To wash') : p.slot_label;
+    return html`<div><a class="need1" href=${this.host.link('items/' + on.id)} @click=${open(this.host, 'items/' + on.id)}><span class="ph">${img(this.host, on.photo, '')}</span>${branded(on)}<small>${state}</small></a>
+      <div class="ors">${p.alternatives?.length ? html`${[p, ...p.alternatives].map((a: any) => html`<button aria-pressed=${a.id === on.id} title=${named(a)} aria-label=${tr('Wear {0}', named(a))}
+          @click=${() => (this.swap = { ...this.swap, [p.id]: a.id === p.id ? '' : a.id })}>${img(this.host, a.photo, '')}</button>`)}` : nothing}
+        ${this.or ? html`<button title=${tr('What else goes here')} aria-label=${tr('What else goes here')} aria-pressed=${this.or === p.id} @click=${() => this.openOr(p.id)}><hxk-icon name="plus" size="15"></hxk-icon></button>` : nothing}</div></div>`;
+  }
+  private orList() {
+    const p = this.o.pieces.find((x: any) => x.id === this.or);
+    if (this.or === '*') return html`<span class="small muted">${tr('Press + under an item and choose what can take its place.')}</span>`;
+    if (!p) return nothing;
+    const mine = new Set(this.o.pieces.map((x: any) => x.id)), chosen = new Set((p.alternatives || []).map((a: any) => a.id));
+    const like = this.all?.find(x => x.id === p.id);
+    const list = (this.all || []).filter(x => !mine.has(x.id) && (like ? (x.kind === like.kind && (x.kind === 'accessory' ? x.subcategory === like.subcategory : x.slot === like.slot)) : true))
+      .sort((a, b) => Number(chosen.has(b.id)) - Number(chosen.has(a.id)) || Number(b.subcategory === like?.subcategory) - Number(a.subcategory === like?.subcategory));
+    return html`<div class="col" style="gap:8px"><div class="between"><b>${tr('Instead of {0}', named(p))}</b><hxk-button size="sm" variant="primary" icon="check" @click=${() => (this.or = '')}>${tr('Done')}</hxk-button></div>
+      ${this.all === undefined ? html`<hxk-state kind="loading"></hxk-state>` : html`<div class="tiles" style="--tile:110px;max-height:380px;overflow:auto;padding:2px">${list.map(x => html`
+        <button class="tile" style="padding:0;font:inherit;text-align:left" aria-pressed=${chosen.has(x.id)} data-sel=${chosen.has(x.id)} @click=${() => this.setOr(p.id, x, chosen.has(x.id))}><div class="ph">${img(this.host, x.photos?.[0], '')}</div>
+          ${chosen.has(x.id) ? html`<span class="check"><hxk-icon name="check" size="14"></hxk-icon></span>` : nothing}<div class="tx">${branded(x)}</div></button>`)}
+        ${list.length ? nothing : html`<div class="empty">${tr("No item here.")}</div>`}</div>`}</div>`;
+  }
   private async drop(hard: boolean) {
     const ok = await this.host.confirm(hard ? tr('Delete outfit') : tr('Archive outfit'), hard ? tr("alt::«{0}» is deleted (the items stay).", this.o.name) : tr("«{0}» leaves the list but stays in the history.", this.o.name),
       { label: hard ? tr('Delete') : tr('f::Archive'), danger: hard });
@@ -226,7 +266,7 @@ export class WardrobeOutfit extends WardrobeElement {
     if (o === undefined) return html`<div class="page"><hxk-state kind="loading"></hxk-state></div>`;
     if (o === null) return html`<div class="page"><hxk-state kind="empty" text=${tr("Outfit not found.")}></hxk-state></div>`;
     const wornToday = o.last_worn === localDay(), w = o.weather || {}, look = o.look || {};
-    const worn = o.wear_count ? tr("recorded {0} times · last {1}", o.wear_count, relDays(o.last_worn)) : '';
+    const worn = o.wear_count ? `${plural(o.wear_count, 'time worn', 'times worn')} · ${tr('last {0}', relDays(o.last_worn))}` : '';
     return html`<div class="page">
       <hxk-hero kicker=${[tr('Wardrobe'), ...(o.seasons?.length < 4 ? o.seasons.map((k: string) => m?.seasons[k]) : [])].join(' · ')} heading=${o.name}
         sub=${!o.complete ? tr("Some items are no longer there or were given away: edit the items of the outfit.") : worn}>
@@ -245,10 +285,10 @@ export class WardrobeOutfit extends WardrobeElement {
           ${this.editing ? html`<div class="card"><wardrobe-outfit-builder .host=${this.host} .ctx=${this.ctx} .meta=${m} .value=${o.slots} name=${o.name}
               @save=${async (e: CustomEvent) => { if (await this.patch(e.detail, tr('Saved'))) this.editing = false; }} @cancel=${() => (this.editing = false)}></wardrobe-outfit-builder></div>` : html`
             <div class="card"><h2>${tr('What you need')}</h2>
-              <div class="need">${o.pieces.map((p: any) => html`<button title=${tr('Every outfit with «{0}»', p.name)} @click=${() => this.host.navigate('start', { piece: p.id })}>
-                <span class="ph">${img(this.host, p.photo, '')}</span><b>${p.name}</b><small>${p.available ? p.slot_label : m?.statuses[p.status] || p.status}</small></button>`)}</div>
-              <div class="row wrap"><hxk-button variant=${wornToday ? 'default' : 'primary'} icon="check" @click=${() => markWorn(this.host, o, '', () => this.load())}>${wornToday ? tr('Worn today') : tr("I'll wear this")}</hxk-button>
-                <hxk-button @click=${() => (this.editing = true)}>${tr('Change an item')}</hxk-button></div></div>`}
+              <div class="need">${o.pieces.map((p: any) => this.need(p))}</div>${this.orList()}
+              <div class="row wrap"><hxk-button variant=${wornToday ? 'default' : 'primary'} icon="check" @click=${() => markWorn(this.host, o, '', () => this.load(), this.worn)}>${wornToday ? tr('Worn today') : tr("I'll wear this")}</hxk-button>
+                <hxk-button @click=${() => (this.editing = true)}>${tr('Change an item')}</hxk-button>
+                <hxk-button variant="ghost" icon="plus" @click=${() => (this.or ? (this.or = '') : void this.openOr('*'))}>${tr('Add an alternative')}</hxk-button></div></div>`}
           <div class="card"><h2>${tr('When to wear it')}</h2><div class="chips">${vocabOptions(m, 'occasion').map(v => html`<button class="chip" aria-pressed=${(o.occasions || []).includes(v.key)} @click=${() => this.toggle('occasions', v.key)}>${v.label}</button>`)}</div></div>
           ${(o.near || []).map((n: any) => html`<button class="card near" @click=${() => this.host.navigate('outfit/' + n.id)}>
             <span class="thumb">${n.cover ? html`<img src=${photo(this.host, n.cover)} alt="">` : html`<hxk-icon name="shirt"></hxk-icon>`}</span>

@@ -1194,6 +1194,9 @@
  "wardrobe_summary": {
   "summary": "Wardrobe at a glance: how many items/outfits, style, in the laundry, forgotten, last outfit worn, goal."
  },
+ "wardrobe_washed": {
+  "summary": "Marks one or more items as washed, or everything that is to wash."
+ },
  "wardrobe_update": {
   "summary": "Changes an item: status, favorite, location or other fields in changes."
  },

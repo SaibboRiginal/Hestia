@@ -10,14 +10,15 @@
 ## Responsibility
 
 - Owns the wardrobe: pieces (kind garment | shoes | accessory, category/subcategory, colours, pattern, materials,
-  size, fit, seasons, styles, occasions, warmth/formality 1–5, rain, care, purchase, status, location, photos),
+  size, measures in cm, fit, seasons, styles, occasions, warmth/formality 1–5, rain, care, purchase with the link of the shop,
+  prices seen in the shop, the item it replaces, status, location, photos),
   outfits (pieces by slot base/top/mid/outer/bottom/onepiece/shoes/accessory, occasions, styles, seasons, rating,
   favourite, worn photos), «Worn» marks, collections (capsule, packing list, shopping list) and the user's own
   vocabularies (categories with default slot, styles, occasions, colours with hex, patterns, fits, places).
   Styles and occasions typed as labels («Office», «Formal», from chat or the UI) are stored as their vocabulary
   key (`office`, `formal`); unknown words stay free tags. Suggestions and packing map them the same way.
 - Status is the daily tool: Nell'armadio · In lavanderia · Prestato · Messo via · Da riparare · Da donare · Donato ·
-  Venduto · Desiderato · Archiviato. Only «In the wardrobe» pieces are suggested.
+  Venduto · Rimandato indietro · Desiderato · Archiviato. Only «In the wardrobe» pieces are suggested.
 - «Worn» is **occasional**, never assumed daily: usage numbers (most worn, cost per wear, forgotten) are hints.
   Optional goal `wardrobe.tracking.goal_times` per day/week/month; one mark per outfit per day.
 - «What should I wear» is deterministic (no LLM): saved outfits + combinations generated from available pieces, filtered by
@@ -45,7 +46,7 @@
 - Tools (`wardrobe` domain via `module_tool_domains`, REST `/api/wardrobe/tools/<name>`): `wardrobe_summary`,
   `wardrobe_search`, `wardrobe_piece`, `wardrobe_add`, `wardrobe_update` (status: laundry, lent…),
   `wardrobe_outfits`, `wardrobe_create_outfit`, `wardrobe_suggest`, `wardrobe_log_worn`,
-  `wardrobe_stats`, `wardrobe_packing`, `wardrobe_delete`. Pieces and outfits are found by name.
+  `wardrobe_washed` (one, some or all clean again), `wardrobe_stats`, `wardrobe_packing`, `wardrobe_delete`. Pieces and outfits are found by name.
 - **Weather**: `wardrobe_suggest` and `wardrobe_packing` take `place`; when temperature/rain are left empty they use
   the Hecate forecast (today, or the trip dates; max temperature, rainy days) through `hestia_common.weather_client`.
   The UI rain toggle is three-state (sì / no / «Use the forecast») and shows the forecast line used.
@@ -109,7 +110,7 @@ week start (weekly goal) are the personal settings `themis.personal.*`.
 
 See `Hestia-Swagger/swagger.yml` tag *Wardrobe*. Groups: meta, vocabularies, pieces (+bulk, photos, cover),
 files/{photo_id} (`{mime, data_b64}`), outfits (+photos, worn), wears, suggest (+save), stats, summary,
-collections (+packing, check), describe-photo, attachments, export/import (JSON), quick (Home chips), reminder/check,
+collections (+packing, check), describe-photo, from-link, pieces/{id}/read-link, links (+read), attachments, export/import (JSON), quick (Home chips), reminder/check,
 reminder/skip, review/run, signals/run.
 
 ## Photo sent in chat («aggiungi al guardaroba»)
@@ -136,6 +137,35 @@ Reminder rows are never exported. Settings travel through Themis.
 ## Tests
 
 `python -m pytest -q -m "unit or api or format" Hestia-Wardrobe/tests` (fake Hub with Archive store and blobs in memory).
+
+## An item from the link of a shop (2027-01-01, dossier `docs/work/2027-01-01-wardrobe-items-and-links` §3.2)
+
+- «Add» → «Paste the link of the shop» (any shop), `wardrobe_add` with `link` from the chat and Telegram, «Read the shop page» on an item.
+- Atlas opens the page in the owner's browser (`/api/fetch/html` with `pictures`); `hestia_common/product_page.py` reads what the page
+  declares (JSON-LD, meta, title); `app/core/shop.py` finds materials with their percentages, degrees and what the label forbids; Oracle
+  (use case `wardrobe.link`) chooses category, colours and style among the owner's lists. What the page declares wins over the model.
+  Oracle away → words of the page (`wardrobe.also.<category>` in `words.json`: «maglietta», «pullover»…).
+- A maker that sells on its own site seldom writes the brand: it is taken from the title when it is also the name of the site.
+- Nothing filled by the owner is overwritten. The form saves nothing by itself; the price of the shop goes in `prices`, never in what was paid.
+- Page not read because the computer that opens pages is off: the link is kept and the agenda job `wardrobe.links` (daily 12:30) reads it.
+  A page gone or a shop that refuses is told as such and not tried again every day. Items «Wished for» get their price once a week.
+
+## Clean, worn, to wash (2027-01-01, same dossier §3.3)
+
+- `app/core/wash.py`: an item is used once for every «Worn» mark after its last wash; at its limit it is «To wash». Limits: the item's own
+  `wash_after`, else its category's (page «Categories, colours and more»), else `TIMES` (shirt 1, jeans 6…); 0 = never asked. Nothing is
+  guessed from the calendar: an item never marked stays clean; marks older than 30 days without a wash on record do not count.
+- «Washed» on the item, «All washed» on the filter «To wash», the home widget, and `wardrobe_washed` from the chat and Telegram; each can be
+  undone. Leaving «In the laundry» for «In the wardrobe» is a wash too. What is to wash is still suggested, after the rest, with the reason.
+
+## Items in the place of others, brand first (2027-01-01, same dossier §3.4 and §3.5)
+
+- An outfit keeps `alternatives [{for, piece_id}]`: the page shows them under the item, a tap says which one is worn and «I'll wear this»
+  marks that one. The item in the place of another counts that outfit as its own (`instead_of`).
+- An item in no outfit whose same brand and model exists in another colour shows the outfits of that one (`twins`) with «Put it here too».
+- Everywhere an item is named with its brand first, then the description, and is a real link: a tap opens it, a long press or the middle
+  button opens it in another tab.
+- «Vocabularies» is now «Categories, colours and more», opened from «All items» and out of the side bar; «Suitcases and lists» says what it is for.
 
 ## Telegram card (`display`)
 Tools `wardrobe_summary` and `wardrobe_suggest` return a `display` card: the summary lines with laundry and forgotten pieces; outfit ideas (pieces and the first reason) with one «Metto …» button per idea (`wardrobe_log_worn` with the outfit or its pieces) and «More ideas». Built with `hestia_common.display`; Hestia-MCP keeps it only for Telegram (docs/work/2026-10-23-telegram-from-scratch §6).

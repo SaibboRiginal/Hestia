@@ -1191,6 +1191,9 @@
  "wardrobe_summary": {
   "summary": "Guardaroba a colpo d'occhio: quanti capi/outfit, stile, in lavanderia, dimenticati, ultimo outfit indossato, obiettivo."
  },
+ "wardrobe_washed": {
+  "summary": "Segna come lavati uno o più capi, oppure tutti quelli da lavare"
+ },
  "wardrobe_update": {
   "summary": "Modifica un capo: status, favorite, location o altri campi in changes."
  },

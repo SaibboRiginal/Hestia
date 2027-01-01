@@ -3,8 +3,8 @@ import { kitStyles, tokens } from '../styles';
 import { tr } from '../i18n';
 
 /**
- * The one window over a page: modal on the computer, the whole screen on the phone. Event `close` (✕, Esc, a click
- * outside); the page sets `open`; `size` = lg, or photo for one picture as large as the screen. Buttons go in the slot «footer».
+ * The one window over a page: modal on the computer, on the phone it comes up from below and covers the whole screen. Event `close` (✕, Esc, a click
+ * outside, on the phone a pull down or Back); the page sets `open`; `size` = lg, or photo for one picture as large as the screen. Buttons go in the slot «footer».
  *
  *   <hxk-dialog ?open=${this.asking} heading=${tr('What I look for')} @close=${() => (this.asking = false)}>
  *     … <hxk-button slot="footer" variant="primary" …>${tr('Save')}</hxk-button>
@@ -28,18 +28,49 @@ export class HxkDialog extends LitElement {
     .x:hover { background: var(--surface-2); color: var(--text); }
     .body { padding: 4px 20px 16px; overflow: auto; flex: 1; min-height: 0; }
     footer { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid var(--border); }
-    @media (max-width: 600px) { .bd { padding: 0; } .dlg { width: 100% !important; height: 100dvh; max-height: none; border-radius: 0; } }
+    @media (max-width: 600px) { .bd { padding: 0; } .dlg { width: 100% !important; height: 100dvh; max-height: none; border-radius: 0; animation: up .24s cubic-bezier(.2,.8,.2,1); }
+      .dlg.back { transition: transform .2s ease-out; } .body { overscroll-behavior: contain; }
+      .dlg::before { content: ''; flex: none; width: 40px; height: 4px; margin: 8px auto -4px; border-radius: 2px; background: var(--border-strong); } }
+    @keyframes up { from { transform: translateY(100%); } }
+    @media (prefers-reduced-motion: reduce) { .dlg { animation: none !important; transition: none !important; } }
   `];
   constructor() { super(); this.open = false; this.heading = ''; this.size = 'md'; }
   private esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && this.open && !document.querySelector('hx-modal dialog[open]')) { e.stopPropagation(); this.close(); } };
   connectedCallback() { super.connectedCallback(); document.addEventListener('keydown', this.esc, true); }
   disconnectedCallback() { super.disconnectedCallback(); document.removeEventListener('keydown', this.esc, true); }
+  /** The phone: pulled down from its top, or from content that is not scrolled, the window follows the finger and closes. */
+  private pull = { x: 0, y: 0, at: 0, on: false, off: true };
+  private start = (e: TouchEvent) => {
+    const t = e.touches[0];
+    const held = e.composedPath().some(n => n instanceof Element && (n.scrollTop > 0 || n.matches('input[type=range], canvas, [data-drag]')));
+    this.pull = { x: t.clientX, y: t.clientY, at: e.timeStamp, on: false, off: held || e.touches.length > 1 || !matchMedia('(max-width: 600px)').matches };
+  };
+  private move = (e: TouchEvent) => {
+    const p = this.pull, t = e.touches[0], down = t.clientY - p.y;
+    if (p.off) return;
+    if (!p.on) {
+      if (Math.abs(t.clientX - p.x) > 8 || down < -4 || e.touches.length > 1) { p.off = true; return; }
+      if (down < 8) return;
+      p.on = true;
+    }
+    if (e.cancelable) e.preventDefault();
+    const d = e.currentTarget as HTMLElement; d.classList.remove('back'); d.style.transform = `translateY(${Math.max(0, down)}px)`;
+  };
+  private end = (e: TouchEvent) => {
+    const p = this.pull, d = e.currentTarget as HTMLElement;
+    if (!p.on) return;
+    p.on = false;
+    const down = e.changedTouches[0].clientY - p.y, shut = e.type === 'touchend' && (down > 140 || (down > 40 && down / (e.timeStamp - p.at) > .6));
+    d.classList.add('back'); d.style.transform = shut ? 'translateY(100%)' : '';
+    // The page may keep it open (something not saved): then it comes back up.
+    if (shut) setTimeout(() => { this.close(); setTimeout(() => { if (this.open) d.style.transform = ''; }, 60); }, 180);
+  };
   private close() { this.dispatchEvent(new CustomEvent('close')); }
   render() {
     if (!this.open) return nothing;
-    return html`<dialog class="bd" aria-label=${this.heading} @cancel=${(e: Event) => { e.preventDefault(); this.close(); }}
+    return html`<dialog class="bd" aria-label=${this.heading} @cancel=${(e: Event) => { e.preventDefault(); this.close(); }} @close=${(e: Event) => { if (e.target === e.currentTarget && this.open) this.close(); }}
         @mousedown=${(e: Event) => { if (e.target === e.currentTarget) this.close(); }}>
-      <div class="dlg" aria-label=${this.heading}>
+      <div class="dlg" aria-label=${this.heading} @touchstart=${this.start} @touchmove=${this.move} @touchend=${this.end} @touchcancel=${this.end}>
         <header><h2>${this.heading}</h2><button class="x" aria-label=${tr("Close")} @click=${this.close}><hxk-icon name="x" size="18"></hxk-icon></button></header>
         <div class="body"><slot></slot></div>
         ${this.querySelector('[slot=footer]') ? html`<footer><slot name="footer"></slot></footer>` : nothing}

@@ -3,7 +3,7 @@
  * sideways and says «I wear this». Already dressed: what is on, and the way back.
  */
 import { css, html, nothing, talkStyles, tapStyles, tr } from '@hestia/webui-sdk';
-import { API, WardrobeElement, call, img, localDay, photo, wardrobeStyles } from './util';
+import { API, WardrobeElement, call, img, localDay, photo, wardrobeStyles, named } from './util';
 
 export class WardrobeDress extends WardrobeElement {
   static properties = { ...WardrobeElement.properties, d: { state: true }, busy: { state: true }, other: { state: true } };
@@ -31,7 +31,7 @@ export class WardrobeDress extends WardrobeElement {
       if (gone) { if (worn && String(worn.id) === decodeURIComponent(gone)) worn = null; continue; }
       if (w.method !== 'POST' || !w.path.endsWith('/wears') || new Date(w.at).toDateString() !== new Date().toDateString()) continue;
       const i = this.d.items.find((x: any) => b.outfit_id ? x.outfit_id === b.outfit_id : b.piece_ids && !x.outfit_id && x.slots.map((s: any) => s.piece_id).join() === b.piece_ids.join());
-      if (i) worn = { photo: i.photo, pieces: i.pieces, outfit_id: i.outfit_id, outfit_name: i.saved ? i.name : '', label: (i.pieces ?? []).map((p: any) => p.name).join(', ') };
+      if (i) worn = { photo: i.photo, pieces: i.pieces, outfit_id: i.outfit_id, outfit_name: i.saved ? i.name : '', label: (i.pieces ?? []).map(named).join(', ') };
     }
     return { ...this.d, worn };
   }
@@ -63,7 +63,7 @@ export class WardrobeDress extends WardrobeElement {
           <div class="col"><div><span class="ok"><hxk-icon name="check-circle" size="20"></hxk-icon>${tr('Today you wear')}</span><b>${on.outfit_name || String(on.label || '')}</b></div>
             <button class="tap" @click=${() => (this.other = true)}>${tr('I changed')}</button><button class="tap" ?hidden=${!on.id} @click=${() => this.off(on.id)}>${tr('I am not wearing it')}</button></div></div>`
         : html`${this.ways()}${n ? html`<div class="row3">${d.items.map((i: any, k: number) => html`<article class="idea"><button class="ph" aria-label=${tr('Open')} @click=${() => this.open(i)}>${this.picture(i)}</button>
-            <div class="in2"><span><b>${i.saved ? i.name : tr('Idea {0}', k + 1)}</b><small>${i.saved ? (i.reasons ?? []).slice(0, 2).join(' · ') : i.pieces.map((p: any) => p.name).join(', ')}</small></span>
+            <div class="in2"><span><b>${i.saved ? i.name : tr('Idea {0}', k + 1)}</b><small>${i.saved ? (i.reasons ?? []).slice(0, 2).join(' · ') : i.pieces.map(named).join(', ')}</small></span>
               <button class="tap main" ?disabled=${!!this.busy} @click=${() => this.wear(i)}>${this.busy === i.key ? tr('One moment…') : tr('I wear this')}</button></div></article>`)}</div>`
           : html`<div class="big"><button class="tap main" @click=${() => this.host.navigate('pieces', { new: '1' })}>${tr('Add items')}</button><button class="tap" @click=${() => this.host.navigate('what-to-wear')}>${tr('Choose the occasion')}</button></div>`}`}
       <hxk-say placeholder=${tr('Tonight I eat out and it is 6 degrees…')} .hints=${{ page: 'get dressed' }}></hxk-say></div>`;

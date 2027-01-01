@@ -52,7 +52,8 @@ export class WardrobeVocab extends WardrobeElement {
     const rows = this.rows;
     const isCat = this.tab === 'category';
     return html`<div class="page">
-      <hxk-page-head heading=${tr("Vocabularies")} sub=${tr("Your lists: rename, hide or add items.")} ask=${tr("Vocabularies")}></hxk-page-head>
+      <hxk-page-head heading=${tr("Categories, colours and more")} sub=${tr("The words your clothes are sorted with: rename them, hide them or add your own.")} ask=${tr("Categories, colours and more")}>
+        <hxk-button variant="ghost" icon="chevron-left" @click=${() => this.host.navigate('pieces')}>${tr("All items")}</hxk-button></hxk-page-head>
       <div class="tabs">${Object.entries(NAMES).map(([k, v]) => html`<button class="chip soft" aria-pressed=${this.tab === k} @click=${() => this.setTab(k)}>${v}</button>`)}</div>
       <div class="card col">
         ${rows.map((r, i) => html`<div class="r ${isCat && r.parent ? 'sub' : ''} ${r.hidden ? 'hidden' : ''}">
@@ -60,6 +61,8 @@ export class WardrobeVocab extends WardrobeElement {
           <input class="in lab" placeholder=${tr("Name")} .value=${r.label} @input=${(e: any) => this.edit(i, 'label', e.target.value)}>
           ${isCat && !r.parent ? html`<select class="in" @change=${(e: any) => this.edit(i, 'kind', e.target.value)}>${Object.entries(m?.kinds || {}).map(([k, v]) => html`<option value=${k} ?selected=${r.kind === k}>${v}</option>`)}</select>` : nothing}
           ${isCat ? html`<select class="in" title=${tr("Position in the outfit")} @change=${(e: any) => this.edit(i, 'slot', e.target.value)}>${Object.entries(m?.slots || {}).map(([k, v]) => html`<option value=${k} ?selected=${r.slot === k}>${v}</option>`)}</select>` : nothing}
+          ${isCat ? html`<label class="small muted row" style="gap:5px">${tr("to wash after")}<select class="in" @change=${(e: any) => this.edit(i, 'wash_after', e.target.value)}>
+            <option value="" ?selected=${r.wash_after == null || r.wash_after === ''}>${tr('usual: {0}', m?.wash_times?.[r.key] ?? m?.wash_times?.[r.parent] ?? tr('never'))}</option><option value="0" ?selected=${String(r.wash_after) === '0'}>${tr("never")}</option>${[1, 2, 3, 4, 5, 6, 8, 10].map(n => html`<option value=${n} ?selected=${Number(r.wash_after) === n}>${n}</option>`)}</select></label>` : nothing}
           <hxk-button size="sm" variant="ghost" title=${tr("Move up")} @click=${() => this.move(i, -1)}>↑</hxk-button>
           <hxk-button size="sm" variant="ghost" title=${r.hidden ? tr('Show') : tr('Hide')} @click=${() => this.edit(i, 'hidden', !r.hidden)}>${r.hidden ? tr('Show') : tr('Hide')}</hxk-button>
           ${isCat && !r.parent ? html`<hxk-button size="sm" variant="ghost" icon="plus" title=${tr("Subcategory")} @click=${() => this.add(r.key)}></hxk-button>` : nothing}
