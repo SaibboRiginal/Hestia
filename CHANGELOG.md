@@ -4,12 +4,9 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2027-01-01
 
-<<<<<<< HEAD
 - Email: the page is new, with the real email drawn safely (no code, pictures of the sender only if you agree, a link that hides its address is told), a list and an email that scroll on their own, a pin to keep it beside, the whole screen on the phone; read, unread, archive and bin also in Gmail, several at once; what Hestia reads is marked read, what she could not read says why; «Purchases and parcels» puts together the emails of the same purchase; the last month is read the first time and nothing is skipped after an absence → `docs/work/2027-01-01-mail-and-expenses/` [ext-chat]
 - Expenses: one purchase is one expense on the day it was made, whatever emails tell of it; opening it shows the email it comes from, and Hestia understands by herself what it was; houses and deadlines open their email too → `docs/work/2027-01-01-mail-and-expenses/` [ext-chat]
-=======
 - The microphone works from every computer of the home: Hestia has a safe address (https) made by herself, switched on by the installer, trusted once with a file to open; an https set up by hand is taken over and who trusted it has nothing to do → `docs/work/2027-01-01-everything-from-the-page/` [ext-chat]
->>>>>>> origin/main
 - Models, memory and voice are one page, in the settings and in the guided setup: a window that succeeds says so and closes, a model is changed with one tap, Ollama removed comes back, a service without a key is skipped and says so, voices have readable names with the advised ones first, each key explains how to create it, a level per model, and «What it would have cost elsewhere» compares the pay-per-use services → `docs/work/2027-01-01-models-and-voice/` [ext-chat]
 - Wardrobe: what is clean and what is to wash (one tap when washed, a number of uses per category or item), items of an outfit that open with a tap or in another tab, the brand always first, items that can take the place of others in an outfit, and the same model in another colour shows its outfits; on the phone every window comes up from below and closes with a pull down → `docs/work/2027-01-01-wardrobe-items-and-links/` [ext-chat]
 - Wardrobe: a new item from the link of any shop (picture, brand, materials with their percentages, washing), to check before saving; items also keep the shop page, their measurements, the price over time, that they were sent back and what they replace → `docs/work/2027-01-01-wardrobe-items-and-links/` [ext-chat]
