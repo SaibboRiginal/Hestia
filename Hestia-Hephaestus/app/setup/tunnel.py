@@ -120,7 +120,7 @@ def status(client=None) -> dict[str, Any]:
         client = client or _client()
         box = _container(client)
     except Exception as exc:
-        return {"on": False, "url": "", "detail": tr("Docker does not answer: {0}", str(exc)[:80])}
+        return {"on": False, "url": "", "detail": tr("I can't read the state of the link: {0}", str(exc)[:80])}
     on = bool(box) and box.status == "running"
     url = address(client, box) if on else ""
     out = {"on": on, "url": url, "phase": "ready" if url else ("address" if on else "")}

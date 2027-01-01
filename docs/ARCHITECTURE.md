@@ -38,7 +38,9 @@ One line installs or repairs everything (prerequisites, `.env` with generated se
 / `Install-Hestia.cmd` on Windows (it must run both as a file and as text through `irm | iex`: ASCII only, no
 `[ValidateSet]` in `param`; CI tries both). Installer messages are in English by default and in Italian when the
 computer is (`T 'en' 'it'` / `$(t "en" "it")`, `--lang` / `-Lang` / `HESTIA_LANG`), and Hestia goes where the installer is launched (a Hestia folder as it is,
-otherwise `Hestia` inside it; a busy port names its holder and another Hestia's containers are stopped on the owner's yes; the image download shows each module as it arrives; no model is pulled before the setup, which downloads the picked one; no tag = local build, never a crash). Google: every owner types the OAuth client of their own Google app in its card; none ships in the images, `install.sh` on Linux (macOS on the simple path). Releases = tags `vX.Y.Z`:
+otherwise `Hestia` inside it; a busy port names its holder and another Hestia's containers are stopped on the owner's yes; the image download shows each module as it arrives; no model is pulled before the setup, which downloads the picked one; no tag = local build, never a crash). Google: every owner types the OAuth client of their own Google app in its card; none ships in the images, `install.sh` on Linux (macOS on the simple path). Releases = tags `vX.Y.Z`
+(`vX.Y.0` official, published by the owner; `vX.Y.1`, `.2` … an intermediate build made by CI after every merge on main
+that passes the tests, deleted when the next official version comes out, `tools/release/builds.py`; on ready-made images the «Updates» page also applies new container settings by itself):
 CI publishes every service image in `ghcr.io/saibboriginal/hestia` (`<service>-<version>`) and the installer pulls
 them through `docker-compose.images.yml`; without that override compose builds locally as always (development,
 Forge). After the install the WebUI opens the guided setup `/setup`: the only writer of secrets from a screen
@@ -459,7 +461,7 @@ with goals, what to do today, diary per body area, stats, shopping list (`selfca
 Wardrobe domain module (port 19017): pieces, accessories, outfits, deterministic «What should I wear» with reasons,
 status (laundry, lent…), occasional «Worn» marks with an optional goal, packing lists, stats. Rows in Archive
 `wardrobe-store`, photo bytes in Archive `blobs`; photo recognition only through Oracle; reminders through the agenda
-and Hermes (off by default). Items are clean, worn or to wash by their «Worn» marks; an outfit can hold items in the place of others. Details: `Hestia-Wardrobe/hestia-wardrobe.md`.
+and Hermes (off by default). Items are clean, worn or to wash by their «Worn» marks; an outfit can hold items in the place of others; categories are the owner's, each with its picture. Details: `Hestia-Wardrobe/hestia-wardrobe.md`.
 
 ### Hestia-Plutus 💶
 Expenses module «Expenses» (port 19020, domain `finance`, `finance_*` tools): transactions, categories and learned rules,
