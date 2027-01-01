@@ -304,6 +304,10 @@ Email domain module.
   subscriptions (`/api/email/subscriptions`, declared with `hestia_common.mail_client`), stores the full mail in
   Archive as a raw record under the subscriber's domain (durable, deduped), then rings the module
   (`POST route/<module>/<path> {owner, key, domain, count, reference_ids}`). Page «Email» shows subscriptions and dispatch log.
+- **Read marks:** a module that reads a mail says whether it read it well (`MailClient.read` → `POST /api/email/read`); only then the
+  mail is marked read in Gmail. One that could not be read stays unread with its reason. Archive and bin only on the owner's press.
+- **Mails of one purchase:** Iris joins them (`things`) and rings who asked for it; the expense (Plutus) is one, on the day of the purchase.
+- **Text and drawing of a mail** come from `hestia_common.mail_text` only: clean text for models, a page without scripts for people.
 
 Scope boundary:
 - Iris owns email-domain business logic (search, threading, send abstractions).

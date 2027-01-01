@@ -44,3 +44,4 @@ services:
     environment:
       - HECATE_KEY_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}           # temporary Google OAuth client, type "Desktop app"
       - HECATE_KEY_GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - GOOGLE_API_URL=${GOOGLE_API_URL:-}         # tools/cloud_test/fake_gmail.py; empty = Google's own

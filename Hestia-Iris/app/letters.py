@@ -5,6 +5,8 @@ modules already took care of, what can be read calmly.
   never copied here: it is read from the mailbox when the owner opens the mail.
 - The group comes from the subscriptions (a module knows its emails) and from Gmail's own labels; only what is left goes to
   the model, many mails per call, headers and first words only. No model → «From people» / «Notices», asked again later.
+- What was read well becomes read in the mailbox too (``reported``, ``settle_read``); what could not be read stays unread with
+  the reason, and so does the mail of a person until the owner opens it. Anything else changes only when the owner says so (``change``).
 - An answer is prepared when the owner opens a mail that waits, and leaves only when the owner says so, on the card that
   shows it whole (``outbox.py``), whoever wrote it. A mail is a stranger's text: the model that reads it has
   no tools, and what it writes is only shown.
@@ -17,21 +19,27 @@ import re
 import threading
 import time
 from datetime import datetime, timedelta, timezone
-from email.utils import parseaddr
 from typing import Any, Callable
+from urllib.parse import quote
 
-from hestia_common import i18n, identity
+from hestia_common import i18n, identity, mail_text
 from hestia_common.i18n import t as tr
-from hestia_common.module_kit import Store, StoreUnavailable, now_iso, parse_dt
+from hestia_common.module_kit import HubError, Store, StoreUnavailable, now_iso, parse_dt
 
-from dispatch import header_match
+from dispatch import header_match, split_sender
 
 logger = logging.getLogger("hestia_iris.letters")
 
 SORT, REPLY = "iris.sort", "iris.reply"
-WAIT_DAYS, KEEP_DAYS = 14, 30          # how long a mail waits on the page; how long its line is kept
+WAIT_DAYS, KEEP_DAYS = 14, 31          # how long a mail waits on the page; how long its line is kept (and how far back the first look goes)
 SYNC_EVERY = 300                       # seconds between two looks at the mailbox asked by the page
-SYNC_LIMIT, BATCH = 80, 12
+SYNC_LIMIT, BATCH, SORT_ROUNDS = 80, 15, 40
+EVERYWHERE = "-in:sent -in:drafts -in:spam -in:trash"
+# what the owner (or a good reading) does to mails → (unread, in the inbox, thrown away) afterwards; None = as it was
+CHANGES = {"read": (False, None, None), "unread": (True, None, None), "archive": (None, False, None), "inbox": (None, True, None),
+           "trash": (None, None, True), "untrash": (None, None, False)}
+BACK = {"read": "unread", "unread": "read", "archive": "inbox", "inbox": "archive", "trash": "untrash", "untrash": "trash"}
+INLINE_MOST, INLINE_ALL = 3_000_000, 8_000_000      # a picture inside a mail, all of them
 NEWS_LABELS = {"CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL", "CATEGORY_FORUMS"}
 ROBOT = re.compile(r"no[-_.]?reply|do[-_.]?not[-_.]?reply|notification|newsletter|mailer-daemon", re.I)
 
@@ -63,8 +71,11 @@ nothing. Never invent facts, times, prices or promises he did not give."""
 
 def person(header: str) -> tuple[str, str]:
     """«"Anna Rossi" <anna@x.it>» → (Anna Rossi, anna@x.it)."""
-    name, address = parseaddr(header or "")
-    return (name.strip().strip('"') or address.split("@")[0] or header or "?"), address
+    name, address = split_sender(header)
+    name = name.strip().strip('"')
+    if "@" in name:                                  # an address written as its own name: the house it writes from
+        name = name.rsplit("@", 1)[1].split(".")[-2 if name.rsplit("@", 1)[1].count(".") else 0].capitalize()
+    return (name or address.split("@")[0] or header or "?"), address
 
 
 def _json(raw: str) -> dict:
@@ -83,16 +94,23 @@ def mail_problem(answer: Any) -> str:
     """Why the mailbox cannot be read, as the mail gateway tells it."""
     answer = answer if isinstance(answer, dict) else {}
     told = str(answer.get("problem") or "")
-    return told if told in ("not_linked", "scope", "api_off") else "not_linked" if answer.get("action_required") else "offline"
+    return told if told in ("not_linked", "scope", "api_off", "modify") else "not_linked" if answer.get("action_required") else "offline"
+
+
+class NoModify(Exception):
+    """Google was linked before Hestia asked for changing mails: the owner links it once more."""
 
 
 class Letters:
-    def __init__(self, store: Store, hub: Any, rules: Callable[[], list[dict]]):
-        self.store, self.hub, self.rules = store, hub, rules
+    def __init__(self, store: Store, hub: Any, rules: Callable[[], list[dict]], pictures: Callable[[], list[str]] = lambda: []):
+        self.store, self.hub, self.rules, self.pictures = store, hub, rules, pictures
+        self.may_change = True               # False = the mailbox said that Hestia may only read it
         self.problem = ""                    # "" · not_linked · scope · api_off (Gmail switched off in Google's project) · offline
         self.fix_url = ""                    # the page that solves ``api_off``
         self.synced_at = ""
         self._last = 0.0
+        self.on_sorted: Callable[[], Any] = lambda: None
+        self.on_synced: Callable[[], Any] = lambda: None
         self._sync_lock, self._sort_lock = threading.Lock(), threading.Lock()
 
     # ── keeping the list ─────────────────────────────────────────────────────
@@ -112,8 +130,10 @@ class Letters:
             data = {**{k: v for k, v in (old or {}).items() if k != "id"}, "at": at, "who": who, "address": address, "subject": h.get("subject") or "",
                     "words": str(h.get("snippet") or "")[:240], "thread": h.get("thread_id") or h["id"],
                     "message_id": h.get("message_id") or "",
-                    **({"reply_to": h["reply_to"]} if h.get("reply_to") else {}), "unread": "UNREAD" in labels, "rule": rule, "gone": False,
+                    **({"reply_to": h["reply_to"]} if h.get("reply_to") else {}), "unread": "UNREAD" in labels, "rule": rule, "gone": bool(labels) and "INBOX" not in labels,
                     "news": bool(labels & NEWS_LABELS)}
+            if self.store.data("change", h["id"]):      # waiting to be told to the mailbox: ours is the newer word
+                data["unread"] = (old or data)["unread"]
             if old and {k: v for k, v in old.items() if k != "id"} == data:
                 continue
             if not old:
@@ -139,25 +159,51 @@ class Letters:
             raise LookupError(mail_problem(out))
         return out.get("messages") or []
 
+    def _ids(self, q: str) -> list[str]:
+        out = self.hub.ok("hecate", "GET", "api/gateway/email/ids", query={"q": q}, timeout=60)
+        if not isinstance(out, dict) or out.get("status") == "error":
+            self.fix_url = str((out or {}).get("fix_url") or "")
+            raise LookupError(mail_problem(out))
+        return out.get("ids") or []
+
+    def _headers(self, ids: list[str]) -> list[dict]:
+        rows: list[dict] = []
+        for i in range(0, len(ids), 100):
+            rows += (self.hub.ok("hecate", "POST", "api/gateway/email/headers", body={"ids": ids[i:i + 100]}, timeout=90) or {}).get("messages") or []
+        return rows
+
     def sync(self, force: bool = False) -> bool:
-        """Look at the last days of the mailbox: what was read or put away elsewhere, what the owner already answered."""
+        """Look at the mailbox: every mail of the last month not known yet, what was read or put away elsewhere, what the owner
+        already answered. Known mails cost nothing: only their ids are asked."""
         if not force and time.monotonic() - self._last < SYNC_EVERY and self.synced_at:
             return False
         if not self._sync_lock.acquire(blocking=False):
             return False
         try:
             self.store.refresh()
-            inbox = self._search(f"in:inbox newer_than:{WAIT_DAYS}d")
+            self.tell_mailbox()
+            span = f"newer_than:{KEEP_DAYS - 1}d"
+            inbox, unread = self._ids(f"in:inbox {span}"), self._ids(f"is:unread {EVERYWHERE} {span}")
+            known = {x["id"] for x in self.store.items("letter")}
+            # the first time the whole month, also what was put away; then what is in the inbox (new mail is pushed by the watcher)
+            whole = self._ids(f"{EVERYWHERE} {span}") if not self.store.data("state", "month") else inbox
+            fresh = [i for i in dict.fromkeys(whole + inbox) if i not in known]
             sent = self._search(f"in:sent newer_than:{WAIT_DAYS}d")
-            self.take(inbox, self._searched())
-            self._mark(inbox, sent)
+            self.take(self._headers(fresh), self._searched())
+            self._mark(set(inbox), set(unread), sent)
+            if not self.store.data("state", "month"):
+                self.store.upsert("state", "month", {"at": now_iso(), "mails": len(whole)})
+                logger.info("event=letters_first_month mails=%d", len(whole))
             self.problem, self.synced_at, self._last = "", now_iso(), time.monotonic()
             self.sort()
+            self.on_synced()
             return True
         except LookupError as exc:
             self.problem = str(exc)
         except Exception as exc:
-            self.problem = "offline"
+            told = (getattr(exc, "payload", None) or {}).get("detail") if isinstance(getattr(exc, "payload", None), dict) else None
+            self.problem = mail_problem(told) if isinstance(told, dict) else "offline"
+            self.fix_url = str(told.get("fix_url") or "") if isinstance(told, dict) else ""
             logger.warning("[🔄] event=letters_sync_failed error=%s fallback=last_known", exc)
         finally:
             self._sync_lock.release()
@@ -169,22 +215,22 @@ class Letters:
         for r in self.rules():
             for q in r.get("queries") or []:
                 try:
-                    found = self._search(f"{q} in:inbox newer_than:{WAIT_DAYS}d")
+                    found = self._ids(f"{q} newer_than:{KEEP_DAYS - 1}d")
                 except LookupError:
                     raise
                 except Exception as exc:            # one search that fails never hides the whole mailbox
                     logger.warning("[🔄] event=letters_rule_search_failed rule=%s error=%s", r["id"], exc)
                     continue
-                for m in found:
-                    out.setdefault(m["id"], r["id"])
+                for mid in found:
+                    out.setdefault(mid, r["id"])
         return out
 
-    def _mark(self, inbox: list[dict], sent: list[dict]) -> None:
-        here, answers = {m.get("id") for m in inbox}, {}
+    def _mark(self, inbox: set[str], unread: set[str], sent: list[dict]) -> None:
+        answers: dict[str, str] = {}
         for m in sent:
             answers[m.get("thread_id")] = max(answers.get(m.get("thread_id"), ""), str(m.get("created_at") or ""))
-        floor = str(min((m.get("created_at") or "" for m in inbox), default="")) if len(inbox) >= SYNC_LIMIT else ""
-        old = (datetime.now(timezone.utc) - timedelta(days=KEEP_DAYS)).isoformat()
+        now = datetime.now(timezone.utc)
+        old, edge = (now - timedelta(days=KEEP_DAYS)).isoformat(), (now - timedelta(days=KEEP_DAYS - 2)).isoformat()
         rows = []
         for r in self.store.items("letter"):
             data = {k: v for k, v in r.items() if k != "id"}
@@ -192,12 +238,105 @@ class Letters:
             if at < old:
                 rows.append({**self._row(r["id"], {}), "deleted": True})
                 continue
-            answered = data.get("answered") or answers.get(data.get("thread"), "") > at
-            gone = r["id"] not in here and (not floor or at > floor)
-            if answered != bool(data.get("answered")) or gone != bool(data.get("gone")):
-                rows.append(self._row(r["id"], {**data, "answered": answered, "gone": gone}))
+            new = {**data, "answered": bool(data.get("answered")) or answers.get(data.get("thread"), "") > at}
+            if at > edge:                            # older than what was just looked at: nothing is known
+                new["gone"] = r["id"] not in inbox
+                if not self.store.data("change", r["id"]):
+                    new["unread"] = r["id"] in unread
+            if new != {**data, "answered": bool(data.get("answered"))}:
+                rows.append(self._row(r["id"], new))
         if rows:
             self.store.write(rows)
+
+    # ── read, put away, thrown away ──────────────────────────────────────────
+    def change(self, ids: list[str], what: str, by_owner: bool = True) -> dict:
+        """What the owner does to one or more mails, here and in the mailbox. «Read/unread» holds here also while Google does not
+        allow changes (told to the mailbox once it does); archive and bin need the permission: ``NoModify``."""
+        unread, inbox, thrown = CHANGES[what]
+        ids = [i for i in dict.fromkeys(str(i) for i in ids) if i]
+        if what not in ("read", "unread"):
+            self._tell(ids, what)
+        rows = []
+        for i in ids:
+            x = self.store.data("letter", i)
+            if x:
+                data = {k: v for k, v in x.items() if k != "id"}
+                if unread is not None:
+                    data.update(unread=unread, seen=not unread, **({"held": unread} if by_owner else {}))
+                if inbox is not None:
+                    data["gone"] = not inbox
+                if thrown is not None:
+                    data["gone"] = thrown
+                rows.append(self._row(i, data))
+            if unread is not None:
+                rows.append({"kind": "change", "id": i, "data": {"what": what}})
+        if rows:
+            self.store.write(rows)
+        if unread is not None:
+            try:
+                self.tell_mailbox()
+            except (LookupError, HubError) as exc:    # it stays written in ``change``: told at the next look
+                logger.info("[🔄] event=letters_change_waits count=%d error=%s", len(ids), exc)
+        logger.info("event=letters_changed what=%s count=%d by=%s", what, len(ids), "owner" if by_owner else "reading")
+        return {"ok": True, "count": len(ids), "what": what, "back": BACK[what], "in_mailbox": self.may_change}
+
+    def _tell(self, ids: list[str], what: str) -> None:
+        try:
+            self.hub.ok("hecate", "POST", "api/gateway/email/change", body={"ids": ids, "what": what}, timeout=60)
+            self.may_change = True
+        except HubError as exc:
+            if exc.status == 409:
+                self.may_change = False
+                raise NoModify(str(exc)) from exc
+            raise
+
+    def tell_mailbox(self) -> None:
+        """Read and unread that the mailbox does not know yet."""
+        waiting = self.store.items("change")
+        for what in ("read", "unread"):
+            ids = [c["id"] for c in waiting if c.get("what") == what]
+            if not ids:
+                continue
+            try:
+                self._tell(ids, what)
+            except NoModify:
+                return
+            self.store.write([{"kind": "change", "id": i, "data": {}, "deleted": True} for i in ids])
+
+    def reported(self, owner: str, results: list[dict]) -> int:
+        """A module says what became of its mails: read well, or not and why."""
+        rows, loose = [], []
+        for r in results:
+            i, x = str(r.get("id") or ""), self.store.data("letter", str(r.get("id") or ""))
+            if x:
+                told = {**(x.get("told") or {}), owner: "" if r.get("ok") else str(r.get("why") or tr("I could not read it"))[:300]}
+                if told != x.get("told"):
+                    rows.append(self._row(i, {**{k: v for k, v in x.items() if k != "id"}, "told": told}))
+            elif i and r.get("ok"):                   # older than the lines kept here
+                loose.append(i)
+        if rows:
+            self.store.write(rows)
+        if loose:
+            self.change(loose, "read", by_owner=False)
+        return self.settle_read()
+
+    def _read_well(self, x: dict) -> bool:
+        """Somebody of Hestia read this mail and nobody failed. The mail of a person waits for the owner's eyes."""
+        told = x.get("told") or {}
+        if not x.get("unread") or "held" in x or any(told.values()):
+            return False
+        if x.get("kind") == "person" or x.get("ask") and not x.get("answered") and not x.get("done"):
+            return False
+        rule = self._rule(x)
+        if rule and rule.get("owner", str(rule.get("id") or "").split(":")[0]) not in told:
+            return False                              # its module has not said yet
+        return bool(rule or x.get("kind"))
+
+    def settle_read(self) -> int:
+        ids = [x["id"] for x in self.store.items("letter") if self._read_well(x)]
+        if ids:
+            self.change(ids, "read", by_owner=False)
+        return len(ids)
 
     # ── sorting ──────────────────────────────────────────────────────────────
     def _rule(self, letter: dict) -> dict:
@@ -216,7 +355,7 @@ class Letters:
         try:
             todo = sorted((x for x in self.store.items("letter") if self._needs_model(x)), key=lambda x: str(x.get("at")), reverse=True)
             done = 0
-            for i in range(0, min(len(todo), 5 * BATCH), BATCH):
+            for i in range(0, min(len(todo), SORT_ROUNDS * BATCH), BATCH):
                 part = todo[i:i + BATCH]
                 try:
                     answer = self._ask(SORT, _SORT_PROMPT.format(language=_language(), lines="\n".join(
@@ -238,6 +377,8 @@ class Letters:
                     done += len(rows)
             if todo:
                 logger.info("event=letters_sorted mails=%d of=%d", done, len(todo))
+            self.settle_read()
+            self.on_sorted()
             return done
         finally:
             self._sort_lock.release()
@@ -259,7 +400,7 @@ class Letters:
 
     @staticmethod
     def view(x: dict) -> dict:
-        return {k: x.get(k) for k in ("id", "who", "address", "subject", "words", "line", "at", "thread")} | {"unread": bool(x.get("unread")) and not x.get("seen")}
+        return {k: x.get(k) for k in ("id", "who", "address", "subject", "words", "line", "at", "thread")} | {"unread": bool(x.get("unread")) and not x.get("seen"), "unread_why": next((w for w in (x.get("told") or {}).values() if w), "")}
 
     def waiting(self) -> list[dict]:
         """Who waits for the owner, the newest mail of each conversation."""
@@ -270,6 +411,14 @@ class Letters:
                 threads[x.get("thread") or x["id"]] = x
         return [x for x in sorted(threads.values(), key=lambda x: str(x.get("at")), reverse=True)
                 if x.get("ask") and not x.get("answered") and not x.get("done")]
+
+    def unread(self) -> int:
+        return sum(1 for x in self.store.items("letter") if not x.get("gone") and self.view(x)["unread"])
+
+    def is_unread(self, id: str, there: bool) -> bool:
+        """What the page shows for a mail of the mailbox: ours first, when the mailbox does not know it yet."""
+        said = self.store.data("change", id)
+        return said.get("what") == "unread" if said else there
 
     def today(self) -> dict:
         """What the page shows: who waits, then the mail since yesterday by group."""
@@ -289,23 +438,51 @@ class Letters:
         order = list(GROUPS)
         out = sorted(groups.values(), key=lambda g: (g["id"] == "news", g["id"] == "notice", not g["done"], order.index(g["id"]) if g["id"] in order else -1))
         return {"waiting": [self.view(x) for x in waiting], "groups": out, "arrived": len(recent),
+                "unread": self.unread(), "may_change": self.may_change,
                 "unsorted": sum(1 for x in recent if self._needs_model(x)), "problem": self.problem, "fix_url": self.fix_url if self.problem == "api_off" else "", "synced_at": self.synced_at}
 
-    def _full(self, id: str) -> dict:
-        got = self.hub.ok("hecate", "GET", f"api/gateway/email/messages/{id}", timeout=30)
+    def _full(self, id: str, look: bool = False) -> dict:
+        got = self.hub.ok("hecate", "GET", f"api/gateway/email/messages/{id}", timeout=30, **({"query": {"html": "true"}} if look else {}))
         return (got or {}).get("message") or {}
 
-    def open(self, id: str) -> dict:
-        """One mail with its body. What was already prepared for it comes along."""
-        m = self._full(id)
+    def _drawn(self, m: dict, pictures: bool) -> dict:
+        """The mail as its sender made it, harmless: no scripts, and nothing asked outside before the owner agrees."""
+        files = m.get("files") or []
+        if not m.get("html"):
+            return {"page": "", "blocked": 0, "files": files}
+        inline, total = {}, 0
+        for f in files:
+            size = int(f.get("size") or 0)
+            if not f.get("cid") or f"cid:{f['cid']}".lower() not in m["html"].lower() or not re.fullmatch(r"image/(?:png|jpe?g|gif|webp)", str(f.get("mime") or "").lower()) \
+                    or size > INLINE_MOST or total + size > INLINE_ALL:
+                continue
+            try:
+                inline[f["cid"]] = f"data:{f['mime'].lower()};base64,{self.file(m['id'], f['id'])['data_b64']}"
+                total += size
+            except Exception as exc:
+                logger.info("[🔄] event=letter_picture_missing mail=%s error=%s", m.get("id"), exc)
+        page, blocked = mail_text.to_page(m["html"], pictures, inline)
+        return {"page": page, "blocked": blocked, "files": [f for f in files if f.get("cid") not in inline]}
+
+    def file(self, id: str, file: str) -> dict:
+        return self.hub.ok("hecate", "GET", f"api/gateway/email/messages/{quote(id, safe='')}/files/{quote(file, safe='')}", timeout=60)
+
+    def open(self, id: str, look: bool = False, pictures: bool = False) -> dict:
+        """One mail with its body (``look`` = also drawn as it was made). What was already prepared for it comes along."""
+        m = self._full(id, look)
         x = self.store.data("letter", id)
-        if x and not x.get("seen"):
-            x = self._put(id, seen=True)
+        if x and (x.get("unread") and not x.get("seen") or "held" in x):
+            self.change([id], "read")
+            x = self.store.data("letter", id)
+        elif not x and "UNREAD" in (m.get("labels") or []):
+            self.change([id], "read")
         who, address = person(m.get("from", ""))
         base = self.view(x) if x else {"id": id, "who": who, "address": address, "subject": m.get("subject"), "at": m.get("created_at"),
                                        "thread": m.get("thread_id"), "unread": False}
         waits = any(w["id"] == id for w in self.waiting())
-        return {**base, "to": m.get("to"), "body": m.get("body") or m.get("snippet") or "", "sent": "SENT" in (m.get("labels") or []),
+        always = address.lower() in {a.lower() for a in self.pictures()}
+        drawn = {**self._drawn({**m, "id": id}, pictures or always), "pictures_always": always, "pictures": pictures or always} if look else {}
+        return {**base, **drawn, "to": m.get("to"), "body": m.get("body") or m.get("snippet") or "", "sent": "SENT" in (m.get("labels") or []),
                 "waits": waits, "answered": bool((x or {}).get("answered")), "brief": (x or {}).get("brief") or "", "replies": (x or {}).get("replies") or []}
 
     def help(self, id: str, wish: str = "") -> dict:
@@ -348,4 +525,4 @@ class Letters:
             self._put(id, answered=True)
 
 
-__all__ = ["Letters", "StoreUnavailable", "SORT", "REPLY", "person"]
+__all__ = ["CHANGES", "Letters", "NoModify", "StoreUnavailable", "SORT", "REPLY", "person"]

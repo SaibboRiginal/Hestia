@@ -3,7 +3,7 @@
 Light check: Gmail history API from the last ``historyId`` (one tiny call with an empty answer when nothing
 arrived; no search, no body). New messages → headers only → Iris ``/api/email/incoming`` (via Hub), which
 decides who gets what. The cursor advances only after Iris accepted the batch, so nothing is lost when Iris is
-down. History expired (Gmail keeps about a week) → ``[🔄]`` search since the last check.
+down. History expired (Gmail keeps about a week) → ``[🔄]`` search since the last check, every mail of it.
 
 Triggers: the agenda job ``hecate.mail_watch`` (Chronos) and, when configured, Gmail push via Pub/Sub
 (``core.gmail_pubsub``), which just calls ``run('pubsub')``.
@@ -24,6 +24,7 @@ logger = logging.getLogger("hestia_hecate.mail_watch")
 
 _HEADER_FIELDS = ("id", "message_id", "thread_id", "subject", "from", "to", "reply_to", "date", "created_at", "snippet",
                   "labels")
+PUSH_AT_ONCE = 50               # mails handed to Iris in one call: after a long absence there can be hundreds
 
 
 def _now() -> datetime:
@@ -83,7 +84,12 @@ class MailWatcher:
         try:
             history_id = self.state.get("history_id")
             if not history_id:
-                self.state.update(history_id=gmail.current_history_id(), last_ok=started.isoformat(),
+                now_id = gmail.current_history_id()
+                if not self.push([], "first"):           # just linked: Iris reads back the past on her own
+                    self.state["last_error"] = "iris_unreachable"
+                    self._save()
+                    return {"status": "error", "error": "iris_unreachable", "new": 0}
+                self.state.update(history_id=now_id, last_ok=started.isoformat(),
                                   last_error=None, last_new=0)
                 self._save()
                 logger.info("event=mail_watch_initialized history_id=%s", self.state["history_id"])
@@ -94,17 +100,12 @@ class MailWatcher:
             except GmailHistoryExpired:
                 since = self.state.get("last_ok") or (started - timedelta(days=1)).isoformat()
                 since_dt = datetime.fromisoformat(since)
-                rows = gmail.list_messages(q="-in:sent -in:drafts", since=since_dt - timedelta(minutes=5),
-                                           limit=200, full=False)
-                ids, latest, source = [r["id"] for r in rows], gmail.current_history_id(), "fallback"
+                latest, source = gmail.current_history_id(), "fallback"
+                ids = gmail.ids("-in:sent -in:drafts", since_dt - timedelta(minutes=5))      # all of them, however long it was off
                 logger.warning("[🔄] event=mail_watch_history_expired since=%s found=%d", since, len(ids))
             ids = list(dict.fromkeys((self.state.get("pending") or []) + ids))
-            headers = []
-            for mid in ids:
-                row = gmail.headers(mid)
-                if row:
-                    headers.append({k: row.get(k) for k in _HEADER_FIELDS})
-            if headers and not self.push(headers, source):
+            headers = [{k: row.get(k) for k in _HEADER_FIELDS} for row in gmail.many(ids)]
+            if not all(self.push(headers[i:i + PUSH_AT_ONCE], source) for i in range(0, len(headers), PUSH_AT_ONCE)):
                 # keep the cursor: the same mails are offered again at the next check
                 self.state.update(pending=ids, last_error="iris_unreachable")
                 self._save()

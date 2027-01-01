@@ -81,7 +81,7 @@ python tools/cloud_test.py flows [area…]   # real user flows end to end (after
 
 - Output: `.cloud-test/report.md` + `.cloud-test/screens/*.png` (git-ignored).
 - `flows` (`tools/cloud_test/flows.py`, dossier `docs/work/2026-10-19-bench-real-runs/`): areas hercules, hygieia, wardrobe,
-  agenda, presence, settings, plugins, mcp, webui, transfer, life (new modules), house (the house hunt from the alert email to the notification, stand-in portals), telegram (every door, area and action of the bot against `tools/cloud_test/fake_telegram.py`), shell (Adesso, Scopri, chats, push), release (what a new version must show: every page on computer and phone, the characters drawn, an external AI allowed from the consent page) (none = all); report `.cloud-test/flows.md`, screenshots `.cloud-test/flows/`.
+  agenda, presence, settings, plugins, mcp, webui, transfer, life (new modules), house (the house hunt from the alert email to the notification, stand-in portals), telegram (every door, area and action of the bot against `tools/cloud_test/fake_telegram.py`), shell (Adesso, Scopri, chats, push), mail (an invented mailbox read by the real modules: the first month, purchases, expenses, read/archive/bin, pages on computer, tablet, phone), release (what a new version must show: every page on computer and phone, the characters drawn, an external AI allowed from the consent page) (none = all); report `.cloud-test/flows.md`, screenshots `.cloud-test/flows/`.
   Three areas run only when named, because they are long and change the data of the bench (run them last, with the fake
   model): `widgets` (every widget of Home added, saved and drawn in every size), `buttons` (everything that can be
   pressed on every page, in dialogs and menus too, for real; then on the phone, that each thing can be touched;
@@ -89,6 +89,7 @@ python tools/cloud_test.py flows [area…]   # real user flows end to end (after
   by hand, read back, put back). What they find: `.cloud-test/flows/buttons.json`, `knobs.json`.
   `telegram` needs the bot on the stand-in: `python tools/cloud_test/fake_telegram.py &` (port 18081), then the telegram
   service started with `TELEGRAM_BOT_TOKEN=123456:FAKE ALLOWED_USER_ID=4242 TELEGRAM_API_URL=http://<docker gateway>:18081`. `TELEGRAM_ONLY="words of the button"` presses only those actions. `KNOBS_UNSEEN=1 … flows knobs` changes only the settings the last run did not reach.
+- `flows mail` (`fake_gmail.py`, `mail_samples.py`) needs Hecate started with `GOOGLE_API_URL=http://<docker gateway>:18082/`; the area starts the invented Gmail itself. The models are the fake one for the time of the flow, which answers as a good one: it tells nothing about the judgement of a real one (`MAIL_MODEL=real` keeps the stack's own).
   Chat steps use the fake LLM's scripted tools: a message with `#tool <name> {json}` makes it call that tool once.
 - Brain: `GEMINI_API_KEY` (or `ORACLE_KEY_GEMINI`) in the environment (cloud environment variable / Codespaces secret,
   never in the repo) → every Oracle chain except `embedding` becomes a Gemini chain of four models (Flash-Lite
@@ -206,6 +207,9 @@ python tools/cloud_test.py flows [area…]   # real user flows end to end (after
 | 2026-12-22 | One trouble seen by two services became two development proposals | Argus `test_forge_proposer.py` | The area already covered was looked up per service |
 | 2026-12-22 | After a start of the whole system the chat said «Unknown tool» for a minute and Telegram kept only some actions | MCP `test_a_list_with_silent_modules_is_read_again_soon` | The Hub kept the empty answer of modules still starting, nobody told the clients when they were ready |
 | 2026-10 | Google OAuth always failed (`Error 400 invalid_request`) | Hecate 7.13–7.25 | OOB redirect blocked by Google since 2023 |
+| 2027-01-01 | Mails from «a@b <a@b>» (PayPal) reached nobody | Iris `test_dispatch.py`, `flows mail` | The standard reader refuses an address used as name without quotes |
+| 2027-01-01 | The past mails were lost when Google was linked after the rules were told | Iris `test_past_mails_stay_owed_until_the_mailbox_was_read` | The look back was tried once only |
+| 2027-01-01 | A mail out of the bin was nowhere to be seen | Hecate `test_read_archive_and_bin`, `flows mail` | Gmail gives back the mail without the inbox label |
 | _first entry TBD_ | LLM returns `**bold**` instead of `<b>bold</b>` | Telegram 2.1.1, Oracle 1.8.13 | Format contract not enforced on all paths |
 | _first entry TBD_ | Tool not called for calendar query | Oracle 1.8.1 | Agent loop pattern matching failed |
 | _first entry TBD_ | "non voglio notifiche" not persisted | Oracle 1.8.6, 1.4.2 | Control extraction not triggered |

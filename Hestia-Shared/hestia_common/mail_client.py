@@ -11,7 +11,9 @@ A module therefore:
 2. exposes ``path`` (POST) that processes its pending raw records
    (Archive ``GET /api/archive/<domain>/unevaluated``) — also called once at startup, so mails that
    arrived while it was down are not lost;
-3. may ask for a backfill (``backfill(key)``) for a "check now" button.
+3. tells Iris what became of each mail (``MailClient.read``): read well → read in the mailbox too, not read → it stays
+   unread there and the page says why;
+4. may ask for a backfill (``backfill(key)``) for a "check now" button.
 
 All calls go through Hub (``/route/iris/...``). Iris unreachable → fail soft, retried.
 """
@@ -44,7 +46,8 @@ def _as_list(value: Any) -> list[str]:
 def mail_rule(key: str, title: str, *, path: str, domain: str, senders: Any = None,
               subject_contains: Any = None, labels: Any = None, queries: Any = None,
               description: str = "", backfill_days: int | None = None, group: str = "", icon: str = "",
-              color: str = "", done: str = "", page: str = "") -> dict:
+              color: str = "", done: str = "", page: str = "",
+              html: bool = False, things: bool = False) -> dict:
     """Build a subscription rule.
 
     How the «Email» page shows what the module takes care of (plain English, translated there): ``group`` = the name of its
@@ -55,15 +58,26 @@ def mail_rule(key: str, title: str, *, path: str, domain: str, senders: Any = No
     ``@b.it``); ``subject_contains`` = words (any); ``labels`` = Gmail label ids (any). Filled groups are
     AND-ed, values inside a group are OR-ed. ``queries`` = Gmail/IMAP searches evaluated by Hecate
     (a mail matches if any query returns it) — for rules the header match cannot express.
+
+    ``payload.body`` is the clean text of the mail. ``html`` = the module reads links or photos: it also gets the mail as it
+    was made in ``payload.html``. ``things`` = the module is rung also when more is known about a purchase (what was in a parcel,
+    the day it was ordered): no mails come with that ring, it asks Iris (``/api/email/letters/<gmail id>/thing``).
     """
     rule = {"key": key, "title": title, "path": path, "domain": domain,
             "senders": _as_list(senders), "subject_contains": _as_list(subject_contains),
             "labels": _as_list(labels), "queries": [q for q in (queries or []) if str(q).strip()]
             if not isinstance(queries, str) else [q.strip() for q in queries.split("||") if q.strip()],
-            "description": description, "group": group, "icon": icon, "color": color, "done": done, "page": page}
+            "description": description, "group": group, "icon": icon, "color": color, "done": done, "page": page, "html": html,
+            "things": things}
     if backfill_days is not None:
         rule["backfill_days"] = int(backfill_days)
     return rule
+
+
+def read_result(record: dict, ok: bool, why: str = "") -> dict:
+    """What became of one raw mail record, for ``MailClient.read``."""
+    payload = record.get("payload") or {}
+    return {"id": str(payload.get("gmail_id") or ""), "ok": bool(ok), "why": str(why or "")[:300]}
 
 
 class MailClient:
@@ -131,3 +145,10 @@ class MailClient:
         if status and status < 400 and isinstance(payload, dict):
             return payload
         return {"status": "error", "error": failures.of_answer(status or 503, payload).text}
+
+    def read(self, results: list[dict]) -> None:
+        """Tell Iris which mails were read well (they become read in the mailbox) and which could not be, and why (they stay
+        unread and the page says it). ``results`` = ``read_result`` of each record."""
+        results = [r for r in results if r.get("id")]
+        if results:
+            self._safe("mail_read_report_failed", "POST", "api/email/read", body={"owner": self.owner, "results": results}, timeout=20)

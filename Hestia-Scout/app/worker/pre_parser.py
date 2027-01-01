@@ -77,6 +77,12 @@ class EmailPreParseResult:
 #  Core logic
 # ─────────────────────────────────────────────────────────────────────
 
+def mail_source(record: dict) -> str:
+    """The mail as it was made (links and photos live there); older records keep it in ``body``."""
+    payload = record.get("payload") or {}
+    return str(payload.get("html") or payload.get("body") or "")
+
+
 def pre_parse_records(records: list[dict]) -> EmailPreParseResult:
     """Extract listing URLs (and the photo of each house) from all email records without calling an LLM.
 
@@ -91,7 +97,7 @@ def pre_parse_records(records: list[dict]) -> EmailPreParseResult:
     for record in records:
         record_id: int = record["id"]
         raw_html: str = (
-            record.get("payload", {}).get("body", "")
+            mail_source(record)
             + " "
             + record.get("payload", {}).get("title", "")
         )

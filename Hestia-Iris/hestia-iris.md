@@ -20,8 +20,13 @@ Iris owns email-domain business logic (search/send/thread abstractions). Provide
 - POST /api/email/outbox/{id}/answer — the owner's tap on the card `{code, action: send|cancel}`
 - POST /api/email/outbox/{id}/release — Hecate collects the approved text, once `{code}`
 - GET /api/email/today · /count · /waiting — the «Email» page, its badge, the same for assistant and Telegram
-- GET /api/email/letters/{id} — one mail with its body · POST …/{id}/help `{wish}` — what they want + prepared answers · POST /api/email/letters/done `{id, done}`
-- GET /api/email/box?box=all|sent&q=&limit= — the mailbox, headers only
+- GET /api/email/letters/{id}?look=&pictures= — one mail with its text; `look` = the page as its sender made it, cleaned (`page`, `blocked`, `files`) and its purchase (`thing`) · POST …/{id}/help `{wish}` — what they want + prepared answers · POST /api/email/letters/done `{id, done}`
+- GET /api/email/letters/{id}/thing — the purchase it speaks of · GET …/{id}/files/{file} — a file of the mail `{data_b64}`
+- POST /api/email/letters/change `{ids, what: read|unread|archive|inbox|trash|untrash}` — here and in Gmail; 409 when Google does not allow it yet
+- POST /api/email/read `{results: [{id|reference_id, ok, why}]}` — a module tells which mails it read well
+- POST /api/email/pictures `{address, always}` — whose pictures appear by themselves (`iris.pictures.senders`)
+- GET /api/email/things?space=&open=&days= · GET /api/email/parcels — purchases with their mails; the parcels on their way
+- GET /api/email/box?box=all|sent|archive|trash&q=&limit= — the mailbox, headers only
 - GET /api/email/threads/{thread_id}
 - POST /api/email/subscriptions — a module declares its full rule set `{owner, rules}` (idempotent; new/changed rules → backfill)
 - GET /api/email/subscriptions?owner= — list subscriptions
@@ -38,7 +43,7 @@ Iris owns email-domain business logic (search/send/thread abstractions). Provide
 - name: iris
 - service_type: module
 - topology_tags: layer:domain, domain:email, status:experimental
-- commands: email_waiting, email_answer, email_done, email_send (both only prepare), email_search, email_thread, email_subscriptions (read only), iris_reconcile
+- commands: email_change, email_parcels, email_waiting, email_answer, email_done, email_send (both only prepare), email_search, email_thread, email_subscriptions (read only), iris_reconcile
 - capabilities: `mail_dispatch: /api/email/incoming` + WebUI plugin (kind `core`)
 
 ## Mail backend (via Hecate)
@@ -83,8 +88,9 @@ mailbox and posts new mail **headers** to `/api/email/incoming`.
   rings the module once via Hub: `POST <path> {owner, key, domain, count, reference_ids, source}`. Module down →
   the mails wait unevaluated in Archive and the module picks them up when it is back. A storage failure answers 503,
   so Hecate keeps its cursor and offers the batch again.
-- **Backfill**: a new or changed rule (fingerprint of the match fields) triggers a Hecate search of the last
-  `backfill_days` (default 7); also exposed per subscription (`…/backfill`).
+- **Backfill**: a new or changed rule (fingerprint of the match fields), or one that wants more days, triggers a search of the last
+  `backfill_days` (default 7), all the mails however many, oldest first. They stay owed (`owed`) until the mailbox was really read:
+  Google linked later, or away, means later and not never (`catch_up`, after each look at the mailbox). Also `…/backfill`.
 - Logs: `event=mail_dispatched owner= key= count=`, `event=mail_incoming count= delivered= unmatched=`,
   `[🔄] event=mail_ring_failed`, `[🔄] event=mail_store_failed`.
 
@@ -95,12 +101,28 @@ mailbox and posts new mail **headers** to `/api/email/incoming`.
 - Fed by `/api/email/incoming` at once and by a look at inbox and sent mail (at most every 5 minutes, only while the page is used).
 - Group = the module's rule (`group`/`done`), then Gmail's labels, then the model (`iris.sort`, 12 mails per call, headers only).
   `[🔄] event=letters_sort_failed`: they stay unsorted and are asked again.
+- **First month**: when Google has just been linked Hecate rings `incoming` with no mails and the last 31 days are read; afterwards every mail
+  missing is taken by its id, however long Hestia was off.
+- **Read marks** (`settle_read`): a mail is marked read in Gmail only after it was read well, by Hestia or by the module that wanted it
+  (`POST /api/email/read`); one that could not be read stays unread with its reason (`told`, shown in the mail). A person's mail stays
+  unread until the owner opens it. Marks wait in kind `change` while Google does not allow them, and are told later.
+- Archive and bin only on the owner's press (page, `email_change`); nothing is ever deleted for ever.
+- **The mail as it was made**: cleaned by `hestia_common.mail_text.to_page` and shown by `hxk-mail` in a frame without scripts.
 - `iris.reply` prepares the answers on opening. Both use cases have no tools: a mail is a stranger's text.
 - Answers and new mails, from the page too, go to the «Outbox»: they leave only from the card. A sent answer takes the mail off who waits.
 
+## Mails about the same purchase (`app/things.py`, dossier `docs/work/2027-01-01-mail-and-expenses` §3.3)
+
+- Mails of shops, couriers and payments are read whole once, five per call (use case `iris.purchases`, kind `fact`); a number that is not
+  written in the mail is dropped. They become one `thing`: orders, parcels, amount, goods, space, steps with their day, mails.
+- Joined by order or parcel number, then by shop and amount, and what is left by meaning (one call). Two amounts that differ never join.
+- A rule with `things: true` is rung when more is known (`{things: [ids], source: "things"}`, no mails): Expenses uses it.
+- One that could not be read is tried again at the next look. Logs: `event=things_read`, `[🔄] event=thing_mail_unreadable`.
+
 ## WebUI plugin «Email»
 
-Pages: `email` (today: list + mail, answer), `all` and `sent` (the mailbox, search), `rules` («What I check for you»: each rule, its last
+Pages: `email` (today), `all`, `sent`, `archive`, `trash` (one list, `ui/src/box.ts`: the mail opens over it, or beside it while pinned, or on the
+whole screen of the phone), `purchases` (the mails by purchase), `rules` («What I check for you»: each rule, its last
 delivery, «Look again», «Check now» = `POST /api/email/check`). The plugin draws the side bar of the space (`ui/src/util.ts`).
 
 ## Telegram menus

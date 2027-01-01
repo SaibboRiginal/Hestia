@@ -648,3 +648,5 @@ The recap piece no longer lists what was skipped (only what a job of the assista
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute»: agenda, planned things, routines and the owner's calendar.
 
 - **What is open, for the assistant** (2027-01-01): the pages tell the site the day or the appointment open (calendar) and the thing chosen (agenda) (`hxk-say about`, `host.here`), so the chat opened by the assistant's button has it attached.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-mail-and-expenses`): a routine started by a mail reads its sender and subject under the names Iris uses (`sender`, `title`) and tells Iris that it was read.

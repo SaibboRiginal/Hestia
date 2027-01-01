@@ -18,6 +18,8 @@ export { HestiaElement, definePlugin, fillPath, plural } from './base';
 export { HxkIcon, HxkButton, HxkBadge, HxkCard, HxkStat, HxkState, HxkList } from './kit/basics';
 export { HxkPageHead, HxkEmpty, HxkHero, HxkSay, askEvent } from './kit/page';
 export { HxkDialog } from './kit/dialog';
+export { HxkMail, HxkPath, fromMail } from './kit/mail';
+export type { MailLook, Step } from './kit/mail';
 export { HxkChart } from './kit/chart';
 export type { ChartSeries } from './kit/chart';
 export { HxkField, HxkImagePicker } from './kit/forms';
@@ -51,6 +53,7 @@ import { HxkQuicklog } from './kit/quicklog';
 import { HxkLimits } from './kit/limits';
 import { HxkConnections } from './kit/connections';
 import { HxkModels } from './kit/models';
+import { HxkMail, HxkPath } from './kit/mail';
 import { HxkEmpty, HxkHero, HxkPageHead, HxkSay } from './kit/page';
 
 /** Kit elements, registered once for every plugin (prefix `hxk-` so they never clash with the WebUI's own `hx-*`). */
@@ -58,7 +61,7 @@ definePlugin({
   'hxk-icon': HxkIcon, 'hxk-button': HxkButton, 'hxk-badge': HxkBadge, 'hxk-card': HxkCard, 'hxk-stat': HxkStat,
   'hxk-state': HxkState, 'hxk-list': HxkList, 'hxk-chart': HxkChart, 'hxk-field': HxkField, 'hxk-secret': HxkSecret, 'hxk-copy': HxkCopy, 'hxk-job': HxkJob,
   'hxk-image-picker': HxkImagePicker, 'hxk-quicklog': HxkQuicklog, 'hxk-connections': HxkConnections, 'hxk-models': HxkModels,
-  'hxk-page-head': HxkPageHead, 'hxk-empty': HxkEmpty, 'hxk-hero': HxkHero, 'hxk-say': HxkSay, 'hxk-dialog': HxkDialog, 'hxk-limits': HxkLimits, 'hxk-doing': HxkDoing,
+  'hxk-page-head': HxkPageHead, 'hxk-empty': HxkEmpty, 'hxk-hero': HxkHero, 'hxk-say': HxkSay, 'hxk-dialog': HxkDialog, 'hxk-limits': HxkLimits, 'hxk-mail': HxkMail, 'hxk-path': HxkPath, 'hxk-doing': HxkDoing,
 });
 
 export const SDK_VERSION = '1';
