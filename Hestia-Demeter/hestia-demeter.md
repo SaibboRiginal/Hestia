@@ -82,3 +82,5 @@ estimate until he says others; never grams. A photo is only an extra (`demeter.d
 (a meal written down later than its hours has no hour). Tool `food_usual`.
 
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute»; an idea that does not come says it, with a ready one to start from.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-usable-chat`): what the module answers in chat says the page of the site where it lives (`display` `open`), opened by the button under the answer.

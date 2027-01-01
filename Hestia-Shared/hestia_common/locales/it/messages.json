@@ -11312,5 +11312,11 @@
   "A routine of yours": "Una tua routine",
   "Keep the words of what I do by myself for": "Tieni le parole di quello che faccio per conto mio per",
   "What was asked and answered in each job, on the page «What I'm doing». After these days only the fact that it happened stays.": "Cosa ho chiesto e cosa mi è stato risposto in ogni lavoro, nella pagina «Cosa sto facendo». Dopo questi giorni resta solo che il lavoro c'è stato.",
-  "What {assistant} does by {g:herself|himself}: the job running now, the latest ones, what was asked to the model and what it answered, and which model it was.": "Cosa fa {assistant} per conto suo: il lavoro in corso, gli ultimi, cosa ha chiesto al modello, cosa ha risposto e quale modello era."
+  "What {assistant} does by {g:herself|himself}: the job running now, the latest ones, what was asked to the model and what it answered, and which model it was.": "Cosa fa {assistant} per conto suo: il lavoro in corso, gli ultimi, cosa ha chiesto al modello, cosa ha risposto e quale modello era.",
+  "Model of the conversation": "Modello della conversazione",
+  "The model that answers first, as service/model. Empty = the first of the list «Talking with you».": "Il modello che risponde per primo, come servizio/modello. Vuoto = il primo dell'elenco «Parlare con te».",
+  "How much to think in the conversation": "Quanto ragionare nella conversazione",
+  "none, minimal, low, medium, high, xhigh, max or on. Empty = as the conversation mode says.": "none, minimal, low, medium, high, xhigh, max o on. Vuoto = come dice la modalità della conversazione.",
+  "Dictated messages": "Messaggi dettati",
+  "Puts in order what you dictate (names, commas, repetitions) before you send it.": "Sistema quello che detti (nomi, virgole, ripetizioni) prima che tu lo invii."
 }
