@@ -10,7 +10,9 @@ fast, never an LLM call.
         icon="droplet", slot="morning", rank=10, page="today", do=call("POST", f"{API}/quick/routine/face"))]))
     caps.update(day_capabilities())
 
-- ``slot`` = part of the day when there is no hour (``at``); inside a part the order is ``rank``: 10 the face, 20 the clothes.
+- ``slot`` = part of the day when there is no hour (``at``); ``rank`` = minutes after its beginning (morning 7:00, midday 12:30, afternoon 16:00,
+  evening 18:00, any 9:00), so the order inside it too: 10 the face, 20 the clothes, 30 breakfast, 40 the workout, in the evening 120 dinner,
+  210 the face. An open step never stands in the past: late, it comes now.
 - ``state`` ``done`` (with ``at`` = when it was really done) or ``open``. There is no «missed»: an open step whose time went
   by leaves the path, the past holds only what was done.
 - ``do`` / ``undo`` / ``skip`` = calls of the module itself (``{method, path, body}``); ``skip`` missing = Athena remembers «not today».

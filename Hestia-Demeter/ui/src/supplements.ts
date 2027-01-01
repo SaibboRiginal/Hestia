@@ -65,7 +65,7 @@ export class DemeterGroups extends HestiaElement {
   private row(x: any, on: boolean, tap: () => void) {
     const low = x.days_left !== null && x.days_left !== undefined && x.days_left <= 7;
     return html`<button class="tick" role="checkbox" aria-checked=${on} @click=${tap}>${pic(this.host, x)}<span class="grow"><span class="n">${x.name}</span>
-      <small class=${low ? 'low' : ''}>${[x.dose, x.with_food ? tr('with food') : '', low ? (x.days_left ? x.days_left === 1 ? tr('1 day left') : tr('{0} days left', x.days_left) : tr('it is finished')) : ''].filter(Boolean).join(' · ')}</small></span><span class="o"><hxk-icon name="check" size="14"></hxk-icon></span></button>`;
+      <small class=${low ? 'low' : ''}>${[x.dose, x.training ? tr('if you train') : '', x.with_food ? tr('with food') : '', low ? (x.days_left ? x.days_left === 1 ? tr('1 day left') : tr('{0} days left', x.days_left) : tr('it is finished')) : ''].filter(Boolean).join(' · ')}</small></span><span class="o"><hxk-icon name="check" size="14"></hxk-icon></span></button>`;
   }
   render() {
     const groups = groupsSeen(this.host, this.day, this.groups || []), hour = new Date().getHours(), still = groups.filter(g => !g.done);
@@ -80,7 +80,7 @@ export class DemeterGroups extends HestiaElement {
         ${opened ? html`<div class="rows">${g.items.map((x: any) => this.row(x, fresh ? !this.skip.includes(x.id) : x.taken, () => void this.one(g, x)))}</div>` : !wide || g.done || !g.items.some((x: any) => x.photo) ? nothing : html`<div class="who">${g.items.slice(0, 6).map((x: any) => pic(this.host, x))}</div>`}
         ${g.done ? opened ? html`<div class="had"><span></span><hxk-button size="sm" variant="ghost" icon="undo" @click=${() => this.undo(g)}>${tr('I did not take them')}</hxk-button></div>` : nothing
           : !wide ? nothing : html`<button class="go" ?disabled=${!!this.busy || !chosen} @click=${() => this.all(g)}><hxk-icon name="check" size="19"></hxk-icon>${g.items.length === 1 ? tr('Taken') : chosen < g.items.length ? tr('I took {0}', chosen) : g.taken ? tr('The others too') : tr('All taken')}</button>`}</div>`; })}
-      ${this.more?.length ? html`<div class="card g"><h2>${tr('Only when needed')}</h2>${this.more.map(x => this.row(x, !!x.taken, () => void this.take(x, 'as_needed')))}</div>` : nothing}`;
+      ${this.more?.length ? html`<div class="card g"><h2>${tr('Only when needed')}</h2>${this.more.map(x => this.row(x, !!x.taken, () => void this.take(x, x.training ? x.moment : 'as_needed')))}</div>` : nothing}`;
   }
 }
 

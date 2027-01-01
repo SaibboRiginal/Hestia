@@ -331,9 +331,9 @@ def _save_program(body: dict) -> dict:
     return saved
 
 
-def _next_with_plan(slim: bool = False) -> dict:
+def _next_with_plan(slim: bool = False, wish: str = "") -> dict:
     """Next workout with exercises and suggested weights (REST, MCP tool and its Telegram display)."""
-    n = hercules.next_workout()
+    n = hercules.next_workout(wish=wish)
     t = n.get("template")
     if t:
         detail = hercules.template_detail(t["id"])
@@ -347,8 +347,8 @@ def _next_with_plan(slim: bool = False) -> dict:
 
 
 @app.get(f"{API}/next")
-def next_workout():
-    return _next_with_plan()
+def next_workout(wish: str = ""):
+    return _next_with_plan(wish=wish)
 
 
 # ── sessions ─────────────────────────────────────────────────────────────────
@@ -1108,8 +1108,8 @@ try:
                 "recent_prs": s["recent_prs"], "active_session": s["active_session"],
                 "display": _summary_display(s)}
 
-    def _next() -> dict:
-        return _next_with_plan(slim=True)
+    def _next(wish: str = "") -> dict:
+        return _next_with_plan(slim=True, wish=wish)
 
     def _history(days: int = 30, exercise: str = "", limit: int = 20) -> dict:
         ex_id = ""
@@ -1326,7 +1326,9 @@ try:
                 handler=_t(_summary), title="Workout summary", path=f"{API}/summary", clients=["telegram", "ui"],
                 telegram_group="training",
                 telegram={"section": "Today", "summary": True}),
-        MCPTool(name="fitness_next_workout", description="The next workout with exercises and suggested weights (automatic progression) and the reason.", parameters={"type": "object", "properties": {}},
+        MCPTool(name="fitness_next_workout", description=("What to train today («what do I train?»): the workout with exercises, suggested weights and the reason. Without a fixed programme it is "
+                "advice from the last days: what rested, what is still tired, his limits; rest_day = better to rest; choices = his other workouts and why. "
+                "wish = the muscles he wants today («legs»)."), parameters={"type": "object", "properties": {"wish": S}},
                 handler=_t(_next), title="Today's workout", path=f"{API}/next", clients=["telegram", "ui"],
                 telegram_group="training",
                 telegram={"section": "Today", "primary": 2}),

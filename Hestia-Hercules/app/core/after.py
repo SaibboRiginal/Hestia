@@ -321,7 +321,7 @@ class After:
         if day >= self.h.today() and t and not done and not nxt.get("skipped") and not nxt.get("rest_day"):
             minutes = nxt.get("estimated_minutes")
             slot = str(self.h.cfg("coach.time_of_day", "evening"))
-            out.append(step("workout", tr("Training"), detail=t["name"] + (tr(", about {0} minutes", minutes) if minutes else ""), icon="dumbbell",
+            out.append(step("workout", tr("Train, if you like") if nxt.get("advised") else tr("Training"), detail=t["name"] + (tr(", about {0} minutes", minutes) if minutes else ""), icon="dumbbell",
                             page="done", slot=slot if slot in ("morning", "midday", "afternoon", "evening") else "any", rank=40,
                             need="workout", label=tr("I trained"), skip=call("POST", f"{self.api}/days/skip", {"date": day.isoformat()},
                                       back=call("DELETE", f"{self.api}/days/skip?date={day.isoformat()}"))))

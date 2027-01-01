@@ -829,5 +829,7 @@ And of `fitness_fix_set` (correct a set).
 
 **2027-01-01** (dossier `docs/work/2027-01-01-what-i-am-doing`): SDK: `<hxk-doing base job .live>` draws what was asked and answered in one background job, with the three levels of detail of the chat; the controller `DoingNow` reads what runs now. Used by the page «What I am doing» and by the Diary. Italian texts of both.
 
+**2027-01-01** (dossier `docs/work/2027-01-01-day-food-training`): `day_steps`: `rank` = minutes after the start of the part of the day, so a step without an hour has its place among those with one. SDK icons `pizza`, `fish`, `meat`, `sandwich`, `egg`, `cake`, `glass` for the dishes.
+
 **2027-01-01 (short names of the exercises)**: `locales/*/words.json`, `hercules.exercise.<slug>`, has the names people use
 alone («bench», «row», «curl», «rematore»), each on one exercise only.

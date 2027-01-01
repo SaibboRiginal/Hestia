@@ -96,13 +96,13 @@ export class DemeterEat extends HestiaElement {
       <div class="dishes">
         ${d.planned && !this.place ? html`<button class="dish plan" ?disabled=${!!this.busy} @click=${() => this.planned(d.planned)}><b>${d.planned.text}</b><small>${tr('what you had planned')}</small></button>` : nothing}
         ${d.dishes.map((x: any) => html`<span class="wrapd"><button class="dish" ?disabled=${!!this.busy} @click=${() => this.eat({ dish: x.id, text: x.name }, x.id)}
-            @contextmenu=${(e: Event) => { e.preventDefault(); this.edit = { ...x }; }}><b>${x.name}</b><small>${this.about(x) || tr("I'm counting…")}</small></button>
+            @contextmenu=${(e: Event) => { e.preventDefault(); this.edit = { ...x }; }}><b>${x.icon ? html`<hxk-icon name=${x.icon} size="19" tone="muted" style="vertical-align:-4px;margin-right:7px"></hxk-icon>` : nothing}${x.name}</b><small>${this.about(x) || tr("I'm counting…")}</small></button>
           <button class="mo" data-dense title=${tr('Correct')} aria-label=${tr('Correct {0}', x.name)} @click=${() => (this.edit = { ...x })}><hxk-icon name="edit" size="16"></hxk-icon></button></span>`)}</div>
       ${d.dishes.length ? nothing : html`<p class="muted" style="margin:0;font-size:15px">${this.place ? tr('Nothing from here yet. Write it once: next time it is a button.') : tr('Write what you ate once: next time it is a button.')}</p>`}
       <div class="card sheet new"><input placeholder=${this.place ? tr('A new dish from {0}', this.place) : tr('A new dish, in two words')} .value=${this.text} @input=${(e: any) => { this.text = e.target.value; }} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') this.write(); }}>
         ${this.text.trim() ? html`<button class="tap main" ?disabled=${!!this.busy} @click=${() => this.write()}>${this.kcal ? tr('Write, about {0}', num(this.kcal)) : tr('Write it')}</button>`
           : html`<button class="tap" ?disabled=${!!this.busy} title=${tr('From a photo')} aria-label=${tr('From a photo')} @click=${() => this.look()}><hxk-icon name=${this.busy === 'photo' ? 'hourglass' : 'camera'} size="20"></hxk-icon></button>`}</div>
-      ${t.meals.length ? html`<h2>${tr('Written today')}</h2><div class="card sheet">${t.meals.map((m: any) => html`<div class="ate">${slotIcon(m.slot)}<span class="g">${m.text}</span><small>${m.kcal !== null ? num(m.kcal) : m.waits ? tr('to send') : tr("I'm counting…")}</small>
+      ${t.meals.length ? html`<h2>${tr('Written today')}</h2><div class="card sheet">${t.meals.map((m: any) => html`<div class="ate">${slotIcon(m.slot, m.icon)}<span class="g">${m.text}</span><small>${m.kcal !== null ? num(m.kcal) : m.waits ? tr('to send') : tr("I'm counting…")}</small>
           <hxk-button variant="ghost" icon="x" ?hidden=${!m.id} title=${tr('Take it back')} @click=${() => this.drop(m.id)}></hxk-button></div>`)}</div>` : nothing}
       <hxk-say placeholder=${tr('At lunch a carbonara at Gino…')} .hints=${{ page: 'what did you eat', slot: d.slot, ...(this.place ? { place: this.place } : {}) }}></hxk-say>
       ${this.edit ? html`<hxk-dialog open heading=${tr('Correct the dish')} @close=${() => (this.edit = null)}><div class="form">

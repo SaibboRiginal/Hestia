@@ -9,9 +9,12 @@
 - [x] Tests, real run, PR
 
 ## B — the day, the meals, the training
-- [ ] Order of the path, card of the home
-- [ ] Breakfast, snack, standard meals, goal from the page
-- [ ] «What do I train today»
-- [ ] Look of the path; pictures of the supplements page
-- [ ] Words of the expense line; snow under the texts
-- [ ] Docs, tests, real run, PR
+- [x] Order of the path, card of the home
+- [x] Breakfast, snack, standard meals, goal from the page
+- [x] «What do I train today»
+- [x] Look of the path; three pictures of the supplements page (sent, his choice is open)
+- [x] Words of the expense line; snow under the texts
+- [x] Docs, tests, real run, PR
+
+## C — after his choice among the three pictures
+- [ ] The look he picks for the supplements page, and the self care routine in the same shape

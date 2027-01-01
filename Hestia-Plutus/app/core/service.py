@@ -804,7 +804,8 @@ class Plutus:
         spent = sum(by_cat.values())
         if spent:
             top = sorted(by_cat.items(), key=lambda kv: -kv[1])[:3]
-            done.append({"text": tr("Spent {0} (", money(spent))
+            # «So far» and the evening recap both show it: the line itself says which day it is about.
+            done.append({"text": (tr("Spent today {0} (", money(spent)) if day == self.today() else tr("Spent {0} (", money(spent)))
                                  + ", ".join(f"{(cats.get(c) or {}).get('label') or c or tr('other')} {money(v)}" for c, v in top)
                                  + ")"})
         income = sum(t["amount"] for t in counted if t["amount"] > 0)
