@@ -8,6 +8,7 @@ Thinking: ``fast`` sends ``chat_template_kwargs.enable_thinking=false`` (Qwen3-s
 its own level (``reasoning_effort``), because without one it thinks at the highest at every answer.
 Silence: Strata with no video memory left (a game, a video program) says it is ready and never answers. Its answers are
 read piece by piece: no first piece in time (``_first_piece_sec``) = ``Silent``, and the list passes to the next model.
+An answer read in pieces has an end: stuck on the same words (``endless``) or longer than ``ANSWER_SEC`` it is stopped.
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ from typing import Any, Iterator
 import requests
 
 from agents.providers.base import LLMProvider, split_static, think_level, tool_result
+from agents.providers.endless import Watch
 
 logger = logging.getLogger("hestia_oracle.providers.openai")
 
@@ -29,6 +31,7 @@ class Silent(requests.Timeout):
 
 
 PATIENT_SEC = 600      # «use it anyway» while another program holds the graphics card
+ANSWER_SEC = 600       # from its first piece: at a home card's pace about fifty pages
 
 
 def _first_piece_sec(body: dict) -> float:
@@ -130,6 +133,8 @@ class OpenAICompatProvider(LLMProvider):
         if limit and service_rules.patient(str(self.config.get("name") or "")):
             limit = PATIENT_SEC
         started, waiting = time.monotonic(), bool(limit)
+        watches: dict[str, Watch] = {}
+        first = 0.0
         body = {**body, "stream": True, "stream_options": {"include_usage": True}}
         with self._post(body, stream=True) as resp:
             for raw in resp.iter_lines():
@@ -150,7 +155,15 @@ class OpenAICompatProvider(LLMProvider):
                         delta = (choice or {}).get("delta") or {}
                         if (choice or {}).get("finish_reason") or any(v for k, v in delta.items() if k != "role"):
                             waiting = False
+                            first = first or time.monotonic()
+                        for key in ("content", "reasoning_content", "reasoning"):
+                            watches.setdefault(key, Watch()).add(str(delta.get(key) or ""))
+                        for tc in delta.get("tool_calls") or []:
+                            watches.setdefault(f"call {tc.get('index')}", Watch()).add(
+                                str((tc.get("function") or {}).get("arguments") or ""))
                     yield data
+                if first and time.monotonic() - first > ANSWER_SEC:
+                    raise requests.Timeout(f"an answer without end: stopped after {ANSWER_SEC}s")
                 if waiting and time.monotonic() - started > limit:
                     raise Silent(f"no answer begun in {limit:.0f}s (video memory full?)")
 

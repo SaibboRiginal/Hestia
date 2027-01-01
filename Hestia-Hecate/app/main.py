@@ -17,6 +17,7 @@ from providers.mail import mail_gateway, MailUnavailable
 from core.google_services import GoogleServices, enable_url
 from providers.drive import DriveError, drive_files
 from zoneinfo import ZoneInfo
+from hestia_common import failures
 from hestia_common import input_errors
 from hestia_common import recap as recap_contract
 from providers.maps import MOST_PLACES, MapsError, MapsService
@@ -1127,7 +1128,7 @@ def gateway_maps_find(q: str):
         found = maps.find(q)
     except MapsError as exc:
         logger.warning("event=maps_find_failed error=%s", exc)
-        raise HTTPException(status_code=502, detail=tr("The map does not answer now: try again in a moment."))
+        raise HTTPException(status_code=502, detail=failures.why(exc, "OpenStreetMap").text)
     return {"status": "ok" if found else "not_found", **(found or {})}
 
 

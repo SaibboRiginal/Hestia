@@ -2231,6 +2231,7 @@
   "Finished, to buy again": "Finiti, da ricomprare",
   "finished, to buy again": "finito, da ricomprare",
   "Firefox": "Firefox",
+  "Fireworks": "Fuochi d'artificio",
   "First check in progress…": "Primo controllo in corso…",
   "first check in progress…": "primo controllo in corso…",
   "First greeting of the setup": "Primo saluto del setup",
@@ -10957,7 +10958,6 @@
   "Try another way": "Prova in un altro modo",
   "energy class {0}": "classe energetica {0}",
   "fees {0}/month": "spese {0} al mese",
-  "The map does not answer now: try again in a moment.": "La mappa non risponde adesso: riprova tra un momento.",
   "House hunting · opinion on a house": "Ricerca case · parere su una casa",
   "Says the reasons for and against a house, from its facts, when you open it.": "Dice i motivi a favore e contro una casa, partendo dai suoi dati, quando la apri.",
   "Put a pin on the map": "Metti un pin sulla mappa",
@@ -11339,5 +11339,6 @@
   "bedroom": "camera",
   "bedrooms": "camere",
   "{0}: open in Google Maps": "{0}: apri in Google Maps",
-  "Open {0} in Google Maps": "Apri {0} in Google Maps"
+  "Open {0} in Google Maps": "Apri {0} in Google Maps",
+  "{0} got stuck on the same words, so I stopped it.": "{0} si è incantato a ripetere le stesse parole e l'ho fermato."
 }

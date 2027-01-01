@@ -10947,7 +10947,7 @@ paths:
     post:
       tags: [Hercules]
       summary: "Log sets from text: \"bench 80x8, 80x8; pull-ups 8, 7\""
-      description: "A weight can have the comma: `squat 82,5x8, 80x8`; `8,7,6` is three sets of repetitions."
+      description: "A weight can have the comma: `squat 82,5x8, 80x8`; `8,7,6` is three sets of repetitions. Body `{text, session_id?, date?}`: with `date` the sets become a finished workout of that day, never the one in progress."
       servers:
         - url: http://localhost:19019
       responses:

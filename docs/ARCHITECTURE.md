@@ -624,7 +624,9 @@ Work that nobody asked for must not use up the models of the owner (2026-12-31: 
   in a list of things to read it stops at the first one nobody could read;
 - it gives the model at least a minute or two and sends its wait in the Hub envelope (`timeout_seconds`): a bare body gets
   8 seconds. When the caller has given up, Oracle does not go on to the next model of the list;
-- what the owner asks for himself is always tried at once.
+- what the owner asks for himself is always tried at once;
+- an answer always has an end: a model stuck on the same words is stopped within seconds and the next one answers;
+- what a refused tool call answers must be true of every case: «already saved» told of another thing makes the model say «done».
 
 ## Autonomous Remediation Contract
 
@@ -852,7 +854,7 @@ Applies to every user-facing Telegram delivery path (chat replies, tool results,
    mascot never knows which page spoke.
    **Seasonal effects** (2026-12-22): Aphrodite says which one, the client draws it with `transform` animations only (no
    loop of ours) for about ten seconds, then takes its elements off the page. Shapes and colours of all of them
-   are in one place (WebUI `layout/falling.ts`).
+   are in one place (WebUI `layout/falling.ts`; the fireworks of the new year, on one canvas, in `layout/fireworks.ts`).
    **Characters move by themselves** (2026-12-22): how they look is Aphrodite's (`GET /now`), how they move is the client's
    (WebUI `layout/characters`: a small game engine, no model). A model only gives orders in one
    grammar (`hestia_common.stage`: a hidden marker in the chat answer, or Aphrodite's `POST /direct` a few times a day), the
