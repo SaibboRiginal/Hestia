@@ -24,8 +24,8 @@ def ollama_post(url: str, payload: dict, timeout: float) -> dict:
     to stop, the connection is closed (Ollama stops generating, the GPU is free) and ``Preempted`` is raised.
     The chunks are merged back into the same dict a non-streamed answer has (text, thinking, tool calls, stats).
     Any other call is sent as before."""
-    from core.services import llm_bus
-    if getattr(llm_bus._held, "cancel", None) is None or llm_bus.current() == llm_bus.CHAT:
+    from core.services import live_turns, llm_bus
+    if not live_turns.running() and (getattr(llm_bus._held, "cancel", None) is None or llm_bus.current() == llm_bus.CHAT):
         response = requests.post(url, json=payload, timeout=(min(CONNECT_SEC, timeout), timeout))
         response.raise_for_status()
         return response.json() or {}
@@ -43,6 +43,7 @@ def ollama_post(url: str, payload: dict, timeout: float) -> dict:
     with requests.post(url, json=body, timeout=(min(CONNECT_SEC, timeout), timeout), stream=True) as resp:
         resp.raise_for_status()
         for line in resp.iter_lines():
+            live_turns.check_stop()
             llm_bus.check_cancel()    # leaving the with-block closes the connection
             if time.monotonic() - started > float(timeout):
                 raise requests.Timeout(f"Ollama answer longer than {timeout}s")
@@ -510,6 +511,7 @@ class UniversalAgent:
 
     def _ask_stream_ollama(self, user_message: str):
         import json as _json
+        from core.services import live_turns
         payload = {
             "model": self.model_name,
             "prompt": f"{self.role_prompt}\n\nUser: {user_message}\nAnswer:",
@@ -529,6 +531,7 @@ class UniversalAgent:
             ) as resp:
                 resp.raise_for_status()
                 for line in resp.iter_lines():
+                    live_turns.check_stop()
                     if not line:
                         continue
                     try:

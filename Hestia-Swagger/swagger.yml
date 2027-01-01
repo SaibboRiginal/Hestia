@@ -10843,6 +10843,17 @@ paths:
       responses:
         "200": {description: OK}
 
+  /api/hercules/sessions/fix-set:
+    post:
+      tags: [Hercules]
+      summary: "Correct or take away one set already logged"
+      description: "Body `{exercise?, number?, weight?, reps?, remove?}`: `number` from 1, empty = the last one. In the workout in progress, else in the last one done. Answers `{saved, session_id, sets_now}`."
+      servers:
+        - url: http://localhost:19019
+      responses:
+        "200": {description: OK}
+        "404": {description: "No such set"}
+
   /api/hercules/sessions/{id}:
     get:
       tags: [Hercules]
