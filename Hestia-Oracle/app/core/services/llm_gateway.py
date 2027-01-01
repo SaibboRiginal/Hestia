@@ -96,12 +96,37 @@ def chat(body: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(body.get("messages"), list) or not body["messages"]:
         raise LLMGatewayError("messages required")
     use_case = str(body.get("use_case") or DEFAULT_USECASE).strip().lower()
+    from core.services import background_jobs
+    with background_jobs.begin(use_case, _last_words(body["messages"])) as job:
+        return _along(job, use_case, body)
+
+
+def _last_words(messages: list) -> str:
+    """What the model is told now: the last message (the ones before were told in the calls before)."""
+    last = messages[-1] if isinstance(messages[-1], dict) else {}
+    content = last.get("content")
+    if isinstance(content, list):       # parts: the texts, never a picture
+        content = "\n".join(str(p.get("text") or "") for p in content if isinstance(p, dict) and p.get("type") == "text")
+    return str(content or "")
+
+
+def _told(data: dict[str, Any]) -> dict[str, Any]:
+    """The answer of a provider as ``background_jobs`` reads it."""
+    message = ((data.get("choices") or [{}])[0] or {}).get("message") or {}
+    return {"text": message.get("content") or "", "reasoning_content": message.get("reasoning_content") or "",
+            "tool_calls": [{"name": (c.get("function") or {}).get("name"), "params": (c.get("function") or {}).get("arguments")}
+                           for c in message.get("tool_calls") or [] if isinstance(c, dict)]}
+
+
+def _along(job, use_case: str, body: dict[str, Any]) -> dict[str, Any]:
+    from core.services import background_jobs
     chain_name = llm_chains.usecase_config(use_case)["chain"]
     errors: list[str] = []
     llm_chains.wait_card(use_case)
     for index, step in _chat_steps(use_case, tools=bool(body.get("tools"))):
         provider, model = step["provider"], step["model"]
-        with llm_usage.step(use_case, chain_name, index, provider, model) as usage:
+        job.trying(provider, model)
+        with llm_usage.step(use_case, chain_name, index, provider, model) as usage, background_jobs.writing(job):
             try:
                 call = {"ollama": _chat_ollama, "claude_cli": _chat_claude}.get(
                     llm_providers.type_of(provider), _chat_openai)
@@ -120,8 +145,10 @@ def chat(body: dict[str, Any]) -> dict[str, Any]:
                     logger.warning("[🔄] event=llm_gateway_step_failed use_case=%s provider=%s model=%s error=%s",
                                    use_case, provider, model, str(exc)[:200])
                 errors.append(f"{provider}/{model}: {str(exc)[:160]}")
+                job.failed(provider, model, exc)
                 continue
         llm_usage.finish(usage)
+        job.answered(_told(data))
         llm_chains.note_outcome(use_case, index)
         data["hestia_step"] = {"use_case": use_case, "chain": llm_chains.usecase_config(use_case)["chain"],
                                "step": index, "provider": provider, "model": model}

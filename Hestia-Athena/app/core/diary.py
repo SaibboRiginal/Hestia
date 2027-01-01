@@ -4,6 +4,8 @@ Diary of a day = things already written down elsewhere, put on one line of time;
 
 - what the modules say she did (``handled`` of the recap pieces, with ``at``, ``why`` and ``page`` when they know them);
 - what she told the owner (Hermes notices); the ones waiting for an answer keep their buttons and come first;
+- what she did by herself with a model (Oracle's background jobs, docs/work/2027-01-01-what-i-am-doing): one line for each
+  kind of job, which opens its conversation in place;
 - what she learned (learning log, with the owner's words), what she noticed (reflection), when she wrote first (talk).
 
 «What I know about you» = the memories (Oracle owns them: read, corrected and forgotten there) grouped by area, each with
@@ -17,6 +19,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, time as clock, timedelta
 from typing import Any, Callable
+from urllib.parse import quote
 
 from fastapi import APIRouter, Body
 from fastapi.responses import JSONResponse
@@ -161,11 +164,27 @@ class Diary:
                  "why": " · ".join(shown(x) for x in r.get("reasons") or [])}
                 for r in self.runtime.talk.recent(days=days) if _on(r.get("at"), day)]
 
+    def _jobs(self, day: date) -> list[dict]:
+        """One line for each kind of job of the day, at the time of the latest; ``runs`` = all of them, newest first. What is
+        still running is not here: the page shows it live."""
+        got = self._get("oracle", "api/ui/doing", {"day": day.isoformat()}, timeout=12)
+        if not isinstance(got, dict):
+            raise StoreDown("jobs")
+        kinds: dict[tuple, list[dict]] = {}
+        for j in got.get("jobs") or []:
+            if j.get("ended_at"):
+                kinds.setdefault((j["subject"], j["name"]), []).append(j)
+        return [{"id": f"job:{subject}:{name}", "kind": "job", "at": datetime.fromtimestamp(runs[0]["at"]).astimezone().isoformat(),
+                 "text": name, "area": subject, "icon": runs[0]["icon"], "model": runs[0]["model_label"],
+                 "tone": "error" if runs[0]["status"] == "failed" else "", "detail": runs[0]["detail"],
+                 "runs": [{"id": r["id"], "at": r["at"], "ok": r["status"] != "failed"} for r in runs]}
+                for (subject, name), runs in kinds.items()]
+
     def day(self, day: date | None = None) -> dict[str, Any]:
         today = self._now().date()
         day = min(day or today, today)
         jobs = {"notices": self._notices, "did": self._did, "learned": self._learned, "noticed": self._noticed,
-                "wrote": self._wrote}
+                "wrote": self._wrote, "jobs": self._jobs}
         got: dict[str, Any] = {}
         missing = False
         with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
@@ -177,7 +196,7 @@ class Diary:
                     got[name] = ([], []) if name == "notices" else []
                     missing = True
         told, asks = got["notices"]
-        entries = told + got["did"] + got["learned"] + got["noticed"] + got["wrote"]
+        entries = told + got["did"] + got["learned"] + got["noticed"] + got["wrote"] + got["jobs"]
         # Newest first; what has no time closes the day.
         entries.sort(key=lambda e: (_when(e.get("at")) or datetime.combine(day, clock()).astimezone()), reverse=True)
         out = {"day": day.isoformat(), "today": day == today, "entries": entries, "waiting": asks[:MAX_WAITING],
@@ -236,7 +255,7 @@ def telegram_card(d: dict[str, Any]) -> dict[str, Any]:
     from hestia_common.display import display, item
 
     rows = [item(e["text"][:300], [tr("waiting for your answer")], tone="warning") for e in d["waiting"]]
-    for e in d["entries"][:12]:
+    for e in [e for e in d["entries"] if e["kind"] != "job"][:12]:     # the jobs have their own command
         at = _when(e.get("at"))
         rows.append(item(f"{at:%H:%M} {e['text'][:300]}" if at else e["text"][:300], [e.get("why") or ""]))
     return display(tr("My diary"), subtitle=d.get("me", {}).get("line", ""), items=rows,
@@ -258,6 +277,16 @@ def build_router(diary: Diary) -> APIRouter:
         except ValueError:
             return JSONResponse(status_code=422, content={"detail": "day must be YYYY-MM-DD"})
         return diary.day(wanted)
+
+    @router.get("/api/athena/doing/now")
+    def doing_now(job: str = ""):
+        """What she is doing in this moment (Oracle's, from its memory); ``job`` = also its words so far."""
+        return reply(_oracle(diary, "GET", "api/ui/doing/now", None, {"job": job} if job else None))
+
+    @router.get("/api/athena/doing/{job}")
+    def doing_job(job: str):
+        """The conversation of one background job of the diary."""
+        return reply(_oracle(diary, "GET", f"api/ui/doing/{quote(job, safe='')}", None))
 
     @router.post("/api/athena/diary/answer/{notice_id}")
     def diary_answer(notice_id: str, body: dict = Body(default={})):
@@ -292,6 +321,6 @@ def build_router(diary: Diary) -> APIRouter:
     return router
 
 
-def _oracle(diary: Diary, method: str, path: str, body: Any) -> tuple[int, Any]:
-    status, payload = diary.learning._route("oracle", method, path, body, timeout=30)
-    return status or 502, payload if payload is not None else {"detail": tr("Memory not reachable")}
+def _oracle(diary: Diary, method: str, path: str, body: Any, query: dict | None = None) -> tuple[int, Any]:
+    status, payload = diary.learning._route("oracle", method, path, body, query=query, timeout=30)
+    return status or 502, payload if payload is not None else {"detail": tr("Not available") if "/doing" in path else tr("Memory not reachable")}

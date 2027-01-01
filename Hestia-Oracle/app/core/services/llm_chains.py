@@ -661,12 +661,19 @@ class ChainAgent:
             else tr("I have no model to answer with: choose one in Models.")
 
     def _call(self, method: str, *args, **kwargs):
+        from core.services import background_jobs
+        with background_jobs.begin(self.use_case, args[0] if args and isinstance(args[0], str) else args[2] if len(args) > 2 else "",
+                                   skip=method == "embed") as job:
+            return self._along(job, method, *args, **kwargs)
+
+    def _along(self, job, method: str, *args, **kwargs):
         errors: list[str] = []
-        from core.services import llm_usage
+        from core.services import background_jobs, llm_usage
         wait_card(self.use_case)
         for index, step, agent in self.steps():
             _still_wanted(self.use_case, errors)
-            with self._usage(index, step) as usage:
+            job.trying(step["provider"], step["model"])
+            with self._usage(index, step) as usage, background_jobs.writing(job):
                 try:
                     if method == "embed":    # embeddings never queue (llm_bus docstring)
                         result = agent.embed(embedding_phrases.apply(step, *args, **kwargs))
@@ -677,8 +684,10 @@ class ChainAgent:
                     raise    # the caller gave up: no other step either
                 except Exception as exc:
                     self._failed(step, exc, errors, usage)
+                    job.failed(step["provider"], step["model"], exc)
                     continue
             llm_usage.finish(usage)
+            job.answered(result)
             self._answered(index, step)
             return result
         raise self._exhausted(errors)
@@ -700,8 +709,13 @@ class ChainAgent:
         (use case ``oracle.describe_image``) instead. Steps that see images are untouched."""
         if not str(mime_type or "").startswith("image/"):
             return self._call("ask_with_attachment", file_bytes, mime_type, user_message, *args, **kwargs)
+        from core.services import background_jobs
+        with background_jobs.begin(self.use_case, user_message) as job:
+            return self._along_image(job, file_bytes, mime_type, user_message)
+
+    def _along_image(self, job, file_bytes: bytes, mime_type: str, user_message: str) -> str:
         from core.document import capabilities
-        from core.services import llm_usage
+        from core.services import background_jobs, llm_usage
         from core.services.llm_providers import type_of
         errors: list[str] = []
         description: str | None = None
@@ -719,7 +733,8 @@ class ChainAgent:
                     description = ""
             if not sees and not description:
                 continue
-            with self._usage(index, step) as usage:
+            job.trying(step["provider"], step["model"])
+            with self._usage(index, step) as usage, background_jobs.writing(job):
                 try:
                     def run():
                         if sees:
@@ -732,8 +747,10 @@ class ChainAgent:
                     raise
                 except Exception as exc:
                     self._failed(step, exc, errors, usage)
+                    job.failed(step["provider"], step["model"], exc)
                     continue
             llm_usage.finish(usage)
+            job.answered(result)
             self._answered(index, step)
             return result
         raise self._exhausted(errors)
@@ -803,11 +820,17 @@ class ChainAgent:
     def ask_stream(self, user_message: str) -> Iterator[str]:
         """Stream from the first step that produces a token; a step failing before its first token passes
         to the next one; after the first token a failure ends the stream (callers keep what they got)."""
+        from core.services import background_jobs
+        with background_jobs.begin(self.use_case, user_message) as job:
+            yield from self._along_stream(job, user_message)
+
+    def _along_stream(self, job, user_message: str) -> Iterator[str]:
         from core.services import llm_usage
         errors: list[str] = []
         wait_card(self.use_case)
         for index, step, agent in self.steps():
             started, watch = False, Watch()
+            job.trying(step["provider"], step["model"])
             with self._usage(index, step) as usage:
                 pass   # the context is re-bound around each next(): a generator may resume elsewhere
             stream = agent.ask_stream(user_message)
@@ -826,6 +849,7 @@ class ChainAgent:
                     if not started:
                         started = True
                         self._answered(index, step)
+                    job.piece(token)
                     yield token
                     watch.add(token)
             except Exception as exc:
@@ -833,10 +857,12 @@ class ChainAgent:
                     llm_usage.finish(usage, "error", str(exc)[:300])
                     raise
                 self._failed(step, exc, errors, usage)
+                job.failed(step["provider"], step["model"], exc)
                 continue
             finally:
                 bus.__exit__(None, None, None)
             llm_usage.finish(usage)
+            job.answered(None)
             return
         raise self._exhausted(errors)
 
@@ -852,9 +878,12 @@ def _still_wanted(use_case: str, errors: list[str]) -> None:
 
 def _in_line(provider: str, use_case: str, run):
     """One model call through the bus. Stopped for the owner's turn (``Preempted``) → back in line, run again."""
+    from core.services import background_jobs
     while True:
         try:
+            background_jobs.state(background_jobs.WAITING)
             with llm_bus.slot(provider, use_case):
+                background_jobs.state(background_jobs.RUNNING)
                 return run()
         except llm_bus.Preempted:
             logger.info("[🔄] event=llm_call_requeued use_case=%s provider=%s reason=owner_turn", use_case, provider)
