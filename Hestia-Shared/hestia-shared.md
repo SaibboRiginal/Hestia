@@ -827,3 +827,5 @@ And of `fitness_fix_set` (correct a set).
 **2027-01-01** (dossier `docs/work/2027-01-01-usable-chat`): `display.page(page_id, params, module)` + `open=` on `display()` and `item()`: the page of the site where a thing lives, opened by the button under an answer of the chat; `item(image=)` its picture. `mcp_client.call(..., with_display=True)` keeps the block for a caller that shows it to a person. Icons `sidebar-right`, `image`, `keyboard` in the SDK.
 
 **2027-01-01** (dossier `docs/work/2027-01-01-what-i-am-doing`): SDK: `<hxk-doing base job .live>` draws what was asked and answered in one background job, with the three levels of detail of the chat; the controller `DoingNow` reads what runs now. Used by the page «What I am doing» and by the Diary. Italian texts of both.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-day-food-training`): `day_steps`: `rank` = minutes after the start of the part of the day, so a step without an hour has its place among those with one. SDK icons `pizza`, `fish`, `meat`, `sandwich`, `egg`, `cake`, `glass` for the dishes.
