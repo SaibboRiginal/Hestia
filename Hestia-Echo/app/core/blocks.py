@@ -321,6 +321,15 @@ class Blocks:
         return p, {"provider": name, "model": model if direction == "listen" else "",
                    "voice": model if direction == "voice" else "", "options": {}}
 
+    def home_step(self, uc: str) -> tuple[dict, dict] | None:
+        """The first engine of this computer in the listening list of *uc*, when it is ready: it may be asked at every
+        word, a cloud service has a few requests a day."""
+        chain = self.chains().get(self.usecase_config(uc, "listen")["chain"]) or {"steps": []}
+        provs = self.providers()
+        return next(((p, s) for s in chain["steps"] if (p := provs.get(s["provider"])) is not None
+                     and STANDARDS[p["type"]].wants_pcm and "listen" in STANDARDS[p["type"]].directions
+                     and self.provider_state(p) == "ready"), None)
+
     def run(self, uc: str, direction: str, call: Callable[[dict, dict], Any]) -> tuple[Any, dict]:
         """Run ``call(provider, step)`` on the use's chain (or the external engine). Returns ``(result, info)``
         with ``info = {use_case, chain, mode, step, provider, model, voice, fallback}``."""

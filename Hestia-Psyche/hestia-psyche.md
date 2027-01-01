@@ -98,3 +98,5 @@ The average mood is written with the decimal mark of the owner's language (`disp
 **On the owner's devices** (2026-12-24): a phone or tablet may keep its answers; mood and diary can be written without network and leave later (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`). The app takes what the pages read by itself (`ready`); what waits is drawn as done.
 
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): an unknown error of the page says its cause (the sentence of `host.api`).
+
+**2027-01-01** (dossier `docs/work/2027-01-01-usable-chat`): what the module answers in chat says the page of the site where it lives (`display` `open`), opened by the button under the answer.

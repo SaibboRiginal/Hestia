@@ -3,7 +3,7 @@ import { uid } from '../core/uid';
 import { ChatService } from './chat.service';
 import { PendingQuestion } from '../models/chat.models';
 import { SessionService } from './session.service';
-import { PLAY_FORMAT, VoiceService, b64ToBlob, blobToB64, recorderMime, speakableText } from './voice.service';
+import { MicLevel, PLAY_FORMAT, VoiceService, b64ToBlob, blobToB64, recorderMime, speakableText } from './voice.service';
 import { tr } from '../core/i18n';
 
 /**
@@ -43,10 +43,18 @@ export class LiveVoiceService {
   state = signal<LiveState>('off');
   partial = signal('');
   error = signal('');
+  /** The microphone is closed for a while: she goes on speaking, he is not heard. */
+  readonly muted = signal(false);
+  /** The sentence being spoken, and the last one he said (the page shows them big). */
+  readonly saying = signal('');
+  readonly said = signal('');
+  /** An answer no voice could read: it stays written until he speaks again. */
+  readonly unread = signal('');
+  /** Kept small in a corner while he looks at the pages. */
+  readonly small = signal(false);
 
   private stream: MediaStream | null = null;
-  private ctx: AudioContext | null = null;
-  private analyser: AnalyserNode | null = null;
+  private mic = new MicLevel();
   private timer: number | undefined;
   private silenceMs = 1250;
   private floor = 0.01;
@@ -68,15 +76,41 @@ export class LiveVoiceService {
   private sayId = '';
   private sentLen = 0;
   private sayChain: Promise<unknown> = Promise.resolve();
-  private queue: Blob[] = [];
+  private queue: { sound: Blob; text: string }[] = [];
   private audio: HTMLAudioElement | null = null;
+  private out: AudioContext | null = null;
+  private outLevel: AnalyserNode | null = null;
+  private outBuf = new Uint8Array(256);
   private answerDone = false;
   private sayDone = false;
 
   get on() { return this.state() !== 'off'; }
 
+  /** How loud who is speaking is now, 0…1: the microphone while he speaks, her voice while she does. */
+  level(): number {
+    if (this.state() !== 'speaking') return this.muted() ? 0 : Math.min(1, Math.sqrt(this.mic.read() * 5));
+    if (!this.audio || !this.outLevel || this.out?.state !== 'running') return this.audio ? .45 : 0;
+    this.outLevel.getByteTimeDomainData(this.outBuf);
+    let sum = 0;
+    for (const v of this.outBuf) sum += (v - 128) * (v - 128);
+    return Math.min(1, Math.sqrt(Math.sqrt(sum / this.outBuf.length) / 128 * 4));
+  }
+  /** How much of the sentence has been spoken, 0…1. */
+  spoken(): number { const a = this.audio; return a && a.duration > 0 && isFinite(a.duration) ? Math.min(1, a.currentTime / a.duration) : 0; }
+
   async start(mode = 'auto'): Promise<void> {
     if (this.on) return;
+    this.small.set(false);
+    this.muted.set(false);
+    this.unread.set('');
+    this.said.set('');
+    try {                                         // opened by his tap: later the browser would keep it asleep
+      this.out = new AudioContext();
+      void this.out.resume();
+      this.outLevel = this.out.createAnalyser();
+      this.outLevel.fftSize = 256;
+      this.outLevel.connect(this.out.destination);
+    } catch { this.out = null; }
     this.mode = mode;
     this.state.set('starting');
     this.error.set('');
@@ -86,11 +120,7 @@ export class LiveVoiceService {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       if (!this.on) { stream.getTracks().forEach(t => t.stop()); return; }   // closed while the browser was asking
       this.stream = stream;
-      this.ctx = new AudioContext();
-      void this.ctx.resume();                    // some browsers start it asleep: the level would stay at zero
-      this.analyser = this.ctx.createAnalyser();
-      this.analyser.fftSize = 1024;
-      this.ctx.createMediaStreamSource(this.stream).connect(this.analyser);
+      this.mic.open(stream);
     } catch {
       this.error.set(tr('The browser doesn\'t give me the microphone.'));
       this.stop();
@@ -108,9 +138,9 @@ export class LiveVoiceService {
     if (this.rec) { try { this.rec.stop(); } catch { /* */ } this.rec = null; }
     this.stream?.getTracks().forEach(t => t.stop());
     this.stream = null;
-    void this.ctx?.close().catch(() => undefined);
-    this.ctx = null;
-    this.analyser = null;
+    this.mic.close();
+    void this.out?.close().catch(() => undefined);
+    this.out = this.outLevel = null;
     this.partial.set('');
     this.state.set('off');
   }
@@ -122,18 +152,21 @@ export class LiveVoiceService {
     if (this.on) this.state.set('listening');
   }
 
-  // ── microphone level ───────────────────────────────────────────────────
-  private level(): number {
-    if (!this.analyser) return 0;
-    const buf = new Float32Array(this.analyser.fftSize);
-    this.analyser.getFloatTimeDomainData(buf);
-    let sum = 0;
-    for (const v of buf) sum += v * v;
-    return Math.sqrt(sum / buf.length);
+  /** «Show»: a photo in the conversation by voice; she says what she sees. */
+  show(photo: File): void {
+    if (!this.on) return;
+    this.cancelSpeaking();
+    if (this.chat.isStreaming()) this.chat.cancelStream();
+    this.state.set('thinking');
+    this.partial.set('');
+    this.said.set('');
+    void this.chat.sendDocument(photo, '', this.session.sessionId() || '', this.mode);
+    this.followAnswer();
   }
 
+  // ── microphone level ───────────────────────────────────────────────────
   private tick(): void {
-    const lvl = this.level();
+    const lvl = this.muted() ? 0 : this.mic.read();
     const st = this.state();
     if (st === 'listening' || st === 'thinking') this.floor = this.floor * 0.97 + Math.min(lvl, 0.05) * 0.03;
     const loud = lvl > Math.max(0.02, this.floor * 3);
@@ -152,6 +185,7 @@ export class LiveVoiceService {
     if (!this.stream || this.rec) return;
     this.state.set('hearing');
     this.partial.set('');
+    this.unread.set('');
     this.parts = [];
     this.seq = 0;
     this.listenId = '';
@@ -197,6 +231,7 @@ export class LiveVoiceService {
     this.partial.set('');
     if (!this.on) return;
     if (!text) { this.state.set('listening'); return; }
+    this.said.set(text);
     this.chat.messages.update(msgs => [...msgs, { id, role: 'user', content: text, timestamp: new Date(),
                                                   audio: { url: URL.createObjectURL(blob), seconds } }]);
     await this.chat.sendMessage(text, this.session.sessionId() || '', this.mode, 'generic', undefined, id, true);
@@ -244,13 +279,18 @@ export class LiveVoiceService {
     this.sayChain = this.sayChain.then(async () => {
       if (answerId !== this.answerId) return;
       if (!this.sayId) {                              // no voice: the answer is on the page, he can speak again
-        if (step === 'end') { this.sayDone = true; this.playNext(); }
+        if (step === 'end') {
+          const written = this.chat.messages().find(m => m.id === answerId);
+          this.unread.set(written ? speakableText(written.content) : '');
+          this.sayDone = true;
+          this.playNext();
+        }
         return;
       }
       const body: any = step === 'text' ? { delta } : { keep: { kind: 'generated', message_id: keepId } };
       const r = await this.voice.post<any>(`say/${this.sayId}/${step}`, body).catch(() => null);
       if (answerId !== this.answerId) return;
-      for (const b of r?.blocks || []) this.queue.push(b64ToBlob(b.audio_b64, b.mime_type || 'audio/mpeg'));
+      for (const b of r?.blocks || []) this.queue.push({ sound: b64ToBlob(b.audio_b64, b.mime_type || 'audio/mpeg'), text: String(b.text || '') });
       if (step === 'end') this.sayDone = true;
       this.playNext();
     });
@@ -265,9 +305,12 @@ export class LiveVoiceService {
     }
     this.state.set('speaking');
     this.loudFor = 0;
-    const url = URL.createObjectURL(next);
+    this.saying.set(next.text);
+    const url = URL.createObjectURL(next.sound);
     const el = new Audio(url);
     this.audio = el;
+    // Only through a running context: an asleep one would play it without sound.
+    if (this.out?.state === 'running' && this.outLevel) { try { this.out.createMediaElementSource(el).connect(this.outLevel); } catch { /* heard anyway */ } }
     const done = () => { URL.revokeObjectURL(url); if (this.audio === el) { this.audio = null; this.playNext(); } };
     el.onended = done;
     el.onerror = done;
@@ -278,6 +321,7 @@ export class LiveVoiceService {
     this.answerId = '';
     this.queue = [];
     this.sayDone = true;
+    this.saying.set('');
     if (this.audio) { this.audio.pause(); this.audio = null; }
   }
 }

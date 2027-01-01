@@ -60,9 +60,9 @@ public class CentralSettingsController : ControllerBase
     }
 
     [HttpDelete("key/{key}")]
-    public Task<IActionResult> Reset(string key, [FromQuery] string? scope = null)
+    public Task<IActionResult> Reset(string key, [FromQuery] string? scope = null, [FromQuery(Name = "session_id")] string? sessionId = null)
         => Wrap(() => _hub.RouteAsyncPublic(Svc, KeyPath(key), HttpMethod.Delete,
-            query: Query(("scope", scope), ("scope_id", ScopeId(scope)), ("actor", Client))));
+            query: Query(("scope", scope), ("scope_id", scope == "session" && !string.IsNullOrWhiteSpace(sessionId) ? sessionId : ScopeId(scope)), ("actor", Client))));
 
     [HttpGet("key/{key}/history")]
     public Task<IActionResult> History(string key, [FromQuery] string? scope = null, [FromQuery] string? scope_id = null)
@@ -117,6 +117,9 @@ public class CentralSettingsController : ControllerBase
         var scope = dict.TryGetValue("scope", out var s) ? s?.ToString() : null;
         if (string.IsNullOrWhiteSpace(scope)) { dict.Remove("scope"); dict.Remove("scope_id"); return; }
         var id = ScopeId(scope);
+        // The chat inside a page has its own conversation and says which one; every other scope is decided here.
+        if (scope == "session" && dict.TryGetValue("session_id", out var own) && own?.ToString() is { Length: > 0 and <= 120 } sid) id = sid;
+        dict.Remove("session_id");
         if (id is null) dict.Remove("scope_id"); else dict["scope_id"] = id;
     }
 

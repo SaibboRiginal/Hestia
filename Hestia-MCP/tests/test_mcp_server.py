@@ -107,6 +107,15 @@ class TestTools:
         assert _rpc(c, "tools/call", params, who="oracle")["result"]["structuredContent"] == {"items": [1]}
         assert _rpc(c, "tools/call", params, who="telegram")["result"]["structuredContent"] == answer
 
+    def test_who_draws_the_answer_asks_for_the_block_apart(self, rig, monkeypatch):
+        c, _ = rig
+        answer = {"items": [1], "display": {"title": "Agenda"}}
+        monkeypatch.setattr(server_mod.requests, "post",
+                            lambda url, json=None, timeout=0: _Resp({"status_code": 200, "payload": answer}))
+        params = {"name": "forge_tasks", "arguments": {}, "_meta": {"hestia": {"display": True}}}
+        res = _rpc(c, "tools/call", params, who="oracle")["result"]
+        assert res["structuredContent"] == {"items": [1]} and res["_meta"]["hestia"]["display"] == {"title": "Agenda"}
+
     def test_hidden_tool_cannot_be_called(self, rig):
         c, _ = rig
         err = _rpc(c, "tools/call", {"name": "forge_approve", "arguments": {"task_id": "x"}}, who="webui")["error"]

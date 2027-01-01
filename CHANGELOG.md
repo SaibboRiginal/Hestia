@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2027-01-01
 
+- The chat is new: one writing bar on every page with model and level in one button, dictation that writes while you speak and is then put in order, attach with previews, steps that open (three levels, also at the side), what she finds as a button under the answer, and «Talk» on the whole page with a light that follows the voice → `docs/work/2027-01-01-usable-chat/` [ext-chat]
 - Two things asked in one message about the same person, list or card are both kept: the second one could wipe the first, and both were told as saved; asked where to approve a new phone, Hestia knows the answer → `docs/work/2026-12-31-strata/` [ext-chat]
 - «Stop» really stops a model at home while it writes, and the graphics card is free at once; a set of a workout logged wrong can be corrected or taken away from the chat → `docs/work/2026-12-31-strata/` [ext-chat]
 - What Hestia does by herself can be seen: a page «What I'm doing» with the day drawn by subject and model, the list of the jobs and, for each, what was asked to the model and what it answered; in the Diary what she is doing now and the same jobs, open in place; the words stay 7 days (setting) → `docs/work/2027-01-01-what-i-am-doing/` [ext-chat]

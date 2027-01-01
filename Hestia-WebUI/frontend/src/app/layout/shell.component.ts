@@ -17,7 +17,7 @@ import { MetisService } from '../services/metis.service';
 import { AppearanceService } from '../services/appearance.service';
 import { MascotService } from '../services/mascot.service';
 import { AppearanceLayerComponent } from './appearance-layer.component';
-import { LiveOverlayComponent } from './live-overlay.component';
+import { VoiceStageComponent } from './voice-stage.component';
 import { QuickBubbleComponent } from './quick-bubble.component';
 import { MascotChatComponent } from './mascot-chat.component';
 import { SideSectionsComponent } from './side-sections.component';
@@ -41,7 +41,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
  */
 @Component({
   selector: 'app-shell',
-  imports: [TrPipe, DeviceRequestsComponent, NgTemplateOutlet, RouterOutlet, RouterLink, RouterLinkActive, DatePipe, ButtonComponent, IconComponent, LogoComponent, ResizeHandleComponent, AssistantDrawerComponent, CommandPaletteComponent, AppearanceLayerComponent, LiveOverlayComponent, ChatHistoryComponent, QuickBubbleComponent, MascotChatComponent, SideSectionsComponent],
+  imports: [TrPipe, DeviceRequestsComponent, NgTemplateOutlet, RouterOutlet, RouterLink, RouterLinkActive, DatePipe, ButtonComponent, IconComponent, LogoComponent, ResizeHandleComponent, AssistantDrawerComponent, CommandPaletteComponent, AppearanceLayerComponent, VoiceStageComponent, ChatHistoryComponent, QuickBubbleComponent, MascotChatComponent, SideSectionsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="shell" [class.panel-closed]="panelClosed()" [class.mobile-open]="mobileOpen()">
@@ -248,7 +248,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
     @defer (when assistant.isOpen()) { <hx-assistant /> }
     @defer (on idle) { <hx-command-palette /> }
     <hx-appearance-layer />
-    @defer (when live.on) { <hx-live-overlay /> }
+    @defer (when live.on) { <hx-voice-stage /> }
     <!-- One page of the space (or of the page) on screen. -->
     <ng-template #own let-t let-active="active">
       <a class="item two" [class.off]="!t.online" [class.active]="t.id === active" [routerLink]="t.link" [attr.aria-current]="t.id === active ? 'page' : null" (click)="mobileOpen.set(false)">
@@ -612,7 +612,7 @@ export class ShellComponent {
   }
   readonly ago = ago;
 
-  /** «Talk» from anywhere: same live mode as the chat page (layout/live-overlay shows it on other pages). */
+  /** «Talk» from anywhere: same live mode as the chat page (layout/voice-stage). */
   toggleLive(): void {
     if (this.live.on) { this.live.stop(); return; }
     void this.live.start().then(() => { if (this.live.error()) this.toasts.error(this.live.error()); });

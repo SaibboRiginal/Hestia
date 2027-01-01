@@ -28,7 +28,7 @@ except ModuleNotFoundError:
     from hestia_common.logging_utils import create_log_control_router, setup_service_logging
 
 from hestia_common import recap
-from hestia_common.display import action, display, item
+from hestia_common.display import action, display, item, page as place
 from hestia_common.agenda_client import AgendaClient, job_rule, tells
 from hestia_common.coach import CoachClient, CoachRouter
 from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
@@ -379,7 +379,7 @@ def works_display(w: dict) -> dict:
     for key, text in (("liked", "I'd buy again: {0}"), ("never", "Never again: {0}")):
         if w[key]:
             lines.append(tr(text, ", ".join(p["name"] for p in w[key][:6])))
-    return display(tr("What works on you"), items=rows, lines=lines)
+    return display(tr("What works on you"), items=rows, lines=lines, open=place("works"))
 
 
 def overview_display(o: dict) -> dict:

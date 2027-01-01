@@ -43,24 +43,54 @@ export function recorderMime(): string {
   return types.find(t => (window as any).MediaRecorder?.isTypeSupported?.(t)) || '';
 }
 
-/** Microphone recording of one voice message. */
+/** How loud the microphone is, for the wave on screen and for noticing who speaks (0 = silence, a voice is about .1). */
+export class MicLevel {
+  private ctx: AudioContext | null = null;
+  private analyser: AnalyserNode | null = null;
+  private buf = new Float32Array(1024);
+
+  open(stream: MediaStream): void {
+    this.ctx = new AudioContext();
+    void this.ctx.resume();                    // some browsers start it asleep: the level would stay at zero
+    this.analyser = this.ctx.createAnalyser();
+    this.analyser.fftSize = 1024;
+    this.ctx.createMediaStreamSource(stream).connect(this.analyser);
+  }
+  read(): number {
+    if (!this.analyser) return 0;
+    this.analyser.getFloatTimeDomainData(this.buf);
+    let sum = 0;
+    for (const v of this.buf) sum += v * v;
+    return Math.sqrt(sum / this.buf.length);
+  }
+  close(): void {
+    void this.ctx?.close().catch(() => undefined);
+    this.ctx = this.analyser = null;
+  }
+}
+
+/** Microphone recording: a voice message, or a dictation that leaves in pieces while it is spoken (`onPiece`). */
 export class MicRecorder {
   private rec: MediaRecorder | null = null;
   private stream: MediaStream | null = null;
   private parts: Blob[] = [];
   private startedAt = 0;
+  private loud = new MicLevel();
   mime = 'audio/webm';
 
   get active() { return !!this.rec; }
+  /** 0…1, to draw. */
+  readonly level = (): number => Math.min(1, Math.sqrt(this.loud.read() * 5));
 
-  async start(): Promise<void> {
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  async start(onPiece?: (piece: Blob) => void, everyMs = 700): Promise<void> {
+    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    try { this.loud.open(this.stream); } catch { /* no wave, the recording is the same */ }
     const mime = recorderMime();
     this.rec = new MediaRecorder(this.stream, mime ? { mimeType: mime } : undefined);
     this.mime = (this.rec.mimeType || mime || 'audio/webm').split(';')[0];
     this.parts = [];
-    this.rec.ondataavailable = e => { if (e.data.size) this.parts.push(e.data); };
-    this.rec.start();
+    this.rec.ondataavailable = e => { if (e.data.size) { this.parts.push(e.data); onPiece?.(e.data); } };
+    if (onPiece) this.rec.start(everyMs); else this.rec.start();
     this.startedAt = performance.now();
   }
 
@@ -73,6 +103,7 @@ export class MicRecorder {
       rec.onstop = () => {
         this.stream?.getTracks().forEach(t => t.stop());
         this.stream = null;
+        this.loud.close();
         const blob = new Blob(this.parts, { type: this.mime });
         resolve(cancel || seconds < 0.6 || !blob.size ? null : { blob, seconds });
       };

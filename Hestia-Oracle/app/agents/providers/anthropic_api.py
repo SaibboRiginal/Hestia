@@ -12,7 +12,7 @@ import base64
 import logging
 from typing import Any, Iterator
 
-from agents.providers.base import LLMProvider, split_static, think_level, tool_result
+from agents.providers.base import LLMProvider, picked_level, split_static, think_level, tool_result
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_oracle.providers.anthropic")
@@ -74,7 +74,7 @@ class AnthropicProvider(LLMProvider):
         return {"cache_control": _EPHEMERAL} if self.config.get("prompt_cache") else {}
 
     def _thinking(self, thinking: Any) -> tuple[dict, str]:
-        effort = (self.config.get("thinking_by_mode") or {}).get(think_level(thinking), "low")
+        effort = picked_level() or (self.config.get("thinking_by_mode") or {}).get(think_level(thinking), "low")
         if effort == "off":
             return {"type": "disabled"}, "low"
         return {"type": "adaptive", "display": "summarized"}, effort

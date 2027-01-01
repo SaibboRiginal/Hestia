@@ -419,3 +419,5 @@ Plugin: `listings.ts` (grid/map), `map.ts` (own small map, OpenStreetMap tiles),
 **2026-12-31 (same dossier, v2.0)**: at the start Scout asks Archive to reopen the emails an older reader went through (`MAIL_READER`, raise it when a change finds more in an email). From those only photos and missing houses are taken, without notices, unless a new email holds the house too. The stop after three failed pages counts for each site (`event=atlas_circuit_breaker site=…`).
 
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute». «Check emails» is a `LongJob`: `GET /api/ui/cycle` tells the step, how many emails out of how many, the new houses found, why it did not work and when it tries again; the page «Houses» draws it with `<hxk-job>` instead of a message that disappears. Each house of the lists is taken for use without network (`on_device(each=…)`).
+
+**2027-01-01** (dossier `docs/work/2027-01-01-usable-chat`): the houses told in chat carry `open` (the page of that house) and their picture, for the button under the answer.

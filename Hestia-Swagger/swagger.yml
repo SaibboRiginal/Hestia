@@ -4893,6 +4893,7 @@ paths:
           required: true
           schema:
             type: string
+        - {name: client, in: query, description: "With it the model picked for this conversation is the one measured", schema: {type: string}}
       responses:
         "200":
           description: >
@@ -4916,6 +4917,38 @@ paths:
             under 8192 so Oracle asks 8192, provider = the service does not declare it (usual value: Gemini
             1,048,576, Claude 200,000), default = not read yet. context_used_tokens = real
             prompt size of this conversation's last call when measured, else the estimate.
+
+  /api/chat/models:
+    get:
+      tags: [Oracle]
+      summary: "The button «model and level» of the chat: who answers now, what was picked for this conversation, the models already in the lists and the levels of reasoning each one really has"
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: session_id, in: query, schema: {type: string}}
+        - {name: client, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: "{models: [{id: service/model, label, service, available, detail, until, busy, levels: [none|minimal|low|on|medium|high|xhigh|max]}], pick: {provider, model, level, id}, automatic, now, level_labels: {level: text}}. The pick is saved with the settings oracle.chat.model and oracle.chat.thinking, scope session."
+
+  /api/chat/dictation:
+    post:
+      tags: [Oracle]
+      summary: "A dictated message put in order with the last messages of the conversation beside it; never fails, the owner's own words come back when no model could do it"
+      servers:
+        - url: http://localhost:19004
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: {type: string}
+                session_id: {type: string}
+      responses:
+        "200": {description: "{text, changed, said}"}
 
   /api/chat/compact:
     post:
@@ -14681,6 +14714,31 @@ paths:
       summary: Context gauge of the current conversation (→ Oracle /api/chat/context?session_id=<current>)
       responses:
         "200": {description: "Oracle context stats (active provider, window and where it comes from, breakdown of the last prompt, session_usage with by_model)"}
+
+  /api/webui/chat/models:
+    get:
+      tags: [WebUI]
+      summary: "Models and levels of reasoning for the conversation (→ Oracle /api/chat/models)"
+      parameters:
+        - {name: session_id, in: query, description: "Conversation of a page; without it the current one", schema: {type: string}}
+      responses:
+        "200": {description: "See /api/chat/models"}
+
+  /api/webui/chat/dictation:
+    post:
+      tags: [WebUI]
+      summary: "A dictated message put in order (→ Oracle /api/chat/dictation)"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: {type: string}
+                session_id: {type: string}
+      responses:
+        "200": {description: "{text, changed, said}"}
 
   /api/webui/chat/pending:
     get:
