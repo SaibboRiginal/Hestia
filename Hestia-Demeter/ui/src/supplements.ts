@@ -1,5 +1,5 @@
 /**
- * <demeter-groups>      — the supplements of a day, by moment: one tap for the whole group, open it to leave one out.
+ * <demeter-groups>      — the supplements of a day, by moment: one tap for the whole group, or a tap on the picture of each one he takes.
  * <demeter-supplements> — the cabinet: what he takes, what waits, what he had; each with its pack, what is left, prices and periods.
  */
 import { HestiaElement, bought, css, html, nothing, talkStyles, tr } from '@hestia/webui-sdk';
@@ -19,51 +19,54 @@ const pic = (host: any, x: any, size = 'thumb') => html`<span class="pic">${x.ph
 export function groupsSeen(host: any, day: string, groups: any[]): any[] {
   const marks = (host.waiting?.() ?? []).filter((w: any) => (w.body?.date || w.query?.date || localDay(new Date(w.at))) === day);
   return marks.length ? groups.map(g => {
-    let { items, done } = g;
+    let { items } = g;
     for (const w of marks) {
       const on = w.method === 'POST', b = w.body ?? w.query ?? {}, one = /\/supplements\/([^/]+)\/take$/.exec(w.path)?.[1];
-      if (w.path === `${API}/supplements/groups/take` && (b.group || w.query?.group) === g.key) { items = items.map((x: any) => ({ ...x, taken: on && !(b.skip || []).includes(x.id) || on && x.taken })); done = on; }
+      if (w.path === `${API}/supplements/groups/take` && (b.group || w.query?.group) === g.key) { items = items.map((x: any) => ({ ...x, taken: on && !(b.skip || []).includes(x.id) || on && x.taken })); }
       else if (one && one !== 'groups' && (b.moment || w.query?.moment || g.moment) === g.moment) items = items.map((x: any) => (x.id === decodeURIComponent(one) ? { ...x, taken: on } : x));
     }
     const taken = items.filter((x: any) => x.taken).length;
-    return { ...g, items, taken, done: taken === items.length || (done && taken > 0) };
+    return { ...g, items, taken, done: taken > 0 };
   }) : groups;
 }
 
 export class DemeterGroups extends HestiaElement {
-  static properties = { ...HestiaElement.properties, day: {}, groups: { attribute: false }, more: { attribute: false }, open: { state: true }, skip: { state: true }, busy: { state: true } };
-  declare day: string; declare groups: any[]; declare more: any[]; declare open: string; declare skip: string[]; declare busy: string;
+  static properties = { ...HestiaElement.properties, day: {}, groups: { attribute: false }, more: { attribute: false }, open: { state: true }, busy: { state: true } };
+  declare day: string; declare groups: any[]; declare more: any[]; declare open: string; declare busy: string;
   static styles = [...HestiaElement.styles, talkStyles, foodStyles, picStyles, css`:host { display: grid; gap: 14px; }
     .g { padding: 16px 18px; } .hd { display: flex; align-items: center; gap: 13px; width: 100%; border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: 48px; }
     .ic { position: relative; width: 48px; height: 48px; flex: none; border-radius: 15px; display: grid; place-items: center; color: #fff; background: var(--c); } .ic .ok { position: absolute; right: -6px; top: -6px; width: 21px; height: 21px; border-radius: 50%; background: var(--success); border: 2px solid var(--surface); display: grid; place-items: center; }
     .hd .w { flex: 1; min-width: 0; } .hd b { font-size: 18px; display: block; } .hd small { color: var(--text-2); font-size: 14.5px; }
-    .who { display: flex; gap: 7px; margin: 12px 0 0; overflow: hidden; } .go { width: 100%; margin-top: 13px; min-height: 50px; border: 0; border-radius: 15px; background: var(--accent); color: var(--accent-contrast); font: 650 17px var(--font-sans); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 9px; } .ln { display: flex; gap: 10px; align-items: center; } .ln .hd { flex: 1; min-width: 0; } .go.sm { width: auto; margin: 0; min-height: 44px; padding: 0 17px; font-size: 15.5px; background: var(--accent-soft); color: var(--accent); flex: none; } .go:disabled { opacity: .6; }
+    .who { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin-top: 14px; }
+    .sy { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 10px 4px; border: 1.5px solid var(--border); border-radius: 17px; background: none; color: inherit; font: 500 13.5px/1.2 var(--font-sans); text-align: center; cursor: pointer; min-width: 0; overflow-wrap: anywhere; } .sy[aria-checked=true] { border-color: var(--success); background: color-mix(in srgb, var(--success) 9%, transparent); } .sy .ok { position: absolute; right: 6px; top: 6px; width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--success); } .sy small { display: block; color: var(--text-2); font-weight: 400; font-size: 12.5px; } .sy small.low { color: var(--warning); } .sy:focus-visible { outline: 3px solid var(--focus-ring); }
+    .go { width: 100%; margin-top: 13px; min-height: 50px; border: 0; border-radius: 15px; background: var(--accent); color: var(--accent-contrast); font: 650 17px var(--font-sans); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 9px; } .ln { display: flex; gap: 10px; align-items: center; } .ln .hd { flex: 1; min-width: 0; } .go.sm { width: auto; margin: 0; min-height: 44px; padding: 0 17px; font-size: 15.5px; background: var(--accent-soft); color: var(--accent); flex: none; } .go.soft { background: var(--accent-soft); color: var(--accent); } .go:disabled { opacity: .6; }
     .rows { margin-top: 10px; } .tick { min-height: 54px; } .tick .grow { flex: 1; } .tick .n { display: block; overflow-wrap: anywhere; } .tick small.low { color: var(--warning); }
     .had { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--text-2); font-size: 15px; } .had span { flex: 1; }`];
-  constructor() { super(); this.day = localDay(); this.groups = []; this.more = []; this.open = ''; this.skip = []; this.busy = ''; }
+  constructor() { super(); this.day = localDay(); this.groups = []; this.more = []; this.open = ''; this.busy = ''; }
   connectedCallback() { super.connectedCallback(); }
   private changed() { this.dispatchEvent(new CustomEvent('changed')); this.requestUpdate(); }
   private async all(g: any) {
-    if (this.open !== g.key) this.skip = [];
     this.busy = g.key;
-    const r = await call(this.host, 'POST', '/supplements/groups/take', { group: g.key, date: this.day, at: new Date().toISOString(), skip: this.skip });
+    const r = await call(this.host, 'POST', '/supplements/groups/take', { group: g.key, date: this.day, at: new Date().toISOString() });
     this.busy = '';
-    if (r.ok) { this.open = ''; this.skip = []; this.host.toast(tr('Written'), 'success', { label: tr('Undo'), run: () => this.undo(g) }); }
+    if (r.ok) { this.open = ''; this.host.toast(tr('Written'), 'success', { label: tr('Undo'), run: () => this.undo(g) }); }
     this.changed();
   }
   private async undo(g: any) { await call(this.host, 'DELETE', '/supplements/groups/take', undefined, { group: g.key, date: this.day }); this.changed(); }
-  /** One of them: before the tap of the group it only leaves it out; after, it corrects what was written. */
-  private async one(g: any, x: any) {
-    if (!g.done && !g.taken) { this.skip = this.skip.includes(x.id) ? this.skip.filter(i => i !== x.id) : [...this.skip, x.id]; return; }
-    await this.take(x, g.moment);
-  }
+  /** One of them, by itself: written at once. The group stays open under the finger. */
+  private async one(g: any, x: any) { this.open = g.key; await this.take(x, g.moment); }
   private async take(x: any, moment: string) {
     if (x.taken) await call(this.host, 'DELETE', `/supplements/${x.id}/take`, undefined, { date: this.day, moment });
     else await call(this.host, 'POST', `/supplements/${x.id}/take`, { date: this.day, moment, at: new Date().toISOString() });
     this.changed();
   }
+  private low(x: any) { return x.days_left !== null && x.days_left !== undefined && x.days_left <= 7; }
+  private symbol(g: any, x: any) {
+    return html`<button class="sy" role="checkbox" aria-checked=${!!x.taken} @click=${() => void this.one(g, x)}>${pic(this.host, x)}${x.taken ? html`<span class="ok"><hxk-icon name="check" size="12"></hxk-icon></span>` : nothing}
+      <span>${x.name}${this.low(x) ? html`<small class="low">${x.days_left ? x.days_left === 1 ? tr('1 day left') : tr('{0} days left', x.days_left) : tr('it is finished')}</small>` : x.dose ? html`<small>${x.dose}</small>` : nothing}</span></button>`;
+  }
   private row(x: any, on: boolean, tap: () => void) {
-    const low = x.days_left !== null && x.days_left !== undefined && x.days_left <= 7;
+    const low = this.low(x);
     return html`<button class="tick" role="checkbox" aria-checked=${on} @click=${tap}>${pic(this.host, x)}<span class="grow"><span class="n">${x.name}</span>
       <small class=${low ? 'low' : ''}>${[x.dose, x.training ? tr('if you train') : '', x.with_food ? tr('with food') : '', low ? (x.days_left ? x.days_left === 1 ? tr('1 day left') : tr('{0} days left', x.days_left) : tr('it is finished')) : ''].filter(Boolean).join(' · ')}</small></span><span class="o"><hxk-icon name="check" size="14"></hxk-icon></span></button>`;
   }
@@ -72,14 +75,14 @@ export class DemeterGroups extends HestiaElement {
     // the group of now stands open with its pictures; the others are one line, with the same button, small
     const now = this.day === localDay() ? ([...still].reverse().find(g => (STARTS[g.moment] ?? 0) <= hour) ?? still[0])?.key : '';
     return html`${groups.map(g => {
-      const wide = this.open === g.key || (!this.open && now === g.key), fresh = !g.done && !g.taken, opened = this.open === g.key, chosen = fresh && opened ? g.items.length - g.items.filter((x: any) => this.skip.includes(x.id)).length : g.items.length, [icon, c] = LOOK[g.moment] ?? LOOK.any;
-      return html`<div class="card g" style="--c:var(--cal-${c})"><div class="ln"><button class="hd" aria-expanded=${opened} @click=${() => { this.open = opened ? '' : g.key; this.skip = []; }}>
+      const wide = this.open === g.key || (!this.open && now === g.key), rest = g.items.length - g.taken, [icon, c] = LOOK[g.moment] ?? LOOK.any;
+      return html`<div class="card g" style="--c:var(--cal-${c})"><div class="ln"><button class="hd" aria-expanded=${wide} @click=${() => { this.open = wide ? '-' : g.key; }}>
           <span class="ic"><hxk-icon name=${icon} size="23"></hxk-icon>${g.done ? html`<span class="ok"><hxk-icon name="check" size="12"></hxk-icon></span>` : nothing}</span>
-          <span class="w"><b>${g.group || TIMES[g.moment]}</b><small>${g.done ? [g.at && this.day === localDay() ? tr('taken at {0}', hhmm(g.at)) : tr('taken'), g.taken < g.items.length ? tr('{0} of {1}', g.taken, g.items.length) : ''].filter(Boolean).join(' · ') : g.taken ? tr('{0} of {1} taken', g.taken, g.items.length) : g.items.map((x: any) => x.name).join(', ')}</small></span>
-          <hxk-icon name=${opened ? 'chevron-up' : 'chevron-down'} size="18" tone="muted"></hxk-icon></button>${g.done || wide ? nothing : html`<button class="go sm" ?disabled=${!!this.busy} @click=${() => this.all(g)}>${g.items.length === 1 ? tr('Taken') : tr('alt::All taken')}</button>`}</div>
-        ${opened ? html`<div class="rows">${g.items.map((x: any) => this.row(x, fresh ? !this.skip.includes(x.id) : x.taken, () => void this.one(g, x)))}</div>` : !wide || g.done || !g.items.some((x: any) => x.photo) ? nothing : html`<div class="who">${g.items.slice(0, 6).map((x: any) => pic(this.host, x))}</div>`}
-        ${g.done ? opened ? html`<div class="had"><span></span><hxk-button size="sm" variant="ghost" icon="undo" @click=${() => this.undo(g)}>${tr('I did not take them')}</hxk-button></div>` : nothing
-          : !wide ? nothing : html`<button class="go" ?disabled=${!!this.busy || !chosen} @click=${() => this.all(g)}><hxk-icon name="check" size="19"></hxk-icon>${g.items.length === 1 ? tr('Taken') : chosen < g.items.length ? tr('I took {0}', chosen) : g.taken ? tr('The others too') : tr('All taken')}</button>`}</div>`; })}
+          <span class="w"><b>${g.group || TIMES[g.moment]}</b><small>${g.done ? [g.at && this.day === localDay() ? tr('taken at {0}', hhmm(g.at)) : tr('taken'), rest ? g.items.filter((x: any) => x.taken).map((x: any) => x.name).join(', ') : ''].filter(Boolean).join(' · ') : g.items.map((x: any) => x.name).join(', ')}</small></span>
+          <hxk-icon name=${wide ? 'chevron-up' : 'chevron-down'} size="18" tone="muted"></hxk-icon></button>${g.done || wide ? nothing : html`<button class="go sm" ?disabled=${!!this.busy} @click=${() => this.all(g)}>${g.items.length === 1 ? tr('Taken') : tr('alt::All taken')}</button>`}</div>
+        ${!wide ? nothing : html`<div class="who">${g.items.map((x: any) => this.symbol(g, x))}</div>
+          ${rest ? html`<button class="go ${g.taken ? 'soft' : ''}" ?disabled=${!!this.busy} @click=${() => this.all(g)}><hxk-icon name="check" size="19"></hxk-icon>${g.items.length === 1 ? tr('Taken') : g.taken ? tr('The others too') : tr('All taken')}</button>` : nothing}
+          ${g.done ? html`<div class="had"><span></span><hxk-button size="sm" variant="ghost" icon="undo" @click=${() => this.undo(g)}>${tr('I did not take them')}</hxk-button></div>` : nothing}`}</div>`; })}
       ${this.more?.length ? html`<div class="card g"><h2>${tr('Only when needed')}</h2>${this.more.map(x => this.row(x, !!x.taken, () => void this.take(x, x.training ? x.moment : 'as_needed')))}</div>` : nothing}`;
   }
 }
@@ -164,7 +167,7 @@ export class DemeterSupplements extends HestiaElement {
     const of = (...st: string[]) => all.filter(s => st.includes(s.status)), on = of('active'), groups = groupsSeen(this.host, localDay(), this.groups), open = groups.filter(g => !g.done), had = of('finished', 'removed');
     const more = on.filter(s => s.as_needed).map(s => ({ ...s, taken: this.today.some(x => x.id === s.id && x.taken) }));
     return html`<div class="page">
-      <hxk-hero kicker=${tr('Supplements')} heading=${!on.length ? tr('You take no supplement now.') : open.length ? tr('Still to take: {0}.', open.map(g => g.group || TIMES[g.moment].toLowerCase()).join(', ')) : groups.length ? tr('You took everything today.') : tr('Nothing to take today.')} sub=${tr('One tap for the whole group; open it to leave one out.')}>
+      <hxk-hero kicker=${tr('Supplements')} heading=${!on.length ? tr('You take no supplement now.') : open.length ? tr('Still to take: {0}.', open.map(g => g.group || TIMES[g.moment].toLowerCase()).join(', ')) : groups.length ? tr('You took everything today.') : tr('Nothing to take today.')} sub=${tr('One tap for the whole group, or touch only what you take.')}>
         <hxk-button variant="primary" @click=${() => { this.draft = { moments: ['morning'], days: [] }; }}>${tr('Add')}</hxk-button></hxk-hero>
       <div class="split">${groups.length || more.length ? html`<demeter-groups .host=${this.host} .day=${localDay()} .groups=${this.groups} .more=${more} @changed=${() => this.load()}></demeter-groups>` : nothing}
         <div class="r">${this.list([...on, ...of('paused')], tr('What I take'))}${this.list(of('spare'), tr('In the cabinet'))}

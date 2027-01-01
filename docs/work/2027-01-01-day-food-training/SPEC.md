@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **Source** | user via external chat (his faults and wishes after using 1.2.0, go given on 2027-01-01) |
 | **Status** | In progress |
 
@@ -42,6 +42,8 @@ and Hestia knows enough about them to be useful (what is running out, what he ma
 - States: `active, paused, spare, finished, removed`. Every start and stop is kept in `periods`. `start_after` = another
   supplement: it starts by itself on the day that one is finished.
 - The week plan gets one need per group; the path one step per group; Telegram one button per group.
+
+His choice (v1.1): groups as in picture A, and inside a group each product ticks on its own, because he does not always take everything; one taken is enough, a moment with nothing in it is not shown. Self care has the same shape.
 
 ### 3.2 Prices and links (`hestia_common/prices.py`, new)
 One small helper: `prices[] = {date, price, currency, shop}` grows when the price or the shop changes, and `links[] = {url, shop}` are

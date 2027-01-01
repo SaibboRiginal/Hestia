@@ -130,3 +130,15 @@ def test_the_diet_knows_what_he_cannot_eat(nf):  # noqa: F811
     assert d["foods"] == {"yes": ["Tomato"], "careful": [], "no": ["mushrooms"]} and d["target_weight"] == 80
     facts = Table(food)._facts(food.today())
     assert "lactose, nickel" in facts and "mushrooms" in facts
+
+
+def test_taking_only_one_is_enough_and_an_empty_moment_is_not_there(nf):  # noqa: F811
+    food, *_ = nf
+    omega = food.save_supplement({"name": "Omega 3", "moments": ["morning"]})
+    food.save_supplement({"name": "Multivitamin", "moments": ["morning"]})
+    assert [g["key"] for g in food.supplement_groups()] == ["morning"]
+    food.take(omega["id"])
+    (g,) = food.supplement_groups()
+    assert g["done"] and g["taken"] == 1                       # the other one is not asked again
+    food.take_group("morning")
+    assert food.supplement_groups()[0]["taken"] == 2
