@@ -62,7 +62,7 @@ Each command carries `read_only` when the module declares it (a POST that saves 
 One Hestia can run on several machines of the home network: the **central** one (always on: memory, settings,
 WebUI, Telegram) and **satellites** (voice and model training near a video card). SPEC
 `docs/work/2026-10-30-one-click-setup` §4.0.
-- **Pairing**: `POST /api/nodes/pair` gives a code (6 digits, 10 minutes, single use, burned after 5 wrong tries).
+- **Pairing**: `POST /api/nodes/pair` gives a code (6 digits, 12 hours, single use, burned after 5 wrong tries; the same computer linked again replaces its silent line).
   The satellite's installer sends it to `POST /api/nodes/join {code, name, address}` and gets a **token** (shown
   once; the Hub keeps only its sha256 in `/code/data/nodes.json`).
 - **Registration with a token**: header `X-Hestia-Node-Token`. Unknown/revoked token → 401; a module whose

@@ -1394,7 +1394,7 @@ paths:
   /api/nodes/pair:
     post:
       tags: [Hub]
-      summary: "Pairing code for a new satellite machine (6 digits, 10 minutes, single use)"
+      summary: "Pairing code for a new satellite machine (6 digits, 12 hours, single use)"
       servers:
         - url: http://localhost:19001
       responses:
@@ -9129,7 +9129,7 @@ paths:
   /api/setup/machines:
     get:
       tags: [Hephaestus]
-      summary: "This machine (role, hardware) and its satellites (Machines page)"
+      summary: "This machine (role, hardware) and its satellites (page Computers and phones)"
       servers:
         - url: http://localhost:19010
       responses:
@@ -14738,6 +14738,21 @@ paths:
       responses:
         "200": {description: "Hestia.cmd (windows), Hestia.mobileconfig (apple) or Hestia.crt"}
         "404": {description: Not at home, or https is not available}
+
+  /api/webui/link/file:
+    get:
+      tags: [WebUI]
+      summary: The file that links a Windows computer, address and code inside (only at home, no token required)
+      servers:
+        - url: http://localhost:19015
+      parameters:
+        - {name: code, in: query, required: true, schema: {type: string}, description: The six digits of /api/webui/setup/machines/pair}
+        - {name: what, in: query, schema: {type: string, enum: [sites, all]}, description: Only reads sites, or also voice and models}
+        - {name: lang, in: query, schema: {type: string}}
+      responses:
+        "200": {description: Hestia.cmd}
+        "400": {description: The code has not six digits, or this is the computer of the home itself}
+        "404": {description: Not at home}
 
   /api/webui/i18n:
     get:

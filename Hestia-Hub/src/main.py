@@ -192,7 +192,7 @@ def _node_error(exc: NodeError):
 
 @app.post("/api/nodes/pair")
 def nodes_pair():
-    """A pairing code for a new satellite (6 digits, 10 minutes, 5 tries)."""
+    """A pairing code for a new satellite (6 digits, 12 hours, 5 tries)."""
     return {"status": "ok", **nodes.new_code()}
 
 

@@ -15,7 +15,8 @@
 
 ## 3.3 Linking a computer
 - [x] Drawings, three versions: waiting for the owner's choice
-- [ ] File with address and code, «linked» at the end, texts of `link.py`, new page in place of Machines
+- [x] File with address and code, «linked» at the end, texts of `link.py`, new page in place of Machines (C), tried in a browser with a stand-in
+- [ ] The file on a real Windows, up to «linked»
 
 ## 3.4 Smaller ones
 - [x] Google step line (already there), Android phone with ready links

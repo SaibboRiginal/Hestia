@@ -190,7 +190,7 @@ on access from outside home if you want it. Anything can wait: it stays as a «T
 <img src="docs/assets/icons/step-3.svg" width="26" height="26" align="top" alt="3">&nbsp; **Say hi** to your bot or open
 `http://localhost:19015`. From then on Hestia asks before installing each new version and goes back by itself if
 something breaks (Sistema → Aggiornamenti). A second computer with a graphics card can join for voice and local
-models: Sistema → Macchine → «Link a machine».
+models: Connections → «Link a computer».
 
 Prefer doing it by hand, or developing Hestia? [docs/SETUP.md](docs/SETUP.md#manual-install) has the manual steps,
 the installer options and where everything goes.

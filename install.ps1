@@ -1,7 +1,8 @@
 # Hestia installer for Windows 10/11 (PowerShell 5.1+). Double-click Install-Hestia.cmd, or in PowerShell:
 #   irm https://raw.githubusercontent.com/SaibboRiginal/Hestia/main/install.ps1 | iex
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/SaibboRiginal/Hestia/main/install.ps1))) -Dir D:\Hestia
-#   ... -Join 123456 -Central 192.168.1.10     this PC becomes a satellite of the central one (code: System -> Machines)
+#   ... -Join 123456 -Central 192.168.1.10     this PC becomes a satellite of the central one (code: page <<Computers and phones>>)
+#   ... -Join 123456 -Central 192.168.1.10 -Helper   this PC only reads sites and listings for it: a few minutes, no Docker
 #   ... -Role all|central|satellite
 #
 # Launched by a person it opens a page (installer/page.html, served by installer/server.py) that asks everything and runs
@@ -30,6 +31,7 @@ param(
     [string]$Role = '',                # all | central | satellite | empty = keep / all
     [string]$Join = '',
     [string]$Central = '',
+    [switch]$Helper,                   # with -Join -Central: only reads sites and listings for the central home (no Docker)
     [string]$Models = '',              # none = no program for local models on this computer
     [switch]$NoPage,                   # everything in this window, without the page that asks
     [switch]$Prepare,                  # used by the page: what every answer needs, while the person answers
@@ -621,7 +623,7 @@ function Resolve-Role {
     $envFile = Join-Path $Dir '.env'
     $linked = (Test-Path $envFile) -and [bool](Select-String -Path $envFile -Pattern '^HUB_NODE_TOKEN=.+' -Quiet)
     if ($script:Role -eq 'satellite' -and -not $Join -and -not $linked) {
-        Stop-Install (T 'to link this PC you need the code: on the central home open System -> Machines -> Link a machine, then run again with -Join CODE -Central ADDRESS.')
+        Stop-Install (T 'to link this PC you need the code: on the central home open <<Computers and phones>>, <<Link a computer>>, then run again with -Join CODE -Central ADDRESS.')
     }
     try {
         $script:LanIp = [string](Get-NetIPConfiguration -ErrorAction Stop | Where-Object { $_.IPv4DefaultGateway } |
@@ -634,6 +636,13 @@ function Get-CentralUrl {   # 192.168.1.10 -> http://192.168.1.10:19031
     $url = $Central.Trim().TrimEnd('/')
     if ($url.EndsWith('/api')) { $url = $url.Substring(0, $url.Length - 4) }
     if ($url -notmatch '^https?://') { $url = "http://$url" }
+    if ($url -match '^(https?://)([^:/]+\.local)(.*)$') {   # Docker does not know the names of the home network: its number
+        $scheme = $Matches[1]; $name = $Matches[2]; $rest = $Matches[3]
+        try {
+            $ip = [string]([Net.Dns]::GetHostAddresses($name) | Where-Object { $_.AddressFamily -eq 'InterNetwork' } | Select-Object -First 1)
+            if ($ip) { $url = "$scheme$ip$rest" }
+        } catch { Write-Log "$R central_name_unresolved name=$name" }
+    }
     if (($url -replace '^https?://', '') -notmatch ':') { $url = "${url}:19031" }
     return $url
 }
@@ -674,7 +683,7 @@ function Connect-Machine {
     }
     Write-Log "machine_join status=$status"
     if ($status -eq 0) { Stop-Install (T 'I cannot reach the central home at {0}: check that it is on and on the same network.' ${url}) }
-    if ($status -eq 403) { Stop-Install (T 'the code is wrong or expired: ask the central home for a new one (System -> Machines).') }
+    if ($status -eq 403) { Stop-Install (T 'the code is wrong or expired: ask the central home for a new one (page <<Computers and phones>>).') }
     if ($status -ne 200) { Stop-Install (T 'the central home refused the link (error {0}).' $status) }
     if (-not $token) { Stop-Install (T 'the central home gave no link key: ask for a new code and run again.') }
     Set-RootEnv 'HUB_UPSTREAM_URL' "$url/api"
@@ -915,6 +924,44 @@ function Start-Atlas {
     Write-Log 'atlas_started'
 }
 
+# Only the reading of sites and listings for a central home: Python and three folders of the code, no Docker. Where it
+# is already set up, it stays in the same folder; a folder kept with git is somebody's own copy and is used as it is.
+function Connect-Helper {
+    if (-not $Join -or -not $Central) { Stop-Install (T '-Helper also needs -Join and -Central.') }
+    $target = Join-Path $env:LOCALAPPDATA 'Hestia\helper'
+    $start = [string](Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).'Hestia - Atlas'
+    if ($start) {
+        $before = Split-Path $start.Trim('"')
+        if (Test-Path (Join-Path $before 'Hestia-Atlas\link.py')) { $target = $before }
+    }
+    Say (T 'I set up this computer: a few minutes, nothing to choose.')
+    if ($DryRun) { Write-Host "  [dry-run] helper: python, code in $target, link to $Central"; return }
+    if (-not (Test-Online)) { Stop-NoInternet }
+    $python = Find-Python
+    if (-not $python) {
+        Invoke-Retry (T 'Installing Python') { Install-Winget 'Python.Python.3.12' } | Out-Null
+        $python = Find-Python
+    }
+    if (-not $python) { Stop-Install (T 'Python did not install. Install Python 3.12 from https://python.org and open the file again.') }
+    $link = Join-Path $target 'Hestia-Atlas\link.py'
+    if (-not (Test-Path (Join-Path $target '.git'))) {
+        $zip = Join-Path $env:TEMP 'hestia-helper.zip'; $tmp = Join-Path $env:TEMP 'hestia-helper'
+        if (-not (Invoke-Retry (T 'Downloading Hestia') { Get-File $ZipUrl $zip })) { Stop-Install (T 'I cannot download Hestia from GitHub. Check the connection.') }
+        Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+        Expand-Archive -ErrorAction Stop $zip $tmp -Force
+        if (Test-Path $link) { Invoke-Step $python @((Join-Path (Split-Path $link) 'host.py'), '--stop') | Out-Null }
+        New-Item -ItemType Directory -Force -Path $target | Out-Null
+        $code = (Get-ChildItem $tmp | Select-Object -First 1).FullName
+        foreach ($part in @('Hestia-Atlas', 'Hestia-Hub', 'Hestia-Shared')) { Copy-Item (Join-Path $code $part) $target -Recurse -Force }   # over the old one: its data stays
+        Remove-Item $zip, $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    $env:HESTIA_LANG = $script:Lang; $env:PYTHONUTF8 = '1'
+    $address = ($Central -replace '^https?://', '') -replace '[:/].*$', ''
+    & $python $link $address ($Join -replace '[^0-9]', '') | Out-Host
+    Write-Log "helper_linked code=$LASTEXITCODE"
+    if ($LASTEXITCODE -ne 0) { exit 1 }
+}
+
 function Stop-Atlas {
     if ($DryRun) { return }
     Remove-Item $AtlasLink -Force -ErrorAction SilentlyContinue
@@ -928,7 +975,7 @@ function Complete-Install {
     if ($script:Role -eq 'satellite') {
         Write-Host ''
         Ok (T 'This PC is a satellite of {0}: voice and training run here.' $(if ($Central) { Get-CentralUrl } else { T 'the central home' }))
-        Write-Host (Expand-Text (T '         You manage it from the central home: System -> Machines (also <<Use its graphics card>>).'))
+        Write-Host (Expand-Text (T '         You manage it from the central home: Settings -> Connections -> Computers and phones.'))
         foreach ($n in $script:Notes) { Write-Host (Expand-Text "         - $n") }
         Write-Log "install_done role=satellite notes=$($script:Notes.Count)"
         return
@@ -983,6 +1030,7 @@ function Remove-Hestia {
 # -- main ---------------------------------------------------------------------------------------------------------
 Write-Log "install_start uninstall=$([bool]$Uninstall) channel=$Channel dry_run=$([bool]$DryRun) resume=$([bool]$Resume)"
 if ($Uninstall) { Remove-Hestia; exit 0 }
+if ($Helper) { Connect-Helper; exit 0 }
 if ($Resume) { Say (T 'Resuming the install after the restart...') }
 # -- the page ------------------------------------------------------------------------------------------------------
 # A person in front of it: everything is asked and told in a page. $false = no page possible here: this window does it all.

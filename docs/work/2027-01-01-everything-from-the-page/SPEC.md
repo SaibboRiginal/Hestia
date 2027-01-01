@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 1.2 |
+| **Version** | 1.3 |
 | **Source** | user via external chat |
-| **Status** | In progress: §3.1, §3.2 and §3.4 built; §3.3 to build, their look waits for the owner's choice |
+| **Status** | In progress: built, their look waits for the owner's choice |
 
 ## 1. Today (verified in code)
 - The installer asks nothing and prints in a console for up to an hour; a wrong guess means «run it again with…».
@@ -50,6 +50,13 @@ advised only with a graphics card.
 One file to open, with address and code inside; it also trusts the safe address and prepares the web search that starts
 with the computer. At the end the page says «linked». Plain names («this is the home of Hestia», «you are here»).
 
+Built (owner's choice: installation A, computers C). Page `/computers` in place of «Machines» and «Connection»; `/computers/link` asks
+which computer and what it lends, `/link` is the same page for the other computer, open, where only the code is written. On
+Windows the file (`GET /api/webui/link/file`) holds the certificate of home and one call of `install.ps1 -Join -Central`: with
+`-Helper` only the reading of sites (Python and three folders, no Docker), otherwise the whole satellite. The Hub checks the
+code when the file runs: one use, five tries, twelve hours, because Docker may ask for a restart in between. On Mac and Linux
+one line to paste: a downloaded file there does not open with two clicks. A computer linked again takes the place of its silent line.
+
 ### 3.4 The phone that says whether he is home
 Checked: an app that lives in the browser sees neither the Wi-Fi nor the notices of the phone in the background, so Hestia's
 own app cannot do it. One free program (MacroDroid) and one link for each thing to tell, the key inside: nothing to compose.
@@ -78,4 +85,5 @@ The line that explains the github.io address in the Google step was already ther
 - [x] From nothing on Linux through the page alone, with the published images: talking after 45 s on a fast line, the rest after.
 - [x] Internet missing, another Hestia on, wrong folder, start from nothing: solved in the page.
 - [ ] The same on a real Windows (CI: the page with a stand-in, the script without doing anything), on the Raspberry.
-- [ ] §3.3.
+- [x] §3.3 in a browser with a stand-in of the home: both ways, «linked», phone. File made by the real site.
+- [ ] §3.3 on a real Windows, from the file to «linked».

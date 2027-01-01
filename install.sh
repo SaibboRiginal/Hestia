@@ -783,9 +783,11 @@ write_hardware() {
   elif [ "$OS" = mac ] && [ "$(uname -m)" = arm64 ]; then
     gpu="Apple"; vram=$(( RAM_GB * 2 / 3 ))   # unified memory: Ollama may use about two thirds
   fi
+  local model=""      # «Raspberry Pi 4 Model B»: the page calls this computer by its name
+  [ ! -r /proc/device-tree/model ] || model="$(tr -d '\000"\\' < /proc/device-tree/model)"
   mkdir -p "$HESTIA_DIR/.hestia-install"
-  printf '{"os": "%s", "ram_gb": %s, "free_gb": %s, "gpu": "%s", "vram_gb": %s, "role": "%s", "lan_ip": "%s", "models": "%s"}\n' \
-    "$OS" "$RAM_GB" "$FREE_GB" "$gpu" "${vram:-0}" "$ROLE" "$LAN_IP" "$MODELS" > "$HESTIA_DIR/.hestia-install/hardware.json"
+  printf '{"os": "%s", "ram_gb": %s, "free_gb": %s, "gpu": "%s", "vram_gb": %s, "role": "%s", "lan_ip": "%s", "models": "%s", "model": "%s"}\n' \
+    "$OS" "$RAM_GB" "$FREE_GB" "$gpu" "${vram:-0}" "$ROLE" "$LAN_IP" "$MODELS" "$model" > "$HESTIA_DIR/.hestia-install/hardware.json"
   log "hardware gpu=\"$gpu\" vram_gb=${vram:-0} role=$ROLE lan_ip=$LAN_IP"
 }
 
@@ -804,7 +806,7 @@ resolve_role() {
     [ -n "$ROLE" ] || ROLE=all
   fi
   if [ "$ROLE" = satellite ] && [ -z "$JOIN_CODE" ] && ! grep -Eq '^HUB_NODE_TOKEN=.+' "$HESTIA_DIR/.env" 2>/dev/null; then
-    fail "$(t "to link this machine you need the code: on the central home open System → Machines → Link a machine, then run again with --join CODE --central ADDRESS.")"
+    fail "$(t "to link this machine you need the code: on the central home open «Computers and phones», «Link a computer», then run again with --join CODE --central ADDRESS.")"
   fi
   LAN_IP="$(detect_lan_ip)"
   log "role role=$ROLE lan_ip=$LAN_IP"
@@ -856,7 +858,7 @@ link_machine() {
   case "$code" in
     200) ;;
     000) fail "$(t "I cannot reach the central home at {0}: check that it is on and on the same network." "$CENTRAL_URL")" ;;
-    403) fail "$(t "the code is wrong or expired: ask the central home for a new one (System → Machines).")" ;;
+    403) fail "$(t "the code is wrong or expired: ask the central home for a new one (page «Computers and phones»).")" ;;
     *) fail "$(t "the central home refused the link (error {0})." "$code")" ;;
   esac
   [ -n "$token" ] || fail "$(t "the central home gave no link key: ask for a new code and run again.")"
@@ -1158,7 +1160,7 @@ finish() {
   if [ "$ROLE" = satellite ]; then
     echo
     ok "$(t "This machine is a satellite of {0}: voice and training run here." "${CENTRAL_URL:-$(t "the central home")}")"
-    printf '         %s\n' "$(t "You manage it from the central home: System → Machines (also «Use its graphics card»).")"
+    printf '         %s\n' "$(t "You manage it from the central home: Settings → Connections → Computers and phones.")"
     local n
     for n in ${NOTES[@]+"${NOTES[@]}"}; do printf '         · %s\n' "$n"; done
     log "install_done role=satellite version=${VERSION_TAG:-dev} notes=${#NOTES[@]}"
@@ -1285,6 +1287,11 @@ parse_args() {
   if [ -n "$CENTRAL_URL" ]; then   # 192.168.1.10 → http://192.168.1.10:19031
     CENTRAL_URL="${CENTRAL_URL%/}"; CENTRAL_URL="${CENTRAL_URL%/api}"
     case "$CENTRAL_URL" in http://*|https://*) ;; *) CENTRAL_URL="http://$CENTRAL_URL" ;; esac
+    case "$CENTRAL_URL" in *.local|*.local:*)   # Docker does not know the names of the home network: its number
+      name="${CENTRAL_URL#*://}"; name="${name%%:*}"
+      ip="$(python3 -c 'import socket,sys; print(socket.gethostbyname(sys.argv[1]))' "$name" 2>/dev/null || true)"
+      [ -z "$ip" ] || CENTRAL_URL="$(printf '%s' "$CENTRAL_URL" | sed "s/$name/$ip/")" ;;
+    esac
     case "${CENTRAL_URL#*://}" in *:*) ;; *) CENTRAL_URL="$CENTRAL_URL:19031" ;; esac
   fi
   return 0

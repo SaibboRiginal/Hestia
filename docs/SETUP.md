@@ -34,7 +34,7 @@ inside a throwaway `python:3.12-slim` container: random `HESTIA_DB_PASSWORD` on 
 | `--dry-run` / `-DryRun`, `--no-browser` / `-NoBrowser` | print the steps only · do not open the browser |
 | `--models none` / `-Models none` | no program for local models on this computer: only online services (a re-run keeps it) |
 | `--role all\|central\|satellite` / `-Role` | everything here (default) · always-on home without training (its voice uses cloud services or light local ones) · only voice and training, near a video card (a re-run keeps the role) |
-| `--join CODE --central IP` / `-Join CODE -Central IP` | link this machine as a satellite (code from Sistema → Macchine on the central one) |
+| `--join CODE --central IP` / `-Join CODE -Central IP` | link this machine as a satellite (the page «Computers and phones» of the central one makes a file with everything inside). `-Helper` (Windows): only reads sites and listings for it, no Docker |
 
 **Where the downloads go.** On Linux one folder, `/var/lib/hestia-downloads`, outside Hestia's own: `ollama` (the models,
 when Hestia installed Ollama; those already on the computer are moved there), `voice` (listening and voice models), `claude`
@@ -86,7 +86,7 @@ answer «Allow» if Windows asks). «Use its graphics card» runs the brain's lo
 off its parts show «Unavailable» and the central's own copy (if any) answers. «Unlink» revokes it. Never open
 these ports on the router.
 
-**Da fuori casa.** Sistema → Macchine → «From outside home» → *Attiva* (or the same screen in the guided setup, or
+**Da fuori casa.** Connections → Computers and phones → «From outside home» → *Attiva* (or the same screen in the guided setup, or
 from Telegram): Hephaestus starts a `cloudflared` quick tunnel container (`hestia_tunnel`, no Cloudflare account)
 pointing at the WebUI and shows its `https://….trycloudflare.com` address. From that address Hestia always asks the
 login; at home nothing changes. The address changes when the tunnel restarts (the WebUI reads the new one by itself

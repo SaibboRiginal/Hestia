@@ -757,16 +757,16 @@ for later. Backend: `SetupController` forwards only the screens' paths of `/api/
 `/api/setup/*` through the Hub (`telegram/claim` is the bot's, never forwarded); usual WebUI access rules (home
 network, or token).
 
-## Macchine page (`/machines`, dossier `docs/work/2026-10-30-one-click-setup` §4.0)
+## Computers and phones (`/computers`, dossier `docs/work/2027-01-01-everything-from-the-page` §3.3)
 
-`features/machines/` (button «Machines» in Sistema; «Devices» is the page of phones and watches): this machine
-(role, video card, LAN address) and its satellites (address, online, what they do in plain words: voce, allenamento
-dei modelli). «Link a machine» shows the 6-digit code (10 minutes) and the one-line command for Windows
-(PowerShell) and Linux with `--join CODE --central <address>`; the list refreshes every 5 s while a code waits and
-says when the machine joined. «Use its graphics card» / «Bring the models back here» move the brain's local models;
-«Unlink» asks first (and brings the models back first when they were there). Backend: `SetupController`
-whitelist `GET machines`, `POST machines/pair|revoke|brain` (→ Hephaestus `/api/setup/machines*`).
-Card «From outside home»: *Attiva* (asks first) / *Spegni* the Cloudflare quick tunnel (`GET|POST /api/webui/setup/tunnel`,
+`features/computers/`: two groups, who helps the assistant (linked computers, what each lends, on / starting / off, unlink, its
+graphics card for the local models, «You are using it» for the one linked from this browser) and where she is opened (recognised
+devices, the address from outside home). `/computers/link`: which computer, what it lends, then the file or the code, then
+«linked». `/link` = the same for the other computer, without access: it writes the code and downloads the file.
+`GET /api/webui/link/file?code=&what=sites|all&lang=` (`LinkController`, open, only at home) makes `Hestia.cmd`; the parts shared with the
+file of the safe address are in `Services/WindowsFile.cs`. Data: `GET /api/webui/setup/machines`, `pair`, `revoke`, `brain`, and `/api/webui/devices`.
+The old `/machines` leads here; `/connection` (this device's own way to the assistant, QR of the app) is opened from the button of the phone.
+«From outside home»: *Turn on* (asks first) / *Turn off* the Cloudflare quick tunnel (`GET|POST /api/webui/setup/tunnel`,
 also the setup screen `away`). `PublicUrlService` reads the tunnel's address from `http://hestia_tunnel:20241/quicktunnel`
 at most once a minute in the background (never blocking a request; a manual URL wins; the address is forgotten when
 the tunnel is off), so the login links follow it; requests to that host always need the token.

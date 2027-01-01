@@ -36,6 +36,14 @@ class TestNodes:
                 n.join("000000x", "b", "10.0.0.3")
         assert not n._code                                   # burned
 
+    def test_linked_again_takes_the_place_of_the_silent_one(self, tmp_path):
+        n = Nodes(tmp_path / "nodes.json")
+        first = n.join(n.new_code()["code"], "PC", "10.0.0.2")["node_id"]
+        n.join(n.new_code()["code"], "other", "10.0.0.3")
+        second = n.join(n.new_code()["code"], "PC", "10.0.0.2")["node_id"]
+        ids = {x["id"] for x in n.list()}
+        assert first not in ids and second in ids and len(ids) == 2
+
     def test_tokens_survive_restart_hashed_and_revoke(self, tmp_path):
         n = Nodes(tmp_path / "nodes.json")
         joined = n.join(n.new_code()["code"], "a", "10.0.0.2")

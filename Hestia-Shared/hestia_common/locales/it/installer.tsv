@@ -2,7 +2,7 @@
          Details: 	         Dettagli: 
          Run the same command again when done: I pick up from here.	         Rilancia lo stesso comando quando hai fatto: riprendo da qui.
          To update or repair: run this same command again (or Install-Hestia.cmd).	         Per aggiornare o riparare: rilancia questo stesso comando (o Install-Hestia.cmd).
-         You manage it from the central home: System -> Machines (also <<Use its graphics card>>).	         Lo gestisci dalla casa centrale: Sistema -> Macchine (anche «Usa la sua scheda video»).
+         You manage it from the central home: Settings -> Connections -> Computers and phones.	         Lo gestisci dalla casa centrale: Impostazioni -> Collegamenti -> Computer e telefoni.
 'curl' is missing and I cannot install it.	manca 'curl' e non riesco a installarlo.
 'docker compose' is missing and I cannot install it.	manca 'docker compose' e non riesco a installarlo.
 'sudo' is needed (or run as root).	serve 'sudo' (o lancia come root).
@@ -115,8 +115,8 @@ Telegram is linked in the guided setup that opens in the browser.	Telegram si co
 the central home	la casa centrale
 the central home gave no link key: ask for a new code and run again.	la casa centrale non ha dato la chiave di collegamento: chiedi un codice nuovo e rilancia.
 the central home refused the link (error {0}).	la casa centrale ha rifiutato il collegamento (errore {0}).
-the code is wrong or expired: ask the central home for a new one (System -> Machines).	il codice è sbagliato o scaduto: sulla casa centrale chiedine uno nuovo (Sistema -> Macchine).
-the code is wrong or expired: ask the central home for a new one (System → Machines).	il codice è sbagliato o scaduto: sulla casa centrale chiedine uno nuovo (Sistema → Macchine).
+the code is wrong or expired: ask the central home for a new one (page <<Computers and phones>>).	il codice è sbagliato o scaduto: sulla casa centrale chiedine uno nuovo (pagina «Computer e telefoni»).
+the code is wrong or expired: ask the central home for a new one (page «Computers and phones»).	il codice è sbagliato o scaduto: sulla casa centrale chiedine uno nuovo (pagina «Computer e telefoni»).
 The containers cannot reach Ollama: start it with OLLAMA_HOST=0.0.0.0 ollama serve.	Ollama non è raggiungibile dai container: avvialo con OLLAMA_HOST=0.0.0.0 ollama serve.
 the heart of Hestia (Hub) does not answer after 5 minutes.	il centro di Hestia (Hub) non risponde dopo 5 minuti.
 The Hestia folder has local changes: I did not change the code version.	Nella cartella di Hestia ci sono modifiche locali: non ho cambiato versione del codice.
@@ -133,8 +133,8 @@ this installer is for Linux and macOS. On Windows use Install-Hestia.cmd (or ins
 This machine is a satellite of {0}: voice and training run here.	Questa macchina è un satellite di {0}: voce e allenamento girano qui.
 This PC is a satellite of {0}: voice and training run here.	Questo PC è un satellite di {0}: voce e allenamento girano qui.
 To let the other machines see it, start Ollama with: OLLAMA_HOST=0.0.0.0 ollama serve	Per farlo vedere alle altre macchine avvia Ollama con: OLLAMA_HOST=0.0.0.0 ollama serve
-to link this machine you need the code: on the central home open System → Machines → Link a machine, then run again with --join CODE --central ADDRESS.	per collegare questa macchina serve il codice: sulla casa centrale apri Sistema → Macchine → Collega una macchina, poi rilancia con --join CODICE --central INDIRIZZO.
-to link this PC you need the code: on the central home open System -> Machines -> Link a machine, then run again with -Join CODE -Central ADDRESS.	per collegare questo PC serve il codice: sulla casa centrale apri Sistema -> Macchine -> Collega una macchina, poi rilancia con -Join CODICE -Central INDIRIZZO.
+to link this machine you need the code: on the central home open «Computers and phones», «Link a computer», then run again with --join CODE --central ADDRESS.	per collegare questa macchina serve il codice: sulla casa centrale apri «Computer e telefoni», «Collega un computer», poi rilancia con --join CODICE --central INDIRIZZO.
+to link this PC you need the code: on the central home open <<Computers and phones>>, <<Link a computer>>, then run again with -Join CODE -Central ADDRESS.	per collegare questo PC serve il codice: sulla casa centrale apri «Computer e telefoni», «Collega un computer», poi rilancia con -Join CODICE -Central INDIRIZZO.
 To update or repair: run this same command again.	Per aggiornare o riparare: rilancia questo stesso comando.
 Turning on WSL2	Attivazione di WSL2
 Turning on WSL2 (Docker needs it). Windows asks for administrator confirmation.	Attivo WSL2 (serve a Docker). Windows ti chiede conferma di amministratore.
@@ -154,7 +154,7 @@ WARNING: I delete Hestia AND ALL ITS DATA (memories, chats, settings). There is 
 WSL2 does not turn on. Open PowerShell as administrator, run <<wsl --install>> and run this again.	WSL2 non si attiva. Apri PowerShell come amministratore, lancia «wsl --install» e rilancia.
 WSL2 needs a restart to finish. After the restart the install resumes by itself.	Per finire WSL2 serve un riavvio. Dopo il riavvio l'installazione riparte da sola.
 You have {0} GB of RAM: Hestia works, but local models need at least 16. Use cloud models.	Hai {0} GB di RAM: Hestia funziona, ma per i modelli locali ne servono almeno 16. Usa i modelli nel cloud.
-You manage it from the central home: System → Machines (also «Use its graphics card»).	La gestisci dalla casa centrale: Sistema → Macchine (anche «Usa la sua scheda video»).
+You manage it from the central home: Settings → Connections → Computers and phones.	La gestisci dalla casa centrale: Impostazioni → Collegamenti → Computer e telefoni.
 {0} exists and is not empty. Choose another folder with --dir.	{0} esiste e non è vuota. Scegli un'altra cartella con --dir.
 {0} exists and is not empty. Choose another folder with -Dir.	{0} esiste e non è vuota. Scegli un'altra cartella con -Dir.
 {0} exists but is not Hestia. Choose another folder with --dir.	{0} esiste ma non è Hestia. Scegli un'altra cartella con --dir.
@@ -299,3 +299,6 @@ Windows has to restart	Windows deve riavviarsi
 It finishes preparing what I need. Save your open work: after the restart I open again by myself and go on from here.	Finisce di preparare quello che mi serve. Salva quello che hai aperto: dopo il riavvio mi riapro da sola e continuo da qui.
 Restart now	Riavvia ora
 Downloading the base: then you can already use it...	Scarico la base: poi puoi già usarla...
+-Helper also needs -Join and -Central.	-Helper vuole anche -Join e -Central.
+I set up this computer: a few minutes, nothing to choose.	Preparo questo computer: pochi minuti, non devi scegliere niente.
+Python did not install. Install Python 3.12 from https://python.org and open the file again.	Python non si è installato. Installa Python 3.12 da https://python.org e riapri il file.
