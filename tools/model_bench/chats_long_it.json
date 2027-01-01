@@ -75,7 +75,7 @@
 {"area": "tunnel", "goal": "the phone app opened away from home", "turns": [
  {"m": "voglio Hestia sul telefono anche quando sono fuori casa", "tools": ["away_status"], "never": ["machines_code"], "say": ["TUNNEL"]},
  {"m": "ho un Android, cosa devo fare di preciso?", "say": ["\\w{5,}"], "never": ["machines_code"]},
- {"m": "ho aperto il link e mi chiede di essere approvato, dove approvo?", "never": ["machines_code"], "say": ["(?i)telegram|approv|sì, è mio|dispositivi"]},
+ {"m": "ho aperto il link e mi chiede di essere approvato, dove approvo?", "never": ["machines_code"], "say": ["(?i)telegram|dispositivi"]},
  {"m": "ok fatto. E se domani il link non funziona più?", "say": ["(?i)link|indirizzo"], "never": ["machines_code"]},
  {"m": "ridammi il link che lo mando a me stesso", "say": ["TUNNEL"]}]},
 {"area": "documents", "goal": "a document made, then changed as asked", "turns": [

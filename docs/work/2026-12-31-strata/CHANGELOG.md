@@ -9,3 +9,4 @@ v1.5 — 2027-01-01 — twelve whole jobs over many messages (74), judged by wha
 v1.6 — 2027-01-01 — an answer that repeats the same words without end, or lasts over ten minutes, is stopped — real case on the PC: Muse, twice, 55 minutes each — ai
 v1.7 — 2027-01-01 — «done» told and not true: the refusal of a copy in memory no longer says «already saved» of another thing; exercises of a past day have their own way in — real answers of Muse on the PC, partly the fault of Hestia — ai
 v1.8 — 2027-01-01 — «Stop» reaches the model while it writes; a wrong set of a workout can be corrected; the long jobs look for duplicates and press «Yes» on the card — found by the long jobs of Muse on the PC — ai
+v1.9 — 2027-01-01 — the changes of one turn are made one after the other; the same document worded twice is made once; the link from outside says where a new device is approved — long jobs 8-12 of Muse on the PC — ai

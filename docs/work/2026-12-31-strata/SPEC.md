@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.8 |
+| **Version** | 1.9 |
 | **Source** | user via external chat (Marko 2026-12-31: Strata, on his PC, in place of Ollama on the Raspberry, and offered everywhere a program for the models can be chosen, guided setup included) |
 | **Status** | In progress |
 
