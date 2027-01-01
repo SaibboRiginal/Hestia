@@ -25,6 +25,7 @@ import threading
 import time
 import urllib.request
 from http import cookies
+import socketserver
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -418,6 +419,12 @@ def handler(install: Install, door: Door, texts: Texts):
     return Page
 
 
+class Server(ThreadingHTTPServer):
+    def server_bind(self) -> None:
+        """Without Python's look up of this computer's name, never used here: on a Mac it can take half a minute."""
+        socketserver.TCPServer.server_bind(self)
+
+
 def main() -> int:
     for out in (sys.stdout, sys.stderr):
         out.reconfigure(encoding="utf-8", errors="replace")
@@ -439,7 +446,7 @@ def main() -> int:
 
     socket.setdefaulttimeout(30)
     try:
-        server = ThreadingHTTPServer(("0.0.0.0", int(args.port)), BaseHTTPRequestHandler)
+        server = Server(("0.0.0.0", int(args.port)), BaseHTTPRequestHandler)
     except OSError as error:
         print(error, file=sys.stderr)
         return 1
