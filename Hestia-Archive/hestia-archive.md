@@ -64,6 +64,10 @@ It stores and serves all persistent state through generic APIs.
   table `llm_usage`, one row per LLM call (at, module, use_case, chain, step, provider, model, client, session_id,
   input/cached/output tokens, context_window, duration_ms, cost_usd, cost_kind, outcome, detail). Oracle sends its
   retention with each write and older rows are deleted then (no timer).
+- **Background store** (`/api/background-store/calls`, Oracle only, dossier `docs/work/2027-01-01-what-i-am-doing`): table
+  `background_calls`, one row per question asked to a model outside the owner's chat (uid, job, at, duration_ms, module,
+  use_case, title, provider, model, outcome, detail, said, words). Oracle sends two retentions with each write: first the
+  words are emptied, later the row is deleted (no timer). It does not trigger the safety copy.
 - **Chat queue** (`/api/chat-queue/*`, table `chat_queue`): chat messages Oracle could not take while Oracle was
   offline; each chat client (Telegram, WebUI) queues its own and answers them when Chronos says Oracle is back
   (SPEC `docs/work/2026-10-19-oracle-offline`).
@@ -112,6 +116,8 @@ It stores and serves all persistent state through generic APIs.
 | `POST` | `/api/llm-usage-store/rows` | `{rows: [...], retention_days}` (≤ 500 rows) → `{written, removed}` (Oracle only) |
 | `GET` | `/api/llm-usage-store/summary?group=module\|session\|usecase\|model\|step\|day&days=&since=&module=&session_id=&use_case=` | Sums per group (`since` = from that moment, instead of `days`): calls, ok, errors, quota, fallbacks, tokens, cost, avg duration, largest prompt, window, first/last |
 | `GET` | `/api/llm-usage-store/rows?session_id=&days=&limit=` | Latest single calls, newest first |
+| `POST` | `/api/background-store/calls` | `{rows: [...], words_days, retention_days}` (≤ 200 rows) → `{written, emptied, removed}` (Oracle only) |
+| `GET` | `/api/background-store/calls?since=&until=&job=&limit=` | Calls between two moments without words; with `job`, those of that job with them |
 | `GET`/`POST` | `/api/mcp-access-store/accesses` | MCP accesses (Hestia-MCP only): list · create `{access_id, name, kind, scope, tools, token_hash, expires_at}` |
 | `GET` | `/api/mcp-access-store/accesses/by-hash/{sha256}` | Access of a token (404 = unknown) |
 | `PATCH`/`DELETE` | `/api/mcp-access-store/accesses/{id}` | Change (name, scope, tools, token_hash, expiry, `revoked`) · delete |

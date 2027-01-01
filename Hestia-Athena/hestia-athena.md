@@ -488,6 +488,9 @@ Times («3 min ago») and the mood label of the plugin are in the owner's langua
   waiting (`POST /api/athena/diary/answer/{notice}` → Hermes) and `me` (line, limits, numbers). Tool `athena_diary` («What you did» on Telegram).
 - `GET /api/athena/known` = Oracle's memories with the sentence they come from; `POST/PATCH/DELETE /api/athena/known…` go to Oracle, which owns them.
   `confirm` = facts learned in the last 14 days nobody confirmed (`POST /api/athena/learning/{id}/confirm`, or «No» = undo).
+- Jobs (2027-01-01, dossier `docs/work/2027-01-01-what-i-am-doing`): the day also has one line for each kind of job done with a model
+  (Oracle's `/api/ui/doing`), which opens its conversation in place (`hxk-doing`), and under her figure what she is doing now
+  (`GET /api/athena/doing/now`, `/api/athena/doing/{job}`, both asked to Oracle). On Telegram they have their own command.
 - Pages: `diary`, `known`, `noticed` in the assistant's space; `recap` under `diary`, `learned` under `known`; `thoughts` and `signals` in System.
 
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: the evening recap and «writes to you first»: a sentence of «Notices and planned things» (`tells=` on the agenda rule).

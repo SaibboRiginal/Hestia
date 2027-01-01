@@ -4997,6 +4997,41 @@ paths:
       responses:
         "200": {description: "{status, count, turns: [{at, trace_id, session, client, mode, route: quick|quick_chat|agent, model, provider, domains[], tools: [{tool, ok, writes}], tools_failed, ms, preview, usage{calls, input_tokens, output_tokens, cost_usd}}], last_user_activity_ts, idle_seconds}"}
 
+  /oracle/api/ui/doing:
+    get:
+      tags: [Oracle]
+      summary: Background jobs of a day, newest first, without their words (real path /api/ui/doing; page What I'm doing, diary)
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: day, in: query, schema: {type: string, format: date}, description: Default today}
+      responses:
+        "200": {description: "{status, day, today, rev, missing (Archive did not answer: only what is in memory), words_days, jobs: [{id, subject, name, icon, model, model_label, status: waiting|running|done|failed, calls, at, ended_at, spans: [[start, end, model, ok]], said, detail, again?{id, at}}]}"}
+        "422": {description: day must be YYYY-MM-DD}
+
+  /oracle/api/ui/doing/now:
+    get:
+      tags: [Oracle]
+      summary: What is running in the background now, from memory (real path /api/ui/doing/now)
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: job, in: query, schema: {type: string}, description: "While this job runs, `open` has its exchanges with the words so far"}
+      responses:
+        "200": {description: "{status, rev (changes when something ended), running: [job], open?: [{id, at, ms, model, model_label, status, asked, thought, steps: [{kind: tool|failed, text, more}], answer, detail, kept}]}"}
+
+  /oracle/api/ui/doing/{job}:
+    get:
+      tags: [Oracle]
+      summary: "One background job with its conversation (real path /api/ui/doing/{job})"
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: job, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "the job + exchanges: [{id, at, ms, model, model_label, status, asked, thought, steps: [{kind: tool|failed, text, more}], answer, detail, kept}] (the last 40), hidden, words_days"}
+        "404": {description: Nobody knows this job}
+
   /oracle/api/ui/stats:
     get:
       tags: [Oracle]
@@ -5313,6 +5348,39 @@ paths:
         - url: http://localhost:19004
       responses:
         "200": {description: "{status, group, days, rows[]}"}
+
+  /api/background-store/calls:
+    post:
+      tags: [Archive]
+      summary: Store what Oracle asked to the models in the background (Oracle only); old words are emptied and old rows deleted on write
+      servers:
+        - url: http://localhost:19002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rows]
+              properties:
+                rows: {type: array, maxItems: 200, items: {type: object, description: "{uid, job, at, duration_ms, module, use_case, title?, provider?, model?, outcome: ok|failed, detail?, said?, words?{asked, thought, steps[], answer}}"}}
+                words_days: {type: integer, default: 7}
+                retention_days: {type: integer, default: 90}
+      responses:
+        "200": {description: "{status, written, emptied, removed}; a uid already there is left as it is"}
+        "413": {description: More than 200 rows}
+    get:
+      tags: [Archive]
+      summary: The calls between two moments, newest first, without words; with job, the calls of that job with them
+      servers:
+        - url: http://localhost:19002
+      parameters:
+        - {name: since, in: query, schema: {type: string, format: date-time}}
+        - {name: until, in: query, schema: {type: string, format: date-time}}
+        - {name: job, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, default: 3000, maximum: 5000}}
+      responses:
+        "200": {description: "{rows: [...]}"}
 
   /api/llm-usage-store/rows:
     post:
@@ -14195,8 +14263,31 @@ paths:
       parameters:
         - {name: day, in: query, schema: {type: string, format: date}, description: Default today}
       responses:
-        "200": {description: "{day, today, entries: [{id, kind: did|told|learned|noticed|wrote, at, text, why, tone, link, undo, answer}], waiting: [{notice, actions, question, form}], waiting_total, missing (a part could not be read), me: {line, limits, done, days, known}}"}
+        "200": {description: "{day, today, entries: [{id, kind: did|told|learned|noticed|wrote|job, at, text, why, tone, link, undo, answer; job: area, icon, model, detail, runs: [{id, at, ok}]}], waiting: [{notice, actions, question, form}], waiting_total, missing (a part could not be read), me: {line, limits, done, days, known}}"}
         "422": {description: day must be YYYY-MM-DD}
+
+  /api/athena/doing/now:
+    get:
+      tags: [Athena]
+      summary: What she is doing in this moment, for the diary (Oracle's /api/ui/doing/now)
+      servers:
+        - url: http://localhost:19009
+      parameters:
+        - {name: job, in: query, schema: {type: string}}
+      responses:
+        "200": {description: Oracle's answer}
+
+  /api/athena/doing/{job}:
+    get:
+      tags: [Athena]
+      summary: The conversation of one background job of the diary (Oracle's /api/ui/doing/{job})
+      servers:
+        - url: http://localhost:19009
+      parameters:
+        - {name: job, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Oracle's answer}
+        "404": {description: Nobody knows this job}
 
   /api/athena/diary/answer/{notice_id}:
     post:

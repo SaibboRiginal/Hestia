@@ -316,7 +316,7 @@ the owner: Oracle adds who speaks and the personal «Language»), Forge and Ward
 `forge.code`) and declare it in their Hub registration (`capabilities.llm_usecases`, `hestia_common.oracle_usecases`);
 Oracle maps each use case to a named chain of provider/model steps (quota skip) and a brain mode (interna / esterna =
 Claude Code or Codex with Hestia's tools over MCP), all chosen in the page Models, never env in the caller.
-Every call becomes a usage row in Archive (`llm-usage`, panel Cervello → Uso).
+Every call becomes a usage row in Archive (`llm-usage`, panel Cervello → Uso). Outside the owner's chat its words go to `background-store` too: page «What I'm doing» and, through Athena, the diary.
 Lists of models: site → Oracle `/api/ui/models/list` → the service itself (Models API, Ollama, the `claude` program's
 handshake); «Update the list of models» → `/api/ui/models/list/refresh` → npm registry → a newer copy of the program.
 
@@ -473,6 +473,8 @@ SPEC `docs/work/2026-10-20-layered-reflection`.
    request to the site, redirect not followed), dedupe, extraction, enrichment (the page, through Atlas).
 3. Scout writes entities to Archive and emits events to Hermes. At its start it has the emails of an older reader reopened
    (Archive `read-again`): they give photos and missed houses, no events.
+   A hidden house whose days are over, or a listing the site says is gone (seen by Atlas twice, or once by the owner through the
+   extension → Atlas → `/api/scout/opened-page` with `status`), is deleted: Scout → Archive `/api/entities` with `replace`, status `forgotten`.
 
 ## Notes
 

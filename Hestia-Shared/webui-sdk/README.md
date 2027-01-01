@@ -69,7 +69,7 @@ action, ask = label of the «Ask» button, .suggestions) · `hxk-empty` (the one
 action = start button, example = a sentence the owner can tap to say it in chat). Both send `hxk-ask` (`askEvent()`):
 `HestiaElement` catches it and opens the assistant with the page as context. · `hxk-secret` (label, saved = what the module
 tells of the saved one, .value, .result {ok, text}; dots and eye, the result beside it, emptied only by «Remove»; never a raw
-`<input type="password">`, gate `check_secret_fields.py`) · `hxk-copy` (value: an address with its copy button) · `hxk-job` (path =
+`<input type="password">`, gate `check_secret_fields.py`) · `hxk-copy` (value: an address with its copy button) · `hxk-doing` (base, job, .live: the conversation of a background job; `DoingNow` reads what runs now) · `hxk-job` (path =
 the GET of a `LongJob`, name, hint, `again()` after the POST, event finished: step, numbers, last time and next one; in its slot the button that starts it). Utility classes in every `HestiaElement`: `.page .card .grid .row .col .grow .muted .small .truncate`.
 
 Texts in the owner's language: write the English text and wrap it, `tr('Save')`, `tr('{0} items', n)` (`tr`,
