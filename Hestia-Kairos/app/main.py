@@ -18,10 +18,10 @@ try:
 except ModuleNotFoundError:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "Hestia-Shared"))
 
-from hestia_common import recap
+from hestia_common import failures, recap
 from hestia_common.agenda_client import AgendaClient, job_rule, tells
 from hestia_common.display import action, display, item, money, page as place
-from hestia_common.mail_client import MailClient, mail_rule
+from hestia_common.mail_client import MailClient, mail_rule, read_result
 from hestia_common.mcp_helpers import MCPTool, undo
 from hestia_common.plugin_client import each_of, on_device, page, widget
 from hestia_common.module_kit import ModuleKit, StoreUnavailable
@@ -131,17 +131,20 @@ def process_pending_mail() -> dict:
         except Exception as exc:
             kit.logger.warning("[🔄] event=kairos_mail_pending_failed error=%s fallback=next_ring", exc)
             return {"status": "error"}
-        proposed = 0
+        proposed, done = 0, []
         for record in pending if isinstance(pending, list) else []:
             try:
                 out = deadlines.from_mail(record)
                 proposed += out.get("status") == "proposed"
                 kit.hub.ok("archive", "PATCH", f"api/archive/{record['id']}", body={"evaluation": out}, timeout=10)
+                done.append(read_result(record, True))
             except StoreUnavailable as exc:
                 kit.logger.warning("[🔄] event=kairos_mail_store_down error=%s fallback=next_ring", exc)
                 break
             except Exception as exc:
                 kit.logger.warning("[🔄] event=kairos_mail_record_failed id=%s error=%s", record.get("id"), exc)
+                done.append(read_result(record, False, failures.why(exc).text))
+        mail.read(done)
         return {"status": "ok", "processed": len(pending or []), "proposed": proposed}
     finally:
         _mail_lock.release()

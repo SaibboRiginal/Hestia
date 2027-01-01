@@ -155,7 +155,7 @@ export class NotesPageComponent {}
   back; no tab strips. `inside` = the label of the top page in that list. A `detail` page is reached from its parent only.
 - **Her balloon** goes under the figure when she stands at the top of the page (`.high`), or it would cover the sentence.
 - **Limits of a service** (models, listening, voice): always the SDK `<hxk-limits>`; a service that has finished its day is grey, never a warning.
-- **One window**: `<hxk-dialog ?open heading @close>` (buttons in the slot «footer»), on the phone it comes up from below, covers the whole screen and closes with a pull down or Back (an area with its own drag says `data-drag`). No module draws its own.
+- **One window**: `<hxk-dialog ?open heading @close>` (buttons in the slot «footer»), on the phone it comes up from below, covers the whole screen and closes with a pull down or Back (an area with its own drag says `data-drag`); `size="screen"` = a page of its own over everything, without heading (an email on the phone). No module draws its own.
 - **She speaks first**: a page of a space opens with `<hxk-hero kicker heading sub>` (the assistant's figure and a sentence that
   says what you are looking at, buttons in the slot) and ends with `<hxk-say placeholder>` (write to her about this page).
 - **Two good views are two modes** of one page (a switch, last one remembered), not two pages.
@@ -263,7 +263,7 @@ Module UI is **not** written in this Angular app. A module ships Web Components 
   names of modules in it.
 - **Characters** (dossier `docs/work/2026-12-22-mascot-game`): `<hx-characters>` uses the visible blocks of every page as
   the platforms of a game, also inside the plugin pages; there is nothing to do for a new page. They never press or move
-  anything. An element where nobody must stand (a map, a drawing area) says `data-perch="off"`. Animated things with a
+  anything. An element where nobody must stand (a map, a drawing area) says `data-perch="off"`; a text being read says `data-perch="read"`, and nobody waits in front of it either. Animated things with a
   meaning stay out of their way: dialogs, menus and the message box are excluded already. New characters are sprite
   sheets of the module «Look», pixel art or drawn, never flat shapes put together.
 - In Angular, show a plugin element with `<hx-plugin-outlet [module] [element] [ctx]>` (loading/offline/error states built in).

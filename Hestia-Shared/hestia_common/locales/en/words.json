@@ -1522,20 +1522,22 @@
   "subscription"
  ],
  "plutus.paypal.amount_label": [
-  "total",
-  "amount",
-  "payment of",
-  "you sent",
+  "authorized a payment of",
+  "you(?:'ve| have)? paid",
+  "you sent(?: a payment of)?",
+  "sent you",
   "you received",
+  "payment of",
   "refund of",
-  "you paid"
+  "refund amount",
+  "total refund"
  ],
  "plutus.paypal.merchant": [
-  "(?:payment)\\s+(?:to)\\s+(.+?)(?:\\s+(?:for|of)\\s+[-€$£\\d]|[.\\n|]|$)",
-  "(?:you sent)\\s+(?:a payment)?\\s*(?:of)?\\s*[^\\n]*?\\s+(?:to)\\s+(.+?)(?:[.\\n|]|$)",
-  "(?:refund)\\s+(?:from)\\s+(.+?)(?:[.\\n|]|$)",
-  "(.+?)\\s+(?:sent you|has sent you|refunded)",
-  "(?:merchant|seller)\\s*[:\\n]\\s*(.+?)(?:\\n|$)"
+  "(?:your order)\\s+(?:from\\s+)?(.{2,80}?)\\s+(?:has been|was|is)\\b",
+  "(?:merchant|seller)\\s*[:|\\n]\\s*(.+?)(?:\\s*\\||\\n|$)",
+  "(?:payment|paid|sent|authorized)\\b[^\\n|]{0,60}?\\s+to\\s+(.+?)(?=\\s+(?:for|of|with)\\s+[-€$£\\d]|\\.\\s|\\.$|[\\n|]|$)",
+  "(?:refund)\\s+(?:from|of [^\\n|]{1,25}? from)\\s+(.+?)(?=\\s+is\\s+|\\.\\s|\\.$|[\\n|]|$)",
+  "([^\\n|]{2,80}?)\\s+(?:sent you|has sent you|refunded)"
  ],
  "plutus.paypal.payment": [
   "receipt for your payment",
@@ -1544,8 +1546,7 @@
   "you authorized a payment",
   "payment to",
   "your payment",
-  "subscription",
-  "order"
+  "automatic payment"
  ],
  "plutus.paypal.received": [
   "you(?:'ve| have)? received (?:money|a payment|\\d)",
@@ -1960,49 +1961,151 @@
   "connect",
   "get me connected"
  ],
- "wardrobe.material.cotton": ["cotton"],
- "wardrobe.material.merino": ["merino wool", "merino"],
- "wardrobe.material.wool": ["wool", "virgin wool"],
- "wardrobe.material.cashmere": ["cashmere"],
- "wardrobe.material.linen": ["linen", "flax"],
- "wardrobe.material.silk": ["silk"],
- "wardrobe.material.hemp": ["hemp"],
- "wardrobe.material.viscose": ["viscose", "rayon"],
- "wardrobe.material.lyocell": ["lyocell", "tencel"],
- "wardrobe.material.modal": ["modal"],
- "wardrobe.material.cupro": ["cupro"],
- "wardrobe.material.polyester": ["polyester"],
- "wardrobe.material.polyamide": ["polyamide", "nylon"],
- "wardrobe.material.elastane": ["elastane", "spandex", "lycra"],
- "wardrobe.material.acrylic": ["acrylic"],
- "wardrobe.material.acetate": ["acetate", "triacetate"],
- "wardrobe.material.polyurethane": ["polyurethane"],
- "wardrobe.material.mohair": ["mohair"],
- "wardrobe.material.alpaca": ["alpaca"],
- "wardrobe.material.leather": ["leather"],
- "wardrobe.material.suede": ["suede"],
- "wardrobe.material.rubber": ["rubber"],
- "wardrobe.material.down": ["down"],
- "wardrobe.care.wash": ["wash at", "machine wash", "max", "washable at"],
- "wardrobe.care.hand": ["hand wash"],
- "wardrobe.care.dry": ["dry clean only", "dry clean"],
- "wardrobe.care.tumble": ["do not tumble dry"],
- "wardrobe.also.tshirt": ["tee"],
- "wardrobe.also.longsleeve": ["long sleeve"],
- "wardrobe.also.sweater": ["pullover", "jumper", "turtleneck"],
- "wardrobe.also.hoodie": ["sweatshirt"],
- "wardrobe.also.trousers": ["pants"],
- "wardrobe.also.shorts": ["bermuda"],
- "wardrobe.also.swimwear": ["swim shorts", "swimsuit"],
- "wardrobe.also.puffer": ["down jacket"],
- "wardrobe.also.raincoat": ["trench coat"],
- "wardrobe.also.jacket": ["bomber"],
- "wardrobe.also.blazer": ["suit jacket"],
- "wardrobe.also.vest": ["gilet"],
- "wardrobe.also.sneakers": ["sneaker"],
- "wardrobe.also.boots": ["ankle boots"],
- "wardrobe.also.beanie": ["knitted cap"],
- "wardrobe.also.belt": ["belt"],
+ "wardrobe.material.cotton": [
+  "cotton"
+ ],
+ "wardrobe.material.merino": [
+  "merino wool",
+  "merino"
+ ],
+ "wardrobe.material.wool": [
+  "wool",
+  "virgin wool"
+ ],
+ "wardrobe.material.cashmere": [
+  "cashmere"
+ ],
+ "wardrobe.material.linen": [
+  "linen",
+  "flax"
+ ],
+ "wardrobe.material.silk": [
+  "silk"
+ ],
+ "wardrobe.material.hemp": [
+  "hemp"
+ ],
+ "wardrobe.material.viscose": [
+  "viscose",
+  "rayon"
+ ],
+ "wardrobe.material.lyocell": [
+  "lyocell",
+  "tencel"
+ ],
+ "wardrobe.material.modal": [
+  "modal"
+ ],
+ "wardrobe.material.cupro": [
+  "cupro"
+ ],
+ "wardrobe.material.polyester": [
+  "polyester"
+ ],
+ "wardrobe.material.polyamide": [
+  "polyamide",
+  "nylon"
+ ],
+ "wardrobe.material.elastane": [
+  "elastane",
+  "spandex",
+  "lycra"
+ ],
+ "wardrobe.material.acrylic": [
+  "acrylic"
+ ],
+ "wardrobe.material.acetate": [
+  "acetate",
+  "triacetate"
+ ],
+ "wardrobe.material.polyurethane": [
+  "polyurethane"
+ ],
+ "wardrobe.material.mohair": [
+  "mohair"
+ ],
+ "wardrobe.material.alpaca": [
+  "alpaca"
+ ],
+ "wardrobe.material.leather": [
+  "leather"
+ ],
+ "wardrobe.material.suede": [
+  "suede"
+ ],
+ "wardrobe.material.rubber": [
+  "rubber"
+ ],
+ "wardrobe.material.down": [
+  "down"
+ ],
+ "wardrobe.care.wash": [
+  "wash at",
+  "machine wash",
+  "max",
+  "washable at"
+ ],
+ "wardrobe.care.hand": [
+  "hand wash"
+ ],
+ "wardrobe.care.dry": [
+  "dry clean only",
+  "dry clean"
+ ],
+ "wardrobe.care.tumble": [
+  "do not tumble dry"
+ ],
+ "wardrobe.also.tshirt": [
+  "tee"
+ ],
+ "wardrobe.also.longsleeve": [
+  "long sleeve"
+ ],
+ "wardrobe.also.sweater": [
+  "pullover",
+  "jumper",
+  "turtleneck"
+ ],
+ "wardrobe.also.hoodie": [
+  "sweatshirt"
+ ],
+ "wardrobe.also.trousers": [
+  "pants"
+ ],
+ "wardrobe.also.shorts": [
+  "bermuda"
+ ],
+ "wardrobe.also.swimwear": [
+  "swim shorts",
+  "swimsuit"
+ ],
+ "wardrobe.also.puffer": [
+  "down jacket"
+ ],
+ "wardrobe.also.raincoat": [
+  "trench coat"
+ ],
+ "wardrobe.also.jacket": [
+  "bomber"
+ ],
+ "wardrobe.also.blazer": [
+  "suit jacket"
+ ],
+ "wardrobe.also.vest": [
+  "gilet"
+ ],
+ "wardrobe.also.sneakers": [
+  "sneaker"
+ ],
+ "wardrobe.also.boots": [
+  "ankle boots"
+ ],
+ "wardrobe.also.beanie": [
+  "knitted cap"
+ ],
+ "wardrobe.also.belt": [
+  "belt"
+ ],
  "scout.kind.rental": [
   "for rent",
   "to rent",
@@ -2038,6 +2141,75 @@
  "scout.label.to_renovate": [
   "to renovate"
  ],
- "wardrobe.care.degrees": ["degrees"],
- "wardrobe.care.not": ["do not", "don't", "not", "never", "no"]
+ "wardrobe.care.degrees": [
+  "degrees"
+ ],
+ "wardrobe.care.not": [
+  "do not",
+  "don't",
+  "not",
+  "never",
+  "no"
+ ],
+ "plutus.paypal.not_item": [
+  "postage",
+  "shipping",
+  "subtotal",
+  "total",
+  "vat",
+  "tax",
+  "discount",
+  "balance",
+  "card",
+  "description",
+  "payment",
+  "fee",
+  "account"
+ ],
+ "plutus.paypal.authorized": [
+  "you(?:'ve| have)? authorized a payment"
+ ],
+ "plutus.paypal.news": [
+  "has been (?:delivered|shipped)",
+  "was delivered",
+  "is on its way",
+  "out for delivery",
+  "your order",
+  "your package",
+  "tracking",
+  "account statement",
+  "monthly (?:summary|statement)",
+  "money is on hold",
+  "great choice"
+ ],
+ "plutus.paypal.delivered": [
+  "delivered"
+ ],
+ "plutus.paypal.shipped": [
+  "shipped",
+  "on its way",
+  "out for delivery",
+  "tracking"
+ ],
+ "plutus.paypal.day_label": [
+  "transaction date",
+  "payment date",
+  "date"
+ ],
+ "plutus.paypal.order_id": [
+  "order (?:number|id|no\\.)",
+  "invoice id"
+ ],
+ "plutus.paypal.tracking": [
+  "tracking (?:number|code|id)"
+ ],
+ "plutus.merchant_lead": [
+  "(?:in )?favou?r of",
+  "payment to"
+ ],
+ "plutus.paypal.amount_cell": [
+  "total(?! tax| vat)",
+  "amount",
+  "payment(?= ?\\|)"
+ ]
 }

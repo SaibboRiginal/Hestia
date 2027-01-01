@@ -1012,3 +1012,5 @@ the first is going gets its answer (`PluginsService.once`).
 - `ChatHub`: a `context` with `intent=ask` is told as «the owner is looking at this page», the others as «Create panel».
 
 **2027-01-01** (dossier `docs/work/2027-01-01-day-food-training`): icon `pill` in both icon sets; the SDK has `bought()` (shops and price history).
+
+**2027-01-01** (dossier `docs/work/2027-01-01-mail-and-expenses`): `data-perch="read"` marks a text being read: no character stands, walks or waits in front of it, and the assistant's figure waits where the page has nothing (`world.ts`, `freeSpot`). Icons `archive`, `mail-open`, `pushpin`, `expand`.

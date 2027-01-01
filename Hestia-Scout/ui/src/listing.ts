@@ -3,7 +3,7 @@
  * everything the listing says with the real way to the owner's pins and to the services, then the opinion with the
  * reasons for and against, last what to ask. The visit button only prepares a text: nothing is sent from here.
  */
-import { HestiaElement, css, html, locale, nothing, plural, talkStyles, tr } from '@hestia/webui-sdk';
+import { HestiaElement, css, fromMail, html, locale, nothing, plural, talkStyles, tr } from '@hestia/webui-sdk';
 import { setFlag } from './listings';
 import { ListingDetail, MAPS, Opinion, Overview, Reason, Roads, Side, Tastes, Way, ago, euro, money, num, past, photo, siteLink, visitDay, noWays, wayTime } from './shared';
 import { houseSide, overview } from './wish';
@@ -303,7 +303,7 @@ export class ScoutListing extends HestiaElement {
           <h2>${l.title}</h2><div class="ad where">${rest ? html`<span>${rest}</span>` : nothing}${map ? html`<a href=${map} target="_blank" rel="noopener"><hxk-button size="sm" icon="map-pin">${tr('Open in Google Maps')}</hxk-button></a>` : nothing}</div>
           <div class="key">${([[tr('Surface'), m2(l.surface_m2)], [tr('Rooms'), l.rooms], [tr('Town'), l.city]] as [string, unknown][]).filter(([, v]) => v).map(([k, v]) => html`<div><b>${v}</b><small>${k}</small></div>`)}</div>
           <div class="acts"><hxk-button variant="primary" @click=${() => this.arrange()}>${l.visit_at && !past(l.visit_at) ? tr('Change the visit') : tr('Prepare the visit request')}</hxk-button>
-            <a href=${l.url} target="_blank" rel="noopener"><hxk-button icon="external">${siteLink(l)}</hxk-button></a></div></div></section>
+            <a href=${l.url} target="_blank" rel="noopener"><hxk-button icon="external">${siteLink(l)}</hxk-button></a>${fromMail(this.host, l.from_mail)}</div></div></section>
       ${l.page_read ? nothing : html`<p class="ad">${tr('These are the facts of the email only: I have not been able to open the page of the listing yet.')}</p>`}
       <div class="secs">
       ${l.summary ? this.section('short', tr('In short'), 'home', 'var(--accent)', this.view?.short || this.start(l.summary), html`<p>${this.view?.short || this.start(l.summary)}</p>

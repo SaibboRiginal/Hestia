@@ -244,3 +244,27 @@ def test_a_module_left_behind_is_compared_with_its_own_image(repos, tmp_path):
     assert u._in_image(dock, {"hub"}, "v1.2.1") == set()
     dock.boxes["hestia_hub"].attrs["Config"]["Image"] = f"{up.IMAGES}:hub-1.2.0"
     assert u._in_image(dock, {"hub"}, "v1.2.1") == {"hub"}
+
+
+def test_an_update_left_half_done_by_the_old_page_is_completed_once(repos, tmp_path, monkeypatch):
+    """1.2.0 moved the code but restarted the modules only: their pages and the new settings stayed behind."""
+    origin, install = repos
+    docker_file = {"Hestia-Hub/Dockerfile": "FROM x\nCOPY Hestia-Hub/ui/ /ui/\n"}
+    commit(origin, docker_file, "three", "v1.2.0")
+    commit(origin, {"Hestia-Hub/ui/a.ts": "new page\n"}, "four", "v1.2.1")
+    u = make(install, tmp_path, docker=(dock := FakeDocker(["hub", "hephaestus"])))
+    u._git("fetch", "--tags", "origin")
+    u._git("checkout", "-q", "v1.2.1")
+    for name in ("hub", "hephaestus"):
+        dock.boxes[f"hestia_{name}"].attrs["Config"]["Image"] = f"{up.IMAGES}:{name}-1.2.0"
+    assert u.finish_started() is False                        # no update was made here
+    since = u._git("rev-list", "-n1", "v1.2.0")
+    u._patch(previous=since, history=[{"at": 1, "from": "1.2.0", "to": "1.2.1", "ok": True, "back": False, "detail": ""}])
+    moved = []
+    monkeypatch.setattr(u, "_new_image", lambda client, svc, tag, kept="": moved.append((svc, tag)) or "old")
+    monkeypatch.setattr(u, "_drop_old_images", lambda *a: None)
+    assert u.finish_started() is True
+    u._thread.join(10)
+    st = u.status()
+    assert moved == [("hub", "v1.2.1")] and st["job"]["state"] == "done" and st["previous"] == since
+    assert dock.boxes["hestia_hub"].restarts == 0 and u.finish_started() is False

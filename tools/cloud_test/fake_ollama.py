@@ -21,6 +21,8 @@ import re
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from mail_samples import brain as mail_brain
+
 PORT = int(os.getenv("FAKE_LLM_PORT", "11434"))
 EMBED_DIM = int(os.getenv("ORACLE_EMBED_DIM", "768"))
 MODELS = ["gemma4:e4b", "qwen2.5-coder:14b", "nomic-embed-text", "fake:latest"]
@@ -95,6 +97,9 @@ def _scripted_answer(text: str) -> str | None:
 
 
 def _answer(user_text: str, wants_json: bool) -> str:
+    about_mails = mail_brain(user_text)          # the invented mails of the bench: what a good model would say of them
+    if about_mails is not None:
+        return json.dumps(about_mails, ensure_ascii=False)
     if wants_json:
         return "{}"
     snippet = " ".join(user_text.split())[:160]

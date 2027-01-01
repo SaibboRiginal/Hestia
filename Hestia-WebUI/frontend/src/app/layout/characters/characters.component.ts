@@ -360,10 +360,10 @@ export class CharactersComponent {
     const left = this.onSeat && !seat, taken = seat && !this.onSeat;
     this.onSeat = seat;
     if (seat) { this.her.aside = seat; this.homeFree = 0; if (taken) this.moveUnseen(); return; }
-    const spot = waitingSpot({ x, y }, left ? null : this.her.aside, w * u, h * u, [...this.world.controls, ...this.world.texts], { left: 4, right: this.world.width - 4, top: 4, bottom: window.innerHeight }, this.homeFree, this.now());
+    const far = this.her.aside, spot = waitingSpot({ x, y }, left ? null : this.her.aside, w * u, h * u, [...this.world.controls, ...this.world.texts], { left: 4, right: this.world.width - 4, top: 4, bottom: window.innerHeight }, this.homeFree, this.now());
     this.her.aside = spot.aside;
     this.homeFree = spot.freeAt;
-    if (left) this.moveUnseen();
+    if (left || far !== spot.aside) this.moveUnseen();
   }
 
   /** From home to the seat of a page and back: she fades and is there. Flying across the window at every page and every

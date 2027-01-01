@@ -4,7 +4,8 @@ import { tr } from '../i18n';
 
 /**
  * The one window over a page: modal on the computer, on the phone it comes up from below and covers the whole screen. Event `close` (✕, Esc, a click
- * outside, on the phone a pull down or Back); the page sets `open`; `size` = lg, or photo for one picture as large as the screen. Buttons go in the slot «footer».
+ * outside, on the phone a pull down or Back); the page sets `open`; `size` = lg, photo for one picture as large as the
+ * screen, or screen for a page of its own over the whole screen (an email on the phone): no heading, what is inside fills it, scrolls and brings its ✕. Buttons go in the slot «footer».
  *
  *   <hxk-dialog ?open=${this.asking} heading=${tr('What I look for')} @close=${() => (this.asking = false)}>
  *     … <hxk-button slot="footer" variant="primary" …>${tr('Save')}</hxk-button>
@@ -22,6 +23,8 @@ export class HxkDialog extends LitElement {
       width: min(560px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; }
     :host([size=lg]) .dlg { width: min(720px, 100%); }
     :host([size=photo]) .dlg { width: min(1280px, 100%); }
+    :host([size=screen]) .bd { padding: 0; } :host([size=screen]) .dlg { width: 100%; height: 100dvh; max-height: none; border: 0; border-radius: 0; animation: up .24s cubic-bezier(.2,.8,.2,1); background: linear-gradient(var(--surface), var(--surface)), var(--bg); }
+    :host([size=screen]) .body { padding: 0; overflow: hidden; display: flex; flex-direction: column; } :host([size=screen]) header { display: none; }
     header { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px 20px; }
     header h2 { flex: 1; font-size: 18px; }
     .x { background: none; border: 0; color: var(--text-3); cursor: pointer; border-radius: var(--radius-sm); padding: 4px; line-height: 0; }

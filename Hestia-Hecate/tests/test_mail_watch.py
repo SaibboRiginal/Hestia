@@ -30,9 +30,12 @@ class FakeGmail:
             raise GmailHistoryExpired(start)
         return list(self.added), self.history
 
-    def list_messages(self, q="", limit=20, since=None, full=True):
-        self.searches.append((q, since, full))
-        return [{"id": i} for i in self.added]
+    def ids(self, q, since=None):
+        self.searches.append((q, since))
+        return list(self.added)
+
+    def many(self, ids):
+        return [r for r in map(self.headers, ids) if r]
 
     def headers(self, mid):
         return {"id": mid, "from": f"x{mid}@paypal.it", "subject": f"s{mid}", "labels": ["INBOX"],
@@ -93,7 +96,14 @@ class TestMailWatcher:
     def test_first_run_only_sets_cursor(self, env):
         w, gmail, pushed, _ = env
         assert w.run()["status"] == "initialized"
-        assert w.state["history_id"] == "100" and not pushed
+        assert w.state["history_id"] == "100" and pushed == [([], "first")]        # nothing but «look back yourself»
+
+    def test_first_run_waits_for_iris(self, env):
+        w, _, pushed, state = env
+        state["ok"] = False
+        assert w.run()["status"] == "error" and not w.state.get("history_id")
+        state["ok"] = True
+        assert w.run()["status"] == "initialized" and len(pushed) == 2
 
     def test_new_mail_pushed_headers_only(self, env):
         w, gmail, pushed, _ = env
@@ -101,14 +111,14 @@ class TestMailWatcher:
         gmail.added, gmail.history = ["a", "b"], "105"
         out = w.run("agenda")
         assert out == {"status": "ok", "new": 2, "source": "history"}
-        rows, source = pushed[0]
+        rows, source = pushed[1]
         assert [r["id"] for r in rows] == ["a", "b"] and "body" not in rows[0] and source == "history"
         assert w.state["history_id"] == "105" and w.state["pushed_total"] == 2
 
     def test_nothing_new_pushes_nothing(self, env):
         w, gmail, pushed, _ = env
         w.run()
-        assert w.run()["new"] == 0 and not pushed
+        assert w.run()["new"] == 0 and len(pushed) == 1
 
     def test_iris_down_keeps_cursor_and_retries(self, env, tmp_path):
         w, gmail, pushed, state = env
@@ -129,7 +139,7 @@ class TestMailWatcher:
         gmail.expired, gmail.added, gmail.history = True, ["z"], "999"
         out = w.run()
         assert out["source"] == "fallback" and out["new"] == 1
-        assert gmail.searches and gmail.searches[0][2] is False and w.state["history_id"] == "999"
+        assert gmail.searches and w.state["history_id"] == "999"
 
     def test_not_authorized_is_skipped(self, env):
         w, gmail, pushed, _ = env

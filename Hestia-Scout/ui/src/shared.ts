@@ -6,7 +6,7 @@ export interface Listing {
   rooms: number | string | null; bedrooms: number | null; bathrooms: number | null; floor: string | null;
   elevator: boolean; balcony: boolean; parking: boolean;
   image: string; status: string; status_label: string; flag: '' | 'favorite' | 'discarded';
-  source: string; created_at: string | null; updated_at: string | null;
+  source: string; from_mail?: string; created_at: string | null; updated_at: string | null;
   lat: number | null; lon: number | null; visit_at: string; was: { price: number; at: string } | null;
   page_read: boolean; fits: boolean; just_right: boolean; checks: Check[]; note: { tone: string; text: string } | null;
   area: { city: string; count: number; ppm2: number } | null;

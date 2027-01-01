@@ -23,6 +23,7 @@ class FakeHub:
         self.rows, self.inbox, self.sent, self.out, self.events, self.asked = [], [], [], [], [], []
         self.answers: dict[str, dict | Exception] = {}
         self.linked = True
+        self.may_change, self.changes, self.archived = True, [], []
 
     def ok(self, service, method, path, *, body=None, query=None, timeout=8):
         if service == "archive":
@@ -44,6 +45,19 @@ class FakeHub:
             return {"message": found}
         if not self.linked:
             return {"status": "error", "action_required": "reauth"}
+        if path.endswith("/email/change"):
+            if not self.may_change:
+                raise HubError(409)
+            self.changes.append((body["what"], body["ids"]))
+            for m in self.inbox + self.archived:
+                if m["id"] in body["ids"] and body["what"] in ("read", "unread"):
+                    m["labels"] = [x for x in m["labels"] if x != "UNREAD"] + (["UNREAD"] if body["what"] == "unread" else [])
+            return {"status": "ok", "count": len(body["ids"])}
+        if path.endswith("/email/ids"):
+            rows = self.inbox if query["q"].startswith("in:inbox") else self.inbox + self.archived
+            return {"status": "ok", "ids": [m["id"] for m in rows if "is:unread" not in query["q"] or "UNREAD" in m["labels"]]}
+        if path.endswith("/email/headers"):
+            return {"status": "ok", "messages": [m for m in self.inbox + self.archived if m["id"] in body["ids"]]}
         return {"status": "ok", "messages": self.sent if query["q"].startswith("in:sent") else self.inbox}
 
     def notify(self, event):

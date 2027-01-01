@@ -40,7 +40,7 @@ One line installs or repairs everything (prerequisites, `.env` with generated se
 computer is (`T 'en' 'it'` / `$(t "en" "it")`, `--lang` / `-Lang` / `HESTIA_LANG`), and Hestia goes where the installer is launched (a Hestia folder as it is,
 otherwise `Hestia` inside it; a busy port names its holder and another Hestia's containers are stopped on the owner's yes; the image download shows each module as it arrives; no model is pulled before the setup, which downloads the picked one; no tag = local build, never a crash). Google: every owner types the OAuth client of their own Google app in its card; none ships in the images, `install.sh` on Linux (macOS on the simple path). Releases = tags `vX.Y.Z`
 (`vX.Y.0` official, published by the owner; `vX.Y.1`, `.2` … an intermediate build made by CI after every merge on main
-that passes the tests, deleted when the next official version comes out, `tools/release/builds.py`; on ready-made images the «Updates» page also applies new container settings by itself):
+that passes the tests, deleted when the next official version comes out, `tools/release/builds.py`; on ready-made images the «Updates» page also applies new container settings by itself, and the new version completes what the page of an older one left behind):
 CI publishes every service image in `ghcr.io/saibboriginal/hestia` (`<service>-<version>`) and the installer pulls
 them through `docker-compose.images.yml`; without that override compose builds locally as always (development,
 Forge). After the install the WebUI opens the guided setup `/setup`: the only writer of secrets from a screen
@@ -304,6 +304,10 @@ Email domain module.
   subscriptions (`/api/email/subscriptions`, declared with `hestia_common.mail_client`), stores the full mail in
   Archive as a raw record under the subscriber's domain (durable, deduped), then rings the module
   (`POST route/<module>/<path> {owner, key, domain, count, reference_ids}`). Page «Email» shows subscriptions and dispatch log.
+- **Read marks:** a module that reads a mail says whether it read it well (`MailClient.read` → `POST /api/email/read`); only then the
+  mail is marked read in Gmail. One that could not be read stays unread with its reason. Archive and bin only on the owner's press.
+- **Mails of one purchase:** Iris joins them (`things`) and rings who asked for it; the expense (Plutus) is one, on the day of the purchase.
+- **Text and drawing of a mail** come from `hestia_common.mail_text` only: clean text for models, a page without scripts for people.
 
 Scope boundary:
 - Iris owns email-domain business logic (search, threading, send abstractions).

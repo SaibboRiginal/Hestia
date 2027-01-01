@@ -3539,6 +3539,59 @@ paths:
         "200": {description: "{status, count, messages[{id, thread_id, from, to, subject, body, created_at}]}"}
         "503": {description: Provider not configured or IMAP error}
 
+  /api/gateway/email/ids:
+    get:
+      tags: [Hecate]
+      summary: "Ids of every mail a search finds, newest first"
+      servers:
+        - url: http://localhost:19003
+      parameters:
+        - {name: q, in: query, required: false, schema: {type: string}}
+        - {name: since, in: query, required: false, schema: {type: string}}
+      responses:
+        "200": {description: "{ids[]}"}
+
+  /api/gateway/email/headers:
+    post:
+      tags: [Hecate]
+      summary: "Headers and first words of up to 200 mails"
+      servers:
+        - url: http://localhost:19003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {ids: {type: array, items: {type: string}}}}
+      responses:
+        "200": {description: "{messages[]}"}
+
+  /api/gateway/email/change:
+    post:
+      tags: [Hecate]
+      summary: "Read, unread, archive, bin and back; never a deletion for ever"
+      servers:
+        - url: http://localhost:19003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {ids: {type: array, items: {type: string}}, what: {type: string, enum: [read, unread, archive, inbox, trash, untrash]}}}
+      responses:
+        "200": {description: "{status, count}"}
+        "409": {description: "Google does not allow it yet: link it again once"}
+
+  /api/gateway/email/messages/{message_id}/files/{file_id}:
+    get:
+      tags: [Hecate]
+      summary: "A file or picture of a mail"
+      servers:
+        - url: http://localhost:19003
+      parameters:
+        - {name: message_id, in: path, required: true, schema: {type: string}}
+        - {name: file_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{status, data_b64, size}"}
+
   /api/gateway/email/threads/{thread_id}:
     get:
       tags: [Hecate]
@@ -4042,6 +4095,95 @@ paths:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
         "200": {description: "{id, who, address, subject, body, waits, answered, brief, replies[]}"}
+
+  /api/email/letters/{id}/thing:
+    get:
+      tags: [Iris]
+      summary: "The purchase this mail speaks of"
+      servers:
+        - url: http://localhost:19012
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "the purchase, or null"}
+
+  /api/email/letters/{id}/files/{file}:
+    get:
+      tags: [Iris]
+      summary: "A file of a mail"
+      servers:
+        - url: http://localhost:19012
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: file, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{status, data_b64, size}"}
+        "404": {description: "Unknown file"}
+
+  /api/email/letters/change:
+    post:
+      tags: [Iris]
+      summary: "Read, unread, archive, bin and back, here and in Gmail (MCP tool email_change)"
+      servers:
+        - url: http://localhost:19012
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {ids: {type: array, items: {type: string}}, what: {type: string, enum: [read, unread, archive, inbox, trash, untrash]}}}
+      responses:
+        "200": {description: "{changed, back, undo}"}
+        "409": {description: "Google does not allow it yet: link it again once"}
+
+  /api/email/read:
+    post:
+      tags: [Iris]
+      summary: "A module tells which mails it read well; those are marked read in Gmail"
+      servers:
+        - url: http://localhost:19012
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {owner: {type: string}, results: {type: array, items: {type: object, properties: {id: {type: string}, reference_id: {type: string}, ok: {type: boolean}, why: {type: string}}}}}}
+      responses:
+        "200": {description: "{status, marked}"}
+
+  /api/email/pictures:
+    post:
+      tags: [Iris]
+      summary: "Pictures of this sender appear by themselves, or no longer"
+      servers:
+        - url: http://localhost:19012
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {address: {type: string}, always: {type: boolean}}}
+      responses:
+        "200": {description: "{status, always}"}
+
+  /api/email/things:
+    get:
+      tags: [Iris]
+      summary: "Purchases with the mails that speak of them"
+      servers:
+        - url: http://localhost:19012
+      parameters:
+        - {name: space, in: query, required: false, schema: {type: string}}
+        - {name: open, in: query, required: false, schema: {type: string}}
+        - {name: days, in: query, required: false, schema: {type: string}}
+      responses:
+        "200": {description: "{items[], spaces[], reading}"}
+
+  /api/email/parcels:
+    get:
+      tags: [Iris]
+      summary: "Parcels on their way (MCP tool email_parcels)"
+      servers:
+        - url: http://localhost:19012
+      responses:
+        "200": {description: "{parcels[], display}"}
 
   /api/email/letters/{id}/help:
     post:
@@ -9218,7 +9360,7 @@ paths:
   /api/setup/update/apply:
     post:
       tags: [Hephaestus]
-      summary: "Install the newer version (background; new images, container settings and modules included when Hestia runs ready-made images; health check, automatic way back); 409 with the reason when refused"
+      summary: "Install the newer version (background; new images, container settings and modules included when Hestia runs ready-made images; health check, automatic way back; an update left half done by an older version is completed once after the start, seen in `job`); 409 with the reason when refused"
       servers:
         - url: http://localhost:19010
       requestBody:
@@ -12508,6 +12650,18 @@ paths:
         - url: http://localhost:19020
       responses:
         "200": {description: OK}
+
+  /api/finance/transactions/{id}/mail:
+    get:
+      tags: [Plutus]
+      summary: "The mail an expense comes from, as it was made, with the path of its purchase"
+      servers:
+        - url: http://localhost:19020
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "the mail (page, blocked, files), mails[], thing"}
+        "404": {description: "No mail for this expense"}
 
   /api/finance/transactions/{id}/receipt:
     get:

@@ -193,7 +193,7 @@ def to_view(record: dict) -> dict:
         "status": status,
         "status_label": tr(STATUS_LABELS[status]),     # shown as is on the badge: owner's language
         "flag": flag if flag in USER_FLAGS else "",
-        "source": p.get("source_site") or "",
+        "source": p.get("source_site") or "", "from_mail": p.get("from_mail") or "",
         "created_at": record.get("created_at"),
         "updated_at": record.get("updated_at"),
         "lat": _coord(loc.get("lat")), "lon": _coord(loc.get("lon")),

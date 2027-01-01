@@ -26,6 +26,7 @@ logger = logging.getLogger("hestia_iris.dispatch")
 
 MATCH_FIELDS = ("senders", "subject_contains", "labels", "queries")
 DEFAULT_BACKFILL_DAYS = 7
+AT_ONCE = 50
 
 HubCall = Callable[..., tuple[int, Any]]   # (service, method, path, *, body=None, query=None, timeout=...) → (status, payload)
 
@@ -57,8 +58,16 @@ def fingerprint(rule: dict) -> str:
     return hashlib.sha1(raw.encode()).hexdigest()[:12]
 
 
+def split_sender(header_from: str) -> tuple[str, str]:
+    """(name, address). «service@shop.it <service@shop.it>» without quotes is read too: the standard reader refuses it."""
+    raw = (header_from or "").strip()                        # by hand, not with a pattern: a stranger wrote it, however long
+    name, _, address = raw[:-1].rpartition("<") if raw.endswith(">") else ("", "", "")
+    plain = "@" in name and "@" in address and ">" not in address and len(address.split()) == 1 and address == address.strip()
+    return (name.strip().strip('"'), address) if plain else parseaddr(raw)
+
+
 def sender_address(header_from: str) -> str:
-    return (parseaddr(header_from or "")[1] or header_from or "").strip().lower()
+    return (split_sender(header_from)[1] or header_from or "").strip().lower()
 
 
 def sender_matches(address: str, senders: list[str]) -> bool:
@@ -119,6 +128,7 @@ class Dispatcher:
         self.stats: dict[str, Any] = {"incoming_batches": 0, "incoming_messages": 0, "unmatched": 0,
                                       "last_incoming_at": None, "last_source": None}
         self._lock = threading.RLock()
+        self._filling: set[str] = set()
 
     # ── storage (Archive iris-store) ─────────────────────────────────────────
     def load(self, force: bool = False) -> bool:
@@ -166,6 +176,7 @@ class Dispatcher:
                 current = self.subs.get(sid)
                 fp = fingerprint(rule)
                 data = {k: rule.get(k) for k in ("key", "title", "path", "domain", "description", "group", "icon", "color", "done", "page")}
+                data.update(html=bool(rule.get("html")), things=bool(rule.get("things")))
                 data.update({f: _queries(rule) if f == "queries" else _list(rule.get(f)) for f in MATCH_FIELDS})
                 data.update(owner=owner, fingerprint=fp,
                             backfill_days=int(rule.get("backfill_days", DEFAULT_BACKFILL_DAYS)),
@@ -174,8 +185,13 @@ class Dispatcher:
                             last_ring=(current or {}).get("last_ring"),
                             created_at=(current or {}).get("created_at") or _now().isoformat())
                 if current and all(current.get(k) == v for k, v in data.items()):
+                    if int(current.get("owed") or 0) > 0:
+                        backfill.append(sid)
                     continue
-                if not current or current.get("fingerprint") != fp:
+                # matched otherwise, or wanted from further back than what was given; ``owed`` stays until the mailbox was really read
+                new = not current or current.get("fingerprint") != fp or data["backfill_days"] > int(current.get("backfill_days") or 0)
+                data["owed"] = data["backfill_days"] if new else int(current.get("owed") or 0)
+                if data["owed"] > 0:
                     backfill.append(sid)
                 self.subs[sid] = {**data, "id": sid}
                 writes.append({"id": sid, "owner": owner, "data": data})
@@ -210,14 +226,14 @@ class Dispatcher:
     def _hecate_search(self, q: str, since: datetime, limit: int = 200, light: bool = False) -> list[dict] | None:
         status, payload = self.hub("hecate", "GET", "api/gateway/email/messages",
                                    query={"q": q, "since": since.date().isoformat(), "limit": limit,
-                                                            **({"light": "true"} if light else {})}, timeout=90)
+                                          **({"light": "true"} if light else {"html": "true"})}, timeout=90)
         if not status or status >= 400 or not isinstance(payload, dict) or payload.get("status") == "error":
             logger.warning("[🔄] event=iris_hecate_search_failed q=%s status=%s", q, status)
             return None
         return payload.get("messages") or []
 
     def _full(self, gmail_id: str) -> dict | None:
-        status, payload = self.hub("hecate", "GET", f"api/gateway/email/messages/{gmail_id}", timeout=30)
+        status, payload = self.hub("hecate", "GET", f"api/gateway/email/messages/{gmail_id}", query={"html": "true"}, timeout=30)
         if status and status < 400 and isinstance(payload, dict):
             return payload.get("message")
         if status == 404:
@@ -284,6 +300,8 @@ class Dispatcher:
                                   "sender": msg.get("from") or "Unknown Sender",
                                   "to": msg.get("to"), "labels": msg.get("labels") or [],
                                   "body": msg.get("body") or msg.get("snippet") or "",
+                                  # as it was made, for who reads links and photos in it (a rule saved before this existed: yes)
+                                  **({"html": msg["html"]} if msg.get("html") and sub.get("html", True) else {}),
                                   "timestamp": msg.get("created_at"),
                                   "subscription": f"{sub['owner']}:{sub['key']}"}}
             status, _ = self.hub("archive", "POST", "api/archive", body=record, timeout=10)
@@ -318,6 +336,15 @@ class Dispatcher:
                                  "source": source})
         return {"stored": len(refs), "ring_ok": ring_ok, "dropped": dropped}
 
+    def ring_things(self, ids: list[str]) -> None:
+        """More is known about these purchases: whoever asked to know is rung (no mails come with it)."""
+        for sub in self.list():
+            if sub.get("things"):
+                status, _ = self.hub(sub["owner"], "POST", sub["path"].lstrip("/"), body={"owner": sub["owner"], "key": sub["key"], "domain": sub["domain"],
+                                     "count": 0, "reference_ids": [], "things": ids, "source": "things"}, timeout=20)
+                if not status or status >= 400:
+                    logger.warning("[🔄] event=things_ring_failed owner=%s status=%s", sub["owner"], status)
+
     def backfill(self, sid: str, days: int | None = None) -> dict:
         """Deliver the matching mails of the last ``days`` (new subscription or "check now")."""
         self.load()
@@ -327,24 +354,57 @@ class Dispatcher:
         days = int(days if days is not None else sub.get("backfill_days", DEFAULT_BACKFILL_DAYS))
         if days <= 0:
             return {"status": "ok", "found": 0, "stored": 0}
-        since = _now() - timedelta(days=days)
-        rows: dict[str, dict] = {}
-        failed = False
-        for q, check_headers in gmail_query(sub):
-            found = self._hecate_search(q, since)
-            if found is None:
-                failed = True
-                continue
-            for m in found:
-                if m.get("id") and (not check_headers or header_match(sub, m)):
-                    rows[m["id"]] = m
-        result = self.deliver(sub, list(rows), rows=rows, source="backfill") if rows else {"stored": 0}
-        logger.info("event=mail_backfill owner=%s key=%s days=%d found=%d stored=%d", sub["owner"], sub["key"],
-                    days, len(rows), result["stored"])
-        out = {"status": "error" if failed and not rows else "ok", "found": len(rows), "stored": result["stored"], "days": days}
+        with self._lock:
+            if sid in self._filling:
+                return {"status": "ok", "found": 0, "stored": 0, "days": days}
+            self._filling.add(sid)
+        try:
+            since, ids, failed = _now() - timedelta(days=days), [], False
+            for q, check_headers in gmail_query(sub):
+                found = self._all(q, since, sub if check_headers else None)
+                failed = failed or found is None
+                ids += [i for i in found or [] if i not in ids]
+            stored = 0
+            for i in range(0, len(ids), AT_ONCE):           # oldest first: an order comes before its delivery
+                got = self.deliver(sub, ids[i:i + AT_ONCE], source="backfill")
+                stored += got["stored"]
+                failed = failed or got["stored"] + got["dropped"] < len(ids[i:i + AT_ONCE])
+            if not failed and days >= int(sub.get("owed") or 0) and sid in self.subs and sub.get("owed"):
+                sub["owed"] = 0
+                self._write([{"id": sid, "owner": sub["owner"], "data": {k: v for k, v in sub.items() if k != "id"}}])
+        finally:
+            with self._lock:
+                self._filling.discard(sid)
+        logger.info("event=mail_backfill owner=%s key=%s days=%d found=%d stored=%d complete=%s", sub["owner"], sub["key"],
+                    days, len(ids), stored, str(not failed).lower())
+        out = {"status": "error" if failed and not ids else "ok", "found": len(ids), "stored": stored, "days": days}
         if out["status"] == "error":
             out["error"] = tr("I can't read the mailbox: check in Connections that Google is linked")
         return out
+
+    def _all(self, q: str, since: datetime, sub: dict | None) -> list[str] | None:
+        """Ids of every mail the search finds, however many, oldest first; with ``sub`` only those whose headers match it."""
+        status, payload = self.hub("hecate", "GET", "api/gateway/email/ids", query={"q": q, "since": since.date().isoformat()}, timeout=90)
+        if not status or status >= 400 or not isinstance(payload, dict) or payload.get("status") == "error":
+            logger.warning("[🔄] event=iris_backfill_search_failed q=%s status=%s fallback=next_look", q, status)
+            return None
+        ids = list(reversed(payload.get("ids") or []))
+        if not sub:
+            return ids
+        good: set[str] = set()
+        for i in range(0, len(ids), 100):
+            status, payload = self.hub("hecate", "POST", "api/gateway/email/headers", body={"ids": ids[i:i + 100]}, timeout=90)
+            if not status or status >= 400 or not isinstance(payload, dict):
+                return None
+            good |= {m["id"] for m in payload.get("messages") or [] if m.get("id") and header_match(sub, m)}
+        return [i for i in ids if i in good]
+
+    def catch_up(self) -> int:
+        """Past mails still owed to somebody (the mailbox was not linked, or Google was away, when they were asked): now it can be read."""
+        owed = [s["id"] for s in self.list() if int(s.get("owed") or 0) > 0]
+        for sid in owed:
+            self.backfill(sid, int(self.subs[sid]["owed"]))
+        return len(owed)
 
 
 def _parse(value: Any) -> datetime:

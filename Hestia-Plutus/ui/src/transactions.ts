@@ -117,13 +117,15 @@ export class PlutusTransactions extends HestiaElement {
 }
 
 export class PlutusTransaction extends HestiaElement {
-  static properties = { ...HestiaElement.properties, t: { state: true }, m: { state: true }, edit: { state: true }, asked: { state: true } };
+  static properties = { ...HestiaElement.properties, t: { state: true }, m: { state: true }, edit: { state: true }, asked: { state: true }, letter: { state: true } };
   declare t: any;
   declare m: any;
+  declare letter: any;
   declare edit: boolean;
   declare asked: boolean;
-  static styles = [...HestiaElement.styles, talkStyles, plutusStyles, css`dl { display: grid; grid-template-columns: auto 1fr; gap: 9px 18px; margin: 0; font-size: 15px; } dt { color: var(--text-3); } dt, dd { align-self: center; } dd { margin: 0; overflow-wrap: anywhere; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .cat { display: inline-flex; align-items: center; gap: 9px; }`];
-  constructor() { super(); this.t = undefined; this.m = null; this.edit = false; this.asked = false; }
+  static styles = [...HestiaElement.styles, talkStyles, plutusStyles, css`dl { display: grid; grid-template-columns: auto 1fr; gap: 9px 18px; margin: 0; font-size: 15px; } dt { color: var(--text-3); } dt, dd { align-self: center; } dd { margin: 0; overflow-wrap: anywhere; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .cat { display: inline-flex; align-items: center; gap: 9px; }
+    .mail { display: flex; flex-direction: column; gap: 12px; } .from { display: flex; gap: 11px; align-items: center; } .from h2 { margin: 0; } .from small { color: var(--text-3); font-size: 14px; } .which { display: flex; gap: 6px; flex-wrap: wrap; } .in { max-height: 520px; overflow: auto; }`];
+  constructor() { super(); this.t = undefined; this.m = null; this.edit = false; this.asked = false; this.letter = undefined; }
   connectedCallback() { super.connectedCallback(); moneySide(this.host, 'overview'); this.load(); this.onHost('refresh', () => this.load()); }
   private get txId() { return this.ctx?.params?.id || ''; }
   willUpdate(ch: Map<string, unknown>) { const old = ch.get('ctx') as this['ctx'] | undefined; if (old && old.params?.id !== this.ctx?.params?.id) void this.load(); }
@@ -131,6 +133,24 @@ export class PlutusTransaction extends HestiaElement {
     this.m = await meta(this.host);
     const r = await this.host.api('GET', `${API}/transactions/${this.txId}`);
     this.t = r.ok ? r.data : r.status === 404 ? false : null;
+    if (r.ok && (this.t.mails?.length || this.t.mail_ref)) void this.read(); else this.letter = undefined;
+  }
+  /** The email the expense comes from; `mail` = another one about the same purchase. */
+  private async read(mail = '', pictures = false) {
+    const id = this.txId, r = await this.host.api('GET', `${API}/transactions/${id}/mail`, { query: { mail, pictures } });
+    if (id === this.txId) this.letter = r.ok ? r.data : { error: r.error || tr("I can't read this email right now") };
+  }
+  /** Where it comes from, first of all: the email itself, and the other ones about the same purchase. */
+  private origin() {
+    const t = this.t, d = this.letter, mails: any[] = t.mails || [];
+    if (!mails.length && !t.mail_ref) return nothing;
+    if (!d) return html`<div class="card"><hxk-state kind="loading"></hxk-state></div>`;
+    if (d.error) return html`<div class="card"><h2>${tr('It comes from an email')}</h2><p class="muted">${d.error}</p></div>`;
+    const names: Record<string, string> = { payment: tr('Payment'), refund: tr('Refund'), received: tr('Money received'), shipped: tr('Shipping'), delivered: tr('Delivery') };
+    return html`<div class="card mail"><div class="from"><hxk-icon name="mail" size="18"></hxk-icon><div><h2>${tr('From an email of {0}', d.who)}</h2><small>${d.subject} · ${dayLabel(String(d.at || '').slice(0, 10))}</small></div></div>
+      ${d.thing?.path?.length > 1 ? html`<hxk-path .steps=${d.thing.path}></hxk-path>` : nothing}
+      ${mails.length > 1 ? html`<div class="which" role="group" aria-label=${tr('The emails of this purchase')}>${mails.map(x => html`<hxk-button size="sm" variant=${x.id === d.id ? 'primary' : 'ghost'} @click=${() => this.read(x.id)}>${names[x.kind] || tr('Email')}</hxk-button>`)}</div>` : nothing}
+      <div class="in"><hxk-mail .mail=${{ ...d, who: '' }} @pictures=${() => this.read(d.id, true)}></hxk-mail></div></div>`;
   }
   private async confirmOk() { await call(this.host, 'PUT', `${API}/transactions/${this.t.id}`, { body: { status: 'confirmed' } }); this.load(); }
   private async unlink() { await call(this.host, 'PUT', `${API}/transactions/${this.t.id}`, { body: { linked_to: null } }); this.load(); }
@@ -161,11 +181,13 @@ export class PlutusTransaction extends HestiaElement {
       <hxk-hero kicker=${t.merchant || tr('Transaction')} heading=${t.amount > 0 ? tr('{0} came in.', money(t.amount, cur)) : tr('You spent {0}.', money(-t.amount, cur))}
         sub=${same.length > 1 ? tr('{0}. You usually spend about {1} here.', when, money(-same.reduce((a: number, x: any) => a + x.amount, 0) / same.length, cur)) : when}>
         <hxk-button variant="ghost" icon="trash" title=${tr('Delete')} @click=${() => this.deleteTx()}></hxk-button><hxk-button icon="edit" @click=${() => (this.edit = true)}>${tr("Edit")}</hxk-button></hxk-hero>
+      ${this.origin()}
       <div class="card"><dl>
         <dt>${tr('Category')}</dt><dd>${t.status === 'to_review' ? html`<button class="tag ask" @click=${() => (this.asked = true)}>${tr('What was it?')}</button> <hxk-button size="sm" variant="ghost" @click=${() => this.confirmOk()}>${tr('Leave it in «{0}»', t.category_label)}</hxk-button>`
-          : html`<span class="cat">${catIcon(t.category_icon, t.category_color)}${t.category_label}</span> <button class="link" @click=${() => (this.asked = true)}>${tr('Change')}</button>`}</dd>
+          : html`<span class="cat">${catIcon(t.category_icon, t.category_color)}${t.category_label}</span> ${t.guessed ? html`<small class="muted">${tr('I understood it by myself')}</small>` : nothing} <button class="link" @click=${() => (this.asked = true)}>${tr('Change')}</button>`}</dd>
+        ${t.items?.length ? html`<dt>${tr('What you bought')}</dt><dd>${t.items.join(', ')}</dd>` : nothing}
         <dt>${tr('Paid with')}</dt><dd>${accounts[t.account] || t.account}</dd><dt>${tr('How I know')}</dt><dd>${SOURCE[t.source] || t.source}</dd>${t.receipt ? html`<dt>${tr('Receipt')}</dt><dd><button class="link" @click=${() => this.receipt()}>${tr('Download')}</button></dd>` : nothing}
-        ${t.description && t.description !== t.merchant ? html`<dt>${tr('It says')}</dt><dd>${t.description}</dd>` : nothing}${t.notes ? html`<dt>${tr('Notes')}</dt><dd>${t.notes}</dd>` : nothing}</dl>
+        ${t.description && t.description !== t.merchant && t.description !== (t.items || []).join(', ') ? html`<dt>${tr('It says')}</dt><dd>${t.description}</dd>` : nothing}${t.notes ? html`<dt>${tr('Notes')}</dt><dd>${t.notes}</dd>` : nothing}</dl>
         ${!t.counted && t.linked_to ? html`<div class="note" style="margin-top:14px">${tr("It's the same money seen twice: it counts only once.")}
           <button class="link" @click=${() => this.unlink()}>${tr("Unlink")}</button></div>` : nothing}</div>
       ${(t.linked || []).length ? html`<div class="card"><h2>${tr("The same money, seen twice")}</h2>${t.linked.map((x: any) => txRow(this.host, x, cur, { dated: true }))}</div>` : nothing}

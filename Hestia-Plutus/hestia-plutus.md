@@ -14,6 +14,12 @@ the plugin or the chat, quick entry, categories that learn, budgets, recurring p
   (PayPal, Hype, Contanti seeded; others created when used), budgets, recurring payments, statement imports.
 - **Money is signed**: expense < 0, income/refund > 0. A typed positive amount from manual, quick or chat entry is a
   spending. Totals never count a row with `linked_to` nor a `transfer` category.
+- **One purchase, one expense** (dossier `docs/work/2027-01-01-mail-and-expenses` §3.2): the day is the one of the purchase, never the one of a
+  news. A receipt, an authorization and the notices of the same purchase are recognised by transaction or order number, then by shop,
+  amount and near days; notices (shipped, delivered, statements, offers) only add what they know (`mails`, `items`, `order_id`, `tracking`).
+  A notice whose receipt never came becomes an expense on the day the shop's own mail tells. Older wrong rows are mended once at startup.
+- **Understood by itself** (`understand`): same shop as before, else shop and goods asked to the model many at a time; «What was it?» stays
+  only when it is not sure. `GET /transactions/{id}/mail` = the mail it comes from, as it was made, with the path of the purchase.
 - **No double counting**: a PayPal payment paid with the card shows up twice (PayPal mail + bank row «PAYPAL *X»).
   `link_pass` links the bank row to the PayPal row (same amount, bank text mentions PayPal, within
   `plutus.link.window_days`): both kept, counted once. Manual links/unlinks win (`link_manual`).

@@ -14,6 +14,7 @@ import threading
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import requests
 from fastapi import Body, FastAPI, Request
@@ -36,7 +37,7 @@ from hestia_common.display import action, display, item, localized, money
 _amount = money
 from hestia_common.agenda_client import AgendaClient, job_rule, tells
 from hestia_common.coach import CoachClient, CoachRouter
-from hestia_common.mail_client import MailClient, mail_rule
+from hestia_common.mail_client import MailClient, mail_rule, read_result
 from hestia_common.feeds import capabilities as feed_capabilities
 from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
 from hestia_common import search as finder
@@ -48,7 +49,7 @@ from hestia_common.signals_client import Signals, signals_rule
 
 from .core.coach import REVIEW_NEED, PlutusCoach
 from .core.hub import Hub, HubError
-from .core.service import Invalid, NotFound, Plutus
+from .core.service import MAIL_READER, Invalid, NotFound, Plutus
 from .core import receipts as receipt_photos
 from .core.receipts import Receipts
 from .core.statements import Statements
@@ -131,7 +132,17 @@ def _llm(prompt: str) -> str | None:
         return None
 
 
-plutus = Plutus(store, settings.get, tz_name=TZ, llm=_llm)
+
+def _thing(gmail_id: str) -> dict | None:
+    """The purchase a mail speaks of, as all its mails tell it (Iris links them); None when nobody knows now."""
+    try:
+        return hub.ok("iris", "GET", f"api/email/letters/{quote(gmail_id, safe='')}/thing", timeout=8) or None if gmail_id else None
+    except Exception as exc:
+        logger.info("[🔄] event=plutus_thing_unknown id=%s error=%s", gmail_id, str(exc)[:120])
+        return None
+
+
+plutus = Plutus(store, settings.get, tz_name=TZ, llm=_llm, thing=_thing)
 statements = Statements(plutus, hub)
 receipts = Receipts(plutus, hub)
 agenda = AgendaClient("plutus", HUB_API_URL)
@@ -290,6 +301,23 @@ def transaction_get(id: str):
         linked += [plutus.tx_view(other)] if other else []
     return {**t, "linked": linked, "similar": plutus.transactions(q=(t.get("merchant") or "")[:30], limit=6)
             if t.get("merchant") else []}
+
+
+@app.get(f"{API}/transactions/{{id}}/mail")
+def transaction_mail(id: str, mail: str = "", pictures: bool = False):
+    """The mail an expense comes from (``mail`` = another one of its mails), drawn as its sender made it, and the path of the purchase."""
+    t = plutus.get("tx", id)
+    mails = t.get("mails") or ([{"id": str(t["mail_ref"]).rsplit(":", 1)[-1]}] if t.get("mail_ref") else [])
+    chosen = next((m["id"] for m in mails if m["id"] == mail), None) or next((m["id"] for m in mails if m.get("kind") == "payment"), None) or (mails[0]["id"] if mails else "")
+    if not chosen:
+        raise NotFound(tr("this expense does not come from an email"))
+    try:
+        letter = hub.ok("iris", "GET", f"api/email/letters/{quote(chosen, safe='')}", query={"look": "true", **({"pictures": "true"} if pictures else {})}, timeout=35) or {}
+    except HubError as exc:
+        if exc.status == 404:
+            raise NotFound(tr("This email is no longer in your mailbox."))
+        raise
+    return {**letter, "mails": mails, "thing": _thing(chosen)}
 
 
 @app.put(f"{API}/transactions/{{id}}")
@@ -481,7 +509,7 @@ _mail_stats: dict[str, Any] = {"last_run": None, "processed": 0, "added": 0, "la
 
 def _mail_rules() -> list[dict]:
     senders = settings.get("plutus.mail.senders") or DEFAULT_PAYPAL_SENDERS
-    return [mail_rule(MAIL_KEY, "PayPal payments", path=f"{API}/mail", domain=DOMAIN, senders=senders,
+    return [mail_rule(MAIL_KEY, "PayPal payments", path=f"{API}/mail", domain=DOMAIN, senders=senders, backfill_days=31, things=True,
                       description="Receipts, refunds and money received: Expenses records them by itself.",
                       group="Money", icon="wallet", color="green", done="written in the expenses", page="plutus:overview")]
 
@@ -497,7 +525,7 @@ def process_pending_mail() -> dict:
             _mail_stats["last_error"] = failures.why(exc, archive=True).text
             logger.warning("[🔄] event=plutus_mail_pending_failed error=%s fallback=next_ring", exc)
             return {"status": "error", "error": str(exc)[:200]}
-        added, model = 0, True
+        added, model, done = 0, True, []
         for i, record in enumerate(pending if isinstance(pending, list) else []):
             mail_job.step(tr("I read the receipts"), i, len(pending))
             try:
@@ -505,6 +533,7 @@ def process_pending_mail() -> dict:
                 if out.get("status") == "later":
                     model = False                    # the others are not asked one by one: they wait too
                     continue                         # read at the next ring, or tonight
+                done.append(read_result(record, True))
                 added += out.get("status") == "added"
                 hub.ok("archive", "PATCH", f"api/archive/{record['id']}", body={"evaluation": out}, timeout=10)
             except StoreUnavailable as exc:
@@ -512,13 +541,20 @@ def process_pending_mail() -> dict:
                 break
             except Exception as exc:
                 logger.warning("[🔄] event=plutus_mail_record_failed id=%s error=%s", record.get("id"), exc)
+                done.append(read_result(record, False, failures.why(exc).text))
+        mail.read(done)                              # what was read well becomes read in his mailbox too
+        if pending:
+            mail_job.step(tr("I understand what they were"), len(pending), len(pending))
+        added += plutus.purchases_from_news()
+        understood = plutus.understand()["settled"]
         _mail_stats.update(last_run=now_iso(), processed=_mail_stats["processed"] + len(pending or []),
                            added=_mail_stats["added"] + added, last_error=None)
         mail_job.result(tr("1 new expense.") if added == 1 else tr("{0} new expenses.", added) if added else tr("No new expense."))
         if added:
             plutus.detect_recurring()
-            signals.changed()
             _coach_check()
+        if added or understood or pending:
+            signals.changed()
         return {"status": "ok", "processed": len(pending or []), "added": added}
     finally:
         _mail_lock.release()
@@ -1056,6 +1092,13 @@ def _register() -> None:
         logger.info("event=registered_on_hub hub=%s base_url=%s", HUB_API_URL, SERVICE_BASE_URL)
 
 
+def _read_old_mails_again() -> None:
+    """Mails an older reader took for something else go back in line, once (``MAIL_READER``)."""
+    out = hub.ok("archive", "POST", f"api/archive/{DOMAIN}/read-again", query={"reader": MAIL_READER}, timeout=30) or {}
+    if out.get("reopened"):
+        logger.info("event=plutus_mails_read_again count=%s reader=%d", out["reopened"], MAIL_READER)
+
+
 def _warm_up() -> None:
     """Load the mirror and seed defaults in the background, then process mails that waited while we were down."""
     import time
@@ -1063,6 +1106,7 @@ def _warm_up() -> None:
         try:
             if store.refresh(force=True):
                 plutus.ensure_seed()
+                _read_old_mails_again()
                 process_pending_mail()
                 signals.changed()
                 return

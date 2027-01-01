@@ -1,0 +1,99 @@
+name: Update button
+
+# A real home on a published version, with data, updated only with the button of «Updates» (its own code, as the owner
+# has it), on an ARM machine like the Raspberry. By hand, when the newest build is out.
+# SPEC: docs/work/2027-01-01-a-build-for-every-change.
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: "Version to start from"
+        default: "v1.2.0"
+
+permissions:
+  contents: read
+
+jobs:
+  button:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    env:
+      FROM: ${{ inputs.from }}
+      API: http://localhost:19010/api/setup/update
+      SQL: docker exec hestia_db psql -U hestia_admin -d hestia_memory -At -c
+    steps:
+      - name: Install it, as the always-on home
+        run: |
+          git clone -q "https://github.com/${GITHUB_REPOSITORY}" "$HOME/Hestia"
+          cd "$HOME/Hestia"
+          # An install of that day saw only the versions up to its own.
+          git tag -l 'v*.*.*' | while read -r t; do [ "$(printf '%s\n%s\n' "$t" "$FROM" | sort -V | tail -n 1)" = "$FROM" ] || git tag -d "$t"; done
+          git -c advice.detachedHead=false checkout -q "$FROM"
+          python3 tools/init_env.py --generate-secrets
+          docker network create hestia_net || true
+          files="-p hestia -f docker-compose.global.yml -f docker-compose.images.yml"
+          HESTIA_VERSION="${FROM#v}" docker compose $files pull -q --ignore-pull-failures
+          HESTIA_VERSION="${FROM#v}" docker compose $files up -d --no-build --scale metis=0 || true   # telegram has no token
+          docker stop hestia_telegram || true
+          for _ in $(seq 60); do curl -fsS -o /dev/null http://localhost:19015/api/webui/plugins/catalog && break; sleep 3; done
+          sleep 30
+          docker ps -a --format '{{.Names}} {{.Image}} {{.Status}}' | sort
+      - name: Something of the owner to keep
+        run: |
+          curl -fsS -X PUT http://localhost:19016/api/settings/key/themis.personal.assistant_name \
+            -H 'content-type: application/json' -d '{"value": "Teo", "actor": "user"}'
+      - name: Press the button and wait for the end
+        run: |
+          curl -fsS -X POST "$API/check" | tee check.json; echo
+          target="$(python3 -c 'import json; print(json.load(open("check.json"))["available"]["label"])')"
+          echo "TARGET=$target" >> "$GITHUB_ENV"
+          curl -fsS -X POST "$API/apply" -H 'content-type: application/json' -d '{}'; echo
+          state() { curl -s "$API" > st.json 2>/dev/null; python3 -c 'import json; d=json.load(open("st.json")); print(d["job"]["state"], d["installed"]["label"], d["job"].get("step") or d["job"].get("detail") or "")' 2>/dev/null || echo "away"; }
+          quiet=0
+          for _ in $(seq 150); do   # quiet for 2 minutes = also the completion after the restart is over
+            now="$(state)"; echo "$(date +%T) $now"
+            case "$now" in "done $target"*) quiet=$((quiet + 1)) ;; error*) exit 1 ;; *) quiet=0 ;; esac
+            [ "$quiet" -ge 15 ] && break
+            sleep 8
+          done
+          [ "$quiet" -ge 15 ]
+      - name: The new version everywhere, data kept
+        run: |
+          cd "$HOME/Hestia"
+          docker ps -a --format '{{.Names}} {{.Image}} {{.Status}}' | sort
+          test "$(git describe --tags --exact-match)" = "v$TARGET"
+          left="$(python3 - <<'PY'
+          import os, re, subprocess, sys
+          from pathlib import Path
+          sys.path[:0] = ["Hestia-Hephaestus", "Hestia-Shared"]
+          from app.forge import deployer
+          run = lambda *a: subprocess.run(a, capture_output=True, text=True, check=True).stdout
+          for line in run("docker", "ps", "--format", "{{.Names}} {{.Image}}").splitlines():
+              m = re.match(r"hestia_(\w+) ghcr\.io/.*-(\d+\.\d+\.\d+)$", line)
+              if line.startswith("hestia_") and "ghcr" not in line and not line.startswith(("hestia_db", "hestia_swagger")):
+                  print(line)
+              if m and deployer.in_image(Path("."), m[1], run("git", "diff", "--name-only", f"v{m[2]}", "HEAD").splitlines()):
+                  print(line)
+          PY
+          )"
+          [ -z "$left" ] || { echo "::error::left behind: $left"; exit 1; }
+          docker port hestia_webui
+          docker port hestia_webui 19443
+          if docker ps -a --format '{{.Names}} {{.Status}}' | grep '^hestia_' | grep -v '^hestia_telegram ' | grep -v ' Up '; then exit 1; fi
+          for page in "" today chat settings updates; do curl -fsS -o /dev/null -w "/$page %{http_code}\n" "http://localhost:19015/$page"; done
+          curl -fsS http://localhost:19016/api/settings/key/themis.personal.assistant_name | grep -q Teo
+          docker images --format '{{.Tag}}' ghcr.io/saibboriginal/hestia | sed 's/.*-//' | sort | uniq -c
+          df -h / | tail -n 1
+      - name: Back to the version before
+        run: |
+          curl -fsS -X POST "$API/back"; echo
+          for _ in $(seq 60); do
+            sleep 8
+            now="$(curl -s "$API" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["job"]["state"], d["installed"]["label"])' 2>/dev/null || echo away)"; echo "$now"
+            case "$now" in "done ${FROM#v}") exit 0 ;; error*) exit 1 ;; esac
+          done
+          exit 1
+      - name: Log of the updates
+        if: always()
+        run: docker logs hestia_hephaestus 2>&1 | grep -E "update|Traceback" | tail -n 60
