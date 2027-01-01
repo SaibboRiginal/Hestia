@@ -537,7 +537,8 @@ if _HAS_MCP:
                 description=("The houses found in the listings' emails. «The list of the houses», «all of them», «how many are "
                              "there» = call it with NO filter and give the whole list. City, price, surface, rooms and `must` "
                              "only when the LATEST message asks for them, never carried over from an earlier question. "
-                             "`total` = how many match."),
+                             "`total` = how many match. It also says which ones are among their favourites and when they "
+                             "go and see one."),
                 parameters={
                     "type": "object",
                     "properties": {

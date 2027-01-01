@@ -652,7 +652,7 @@
   "Always reasons and uses the tools before answering.": "Ragiona sempre e usa gli strumenti prima di rispondere.",
   "Always use": "Usa sempre",
   "Amethyst": "Ametista",
-  "among the favourites": "tra i preferiti",
+  "among the favourites": "tra le preferite",
   "Amount": "Importo",
   "amount missing or zero": "importo mancante o zero",
   "An action repeated on at least these items asks for confirmation.": "Un'azione ripetuta su almeno questi elementi chiede conferma.",
@@ -11174,5 +11174,6 @@
   "At the limit you set": "Al limite che hai messo tu",
   "Not known now.": "Adesso non si sa.",
   "How far each voice service may be used": "Fino a quanto usare ogni servizio della voce",
-  "Set on the card of each service, on the Voice page: service → {limit: number}. At the limit I go to the next one of the list.": "Si imposta sulla scheda di ogni servizio, nella pagina Voce. Al limite passo al successivo della lista."
+  "Set on the card of each service, on the Voice page: service → {limit: number}. At the limit I go to the next one of the list.": "Si imposta sulla scheda di ogni servizio, nella pagina Voce. Al limite passo al successivo della lista.",
+  "visit on {0}": "visita il {0}"
 }

@@ -27,3 +27,7 @@
       given up in time and rests two minutes
 - [x] The same with the real Strata: answers and tool calls in pieces
 - [x] The window of the real Strata (131072, it was taken as 8192): the list of the houses from 3 of 18 in 110 s to 18 of 18 in 29 s
+- [x] Whole jobs over many messages (`chats.py run --set long`, `chats_long_it.json`): second thoughts, corrections, and at
+      the end what must be really there; every end state reached by hand with the tools on a test copy
+- [x] In chat the favourites and the visits could be written but not read back: `scout_search` says them
+- [ ] The long jobs with Muse and Qwen on the PC; what a larger context costs; the busy card tried for real
