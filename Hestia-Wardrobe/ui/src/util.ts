@@ -67,6 +67,16 @@ export function named(p: any): string {
   const brand = (p?.brand || '').trim(), name = p?.name || '';
   return brand && !norm(name).startsWith(norm(brand)) ? `${brand} ${name}` : name;
 }
+/** Where an item is on the first page: clothes by their own kind (shirts, T-shirts…), shoes and accessories all together. */
+export const group = (p: any): string => (p.kind === 'garment' && p.subcategory) || p.category;
+/** The photo of a category: of the item the owner chose, else of the one whose name says the category best («T-shirt» → a T-shirt). */
+export function picture(c: any, pieces: any[]): string {
+  const own = pieces.find(p => p.id === c.picture && p.photos?.length);
+  const words = norm(c.label).split(/[^a-z0-9]+/).filter(w => w.length > 2).map(w => w.slice(0, 5));
+  const fits = (p: any) => words.filter(w => norm(p.name).includes(w)).length;
+  const list = pieces.filter(p => p.photos?.length && [p.category, p.subcategory, group(p)].includes(c.key));
+  return (own ?? list.reduce((a: any, b: any) => (!a || fits(b) > fits(a) ? b : a), undefined))?.photos[0] || '';
+}
 /** The same for a card: the brand on its line, then what it is. */
 export function branded(p: any) {
   const brand = (p?.brand || '').trim(), name = p?.name || '';

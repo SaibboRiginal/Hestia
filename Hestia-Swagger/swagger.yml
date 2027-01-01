@@ -11745,7 +11745,7 @@ paths:
   /api/wardrobe/pieces/bulk:
     post:
       tags: [Wardrobe]
-      summary: "{ids, changes{status|location|favorite|condition}} on many pieces"
+      summary: "{ids, changes{status|location|favorite|condition|category}} on many pieces"
       servers:
         - url: http://localhost:19017
       responses:

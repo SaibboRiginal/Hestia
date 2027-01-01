@@ -11862,5 +11862,16 @@
   "Add it to the browser": "Aggiungilo al browser",
   "In its settings search «certificates», then import it among the authorities and trust it for web sites.": "Nelle sue impostazioni cerca «certificati», poi importalo tra le autorità e dagli fiducia per i siti web.",
   "Download the file": "Scarica il file",
+  "nothing to change (status, location, favorite, condition, category)": "niente da cambiare (stato, posto, preferito, condizione, categoria)",
+  "Move to a category": "Sposta in una categoria",
+  "moved to «{0}»": "spostati in «{0}»",
+  "Details of the item": "Scheda del capo",
+  "Other outfits": "Altri outfit",
+  "No outfit here.": "Nessun outfit qui.",
+  "Search an item": "Cerca un capo",
+  "Brand, colour or word": "Marca, colore o parola",
+  "with {0}": "con {0}",
+  "Choose it for me": "Scegli tu la foto",
+  "The picture of «{0}»": "La foto di «{0}»",
   "One tap for the whole group, or touch only what you take.": "Un tocco per tutto il gruppo, oppure tocca solo quello che prendi."
 }
