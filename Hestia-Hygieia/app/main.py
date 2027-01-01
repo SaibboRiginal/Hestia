@@ -801,7 +801,7 @@ try:
 
     def _today(date: str = "") -> dict:
         plan = hygieia.plan(date or None)
-        return {"date": plan["date"], "routines": [
+        return {"date": plan["date"], "products_used": hygieia.used_on(plan["date"]), "routines": [
             {"name": p["name"], "state": p["state"], "hint": p["hint"], "reason": p["reason"],
              "steps": [s["label"] + (f" ({s['amount']})" if s["amount"] else "") for s in p["steps"] if s["include"]],
              "not_today": [f"{s['label']}: {s['reason']}" for s in p["steps"] if not s["include"] and s["reason"]],
@@ -1020,7 +1020,8 @@ try:
                 handler=_t(_overview), title="Self care summary", path=f"{API}/overview", clients=["telegram", "ui"], telegram_group="selfcare",
                 telegram={"section": "Today", "summary": True}),
         MCPTool(name="selfcare_today", description=("What to do today (or on 'date'): routines with state (due = to do, suggested, blocked = not "
-                                                    "today and why, done), steps for tonight, steps excluded today (e.g. retinol vs acid)."), parameters={"type": "object", "properties": {"date": S}},
+                                                    "today and why, done), steps for tonight, steps excluded today (e.g. retinol vs acid), "
+                                                    "and products_used = what was really used that day."), parameters={"type": "object", "properties": {"date": S}},
                 handler=_t(_today), title="Self care today", path=f"{API}/today", clients=["telegram", "ui"], telegram_group="selfcare",
                 telegram={"section": "Today", "primary": 1, "label": "Today"}),
         MCPTool(name="selfcare_log", description=("Log: routine done (status done|partial|skipped, skipped_steps = skipped steps by name) or an "

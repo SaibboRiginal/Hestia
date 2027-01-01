@@ -826,6 +826,13 @@ class Hygieia:
             self.set_status(pid, "in_use", d, source=source)
         return {**data, "id": lid, "name": p["name"]}
 
+    def used_on(self, day: str) -> list[str]:
+        """Names of the products used on a day, in a routine or on their own."""
+        names = {p["id"]: p["name"] for p in self.items("product")}
+        return list(dict.fromkeys(names[s["product_id"]] for log in self.items("log")
+                                  if log.get("date") == day and log.get("status") in DONE_STATUSES
+                                  for s in log.get("steps") or [] if s.get("done") and s.get("product_id") in names))
+
     def undo_log(self, *, routine_id: str | None = None, product_id: str | None = None, day: str | None = None) -> dict:
         d = _day(day) or self.today().isoformat()
         rows = [l for l in self.items("log") if l.get("date") == d and l.get("status") in DONE_STATUSES and (
