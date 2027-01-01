@@ -696,7 +696,7 @@ class ElevenLabs(Standard):
         from . import voice_catalog
         said = v.get("labels") if isinstance(v.get("labels"), dict) else {}
         name, _, about = str(v.get("name") or "").partition(" - ")
-        words = " ".join(str(x or "") for x in (said.get("descriptive") or said.get("description"), about, said.get("use_case")))
+        words = " ".join(str(x or "") for x in (about, said.get("descriptive") or said.get("description"), said.get("use_case")))
         return {"id": v["voice_id"], "label": name.strip(), "lang": str(said.get("language") or "")[:2].lower(),
                 "langs": [str(x.get("language") or "")[:2].lower() for x in v.get("verified_languages") or [] if isinstance(x, dict)],
                 "gender": str(said.get("gender") or "").lower(), "character": voice_catalog.character(words)}

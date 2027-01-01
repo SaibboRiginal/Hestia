@@ -67,7 +67,8 @@ def _best_voices(p: dict, rows: list[dict], code: str, small: bool) -> list[str]
 
     def worth(v: dict) -> tuple:
         return (not (v.get("lang") == code or code in (v.get("langs") or ())), v.get("lang") not in (code, ""), v.get("character") not in PLEASANT, v.get("rank", 0))
-    by = {g: sorted([v for v in rows if v.get("gender") == g], key=worth) for g in ("female", "male")}
+    speaking = [v for v in rows if not worth(v)[0]]
+    by = {g: sorted([v for v in (speaking if len(speaking) >= BEST else rows) if v.get("gender") == g], key=worth) for g in ("female", "male")}
     order = ("male", "female") if _he() else ("female", "male")
     turns = [v["id"] for pair in zip(*(by[g][:BEST] + [None] * (BEST - len(by[g])) for g in order)) for v in pair if v]
     return (turns or [v["id"] for v in rows])[:BEST]

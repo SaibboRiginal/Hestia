@@ -110,7 +110,7 @@ spesa spese speso spesso spinta sposta spostare spostato spostiamo sposto spunti
 stagione stai stanco stanotte stare stasera statistiche stato stessa stessi stesso stile stili stima stipendio sto
 storia storico strada strategia stretta struccante strumenti strumento sua sue suggerimenti suggerimento suggeriti
 suggerito sul sulla sullo suo suoi superficie supina svago sveglio sviluppa sviluppo tanto tardi tasto telefono tema
-temi tenere tengo terminale terra terrazzo tese testa testo tiene tieni tipo tirate titolo tocco togli tolgo tolte
+temi tenere tengo terminale terrazzo tese testa testo tiene tieni tipo tirate titolo tocco togli tolgo tolte
 tonico torna tornano tornato totale tra tranquilla trascrizione trasferimenti trasferta trasporti trattamento
 trattativa trazioni tretinoina tricipiti troppo trovato trovo tua tuo tutta tutte tutti tutto ufficio uguali ultima
 ultime ultimi ultimo umore una unghie unisci uno untuosita urgenti usa usare usarlo usata usati uscite usi uso utente

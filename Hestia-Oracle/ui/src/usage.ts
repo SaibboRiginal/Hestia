@@ -20,8 +20,10 @@ function at(iso: string | null | undefined): string {
 
 export class OracleUsage extends HestiaElement {
   static properties = { ...HestiaElement.properties, days: { state: true }, data: { state: true }, error: { state: true },
-                        session: { state: true }, calls: { state: true } };
+                        session: { state: true }, calls: { state: true }, other: { state: true }, picked: { state: true } };
   declare days: string; declare data: any; declare error: string; declare session: string; declare calls: any[] | null;
+  /** What the same use would have cost on each pay-per-use service, and the one whose days are drawn. */
+  declare other: any; declare picked: string;
 
   static styles = [...HestiaElement.styles, css`
     .bar { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; margin-bottom: 12px; }
@@ -32,10 +34,18 @@ export class OracleUsage extends HestiaElement {
     .row2:first-child { border-top: 0; }
     .row2.click { cursor: pointer; }
     .num { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+    .else { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+    .else th { font-weight: 500; color: var(--text-3); font-size: 12.5px; text-align: right; padding: 4px 0 6px 12px; } .else td { text-align: right; padding: 8px 0 8px 12px; border-top: 1px solid var(--border); white-space: nowrap; }
+    .else th:first-child, .else td:first-child { text-align: left; padding-left: 0; white-space: normal; } .else .m { font-weight: 600; }
+    .else button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; } .else button:hover b { color: var(--accent); }
+    .else tr[aria-selected=true] td { background: var(--accent-soft); } .else small { display: block; color: var(--text-3); font-size: 12px; }
+    .else button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+    @media (max-width: 720px) { .else .wide { display: none; } }
+    .lnk { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; }
     .cols { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); margin-top: 16px; }
   `];
 
-  constructor() { super(); this.days = '7'; this.data = null; this.error = ''; this.session = ''; this.calls = null; }
+  constructor() { super(); this.days = '7'; this.data = null; this.error = ''; this.session = ''; this.calls = null; this.other = null; this.picked = ''; }
 
   connectedCallback() {
     super.connectedCallback();
@@ -46,12 +56,14 @@ export class OracleUsage extends HestiaElement {
   async load() {
     const days = this.days;
     const q = (group: string) => this.host.api('GET', `${API}/usage`, { query: { group, days: this.days } });
-    const [mod, day, ses, step] = await Promise.all([q('module'), q('day'), q('session'), q('step')]);
+    const [mod, day, ses, step, other] = await Promise.all([q('module'), q('day'), q('session'), q('step'),
+      this.host.api('GET', `${API}/usage/elsewhere`, { query: { days } })]);
     if (days !== this.days) return;           // the period changed meanwhile: the newer answer counts
     if (!mod.ok) { this.error = mod.error || tr('Usage not available'); return; }
     this.error = '';
     this.data = { modules: mod.data.rows || [], days: day.ok ? day.data.rows : [], sessions: ses.ok ? ses.data.rows : [],
                   steps: step.ok ? step.data.rows : [] };
+    this.other = other.ok ? other.data : null;
   }
 
   private async openSession(id: string) {
@@ -94,6 +106,26 @@ export class OracleUsage extends HestiaElement {
     return html`<hxk-card heading=${tr("Calls per day")}>
       <hxk-chart type="bar" unit=${tr("calls")} .labels=${rows.map(r => dayLabel(r.day))} .series=${[
         { name: tr('Succeeded'), values: rows.map(r => r.ok) }, { name: tr('alt3::Failed'), values: rows.map(r => r.errors) }]}></hxk-chart>
+    </hxk-card>`;
+  }
+
+  /** «What it would have cost»: the same use at the prices of each pay-per-use service, conversations and background apart. */
+  private elsewhere() {
+    const o = this.other;
+    if (!o?.rows?.length || !(o.tokens.chat.input + o.tokens.own.input)) return nothing;
+    const on = o.rows.find((r: any) => r.id === this.picked), few = o.span < 2;
+    return html`<hxk-card style="margin-top:16px" heading=${tr('What it would have cost elsewhere')}
+        subtitle=${tr('The same use, paid by use on each service. What you really paid that way: {0}.', cost(o.paid))}>
+      <table class="else"><thead><tr><th>${tr('Model')}</th><th class="wide">${tr('Conversations')}</th><th class="wide">${tr('On my own')}</th><th>${tr('A day')}</th><th>${tr('A month')}</th></tr></thead>
+        <tbody>${o.rows.map((r: any) => html`<tr aria-selected=${r.id === this.picked}><td><button aria-expanded=${r.id === this.picked} @click=${() => { this.picked = this.picked === r.id ? '' : r.id; }}><b>${r.label}</b><small>${r.service}</small></button></td>
+          <td class="wide">${cost(r.chat)}</td><td class="wide">${cost(r.own)}</td><td>${cost(r.day)}</td><td class="m">${cost(r.month)}</td></tr>`)}</tbody></table>
+      ${on && o.days.length > 1 ? html`<div style="margin-top:14px"><hxk-chart type="bar" unit="$" .labels=${o.days.map((d: string) => dayLabel(d))} .series=${[
+        { name: tr('Conversations'), values: on.days.map((d: any) => d.chat) }, { name: tr('On my own'), values: on.days.map((d: any) => d.own) }]}></hxk-chart></div>` : nothing}
+      ${on ? html`<div class="small muted" style="margin-top:8px">${tr('{0}: {1} in, {2} from the cache, {3} out for a million tokens.', on.label, cost(on.in), cost(on.cached), cost(on.out))}
+        <a href=${on.page} target="_blank" rel="noopener">${tr('Its prices')}</a></div>` : nothing}
+      <div class="small muted" style="margin-top:8px">${few ? tr('The month is counted on little use: it gets more precise in the next days.') : tr('The month is 30 days like these.')}
+        ${tr('It is an estimate: prices read on {0}, and every model counts the words a little differently.', new Date(o.read_on).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }))}
+        <button class="lnk" @click=${() => this.host.openSetting('oracle.pricing')}>${tr('Correct a price')}</button></div>
     </hxk-card>`;
   }
 
@@ -142,6 +174,7 @@ export class OracleUsage extends HestiaElement {
         : html`${this.totals()}
           <div class="mods" style="margin-top:12px">${this.data.modules.length ? this.data.modules.map((r: any) => this.module(r))
             : html`<hxk-state kind="empty" text=${tr("No calls to the models in the period.")}></hxk-state>`}</div>
+          ${this.elsewhere()}
           <div class="cols"><div class="col" style="gap:16px">${this.sessionCalls()}${this.sessions()}</div>
             <div class="col" style="gap:16px">${this.daysChart()}${this.steps()}</div></div>`}`;
   }

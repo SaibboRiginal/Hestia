@@ -42,6 +42,19 @@ KEY_LINKS = {"gemini": "https://aistudio.google.com/apikey", "deepseek": "https:
              "claude-api": "https://console.anthropic.com/settings/keys", "openai": "https://platform.openai.com/api-keys",
              "openrouter": "https://openrouter.ai/keys", "groq": "https://console.groq.com/keys",
              "mistral": "https://console.mistral.ai/api-keys"}
+ONCE = "Copy the key and paste it here: they show it only once."
+FREE_SIGN_IN = "Sign in, also with your Google account: no card is needed."
+# What to choose where the key is created, step by step (the same part of the voice services: Echo ``KEY_STEPS``).
+KEY_STEPS: dict[str, tuple[str, ...]] = {
+    "gemini": ("Sign in with your Google account: no card is needed.", "Press «Create API key» and choose your project, or let it create one: there is no permission to set.",
+               "Copy the key and paste it here."),
+    "groq": (FREE_SIGN_IN, "Press «Create API Key», give it any name, leave «No expiration».", ONCE),
+    "openrouter": (FREE_SIGN_IN, "Press «New Key», give it any name: spending limit and expiry can stay empty.", ONCE),
+    "deepseek": ("It is paid by use: first add some credit in «Top up».", "Create a new key and give it any name: there is no permission to set.", ONCE),
+    "openai": ("It is paid by use: first add some credit in «Billing».", "Press «Create new secret key» and leave the permissions on «All».", ONCE),
+    "claude-api": ("It is paid by use, apart from the subscription: first add some credit in «Billing».", "Press «Create Key», give it any name and leave the default workspace.", ONCE),
+    "mistral": ("Sign in and choose a plan: the free one, «Experiment», asks for your phone number and no card.", "Press «New key», give it any name; the expiration can stay empty.", ONCE),
+}
 
 
 class ChoiceError(ValueError):
@@ -199,7 +212,7 @@ def services() -> list[dict]:
                     "needs": "code" if ptype == "claude_cli" else "key" if cloud else "address",
                     "detail": "" if ready else why_not(name, detail) if prov else tr("The key is missing."),
                     "url": llm_providers.url(name) if prov and ptype in ("ollama", "openai", "llamacpp", "anthropic") else "",
-                    "key_link": KEY_LINKS.get(name, ""), "free": name in FREE, "lists": ptype == "claude_cli",
+                    "key_link": KEY_LINKS.get(name, ""), "key_steps": [tr(s) for s in KEY_STEPS.get(name, ())], "free": name in FREE, "lists": ptype == "claude_cli",
                     "paused": service_rules.paused(name, list(dict.fromkeys(in_lists.get(name, [])))) if ready else {}})
     return out
 

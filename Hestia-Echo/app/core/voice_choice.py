@@ -36,13 +36,13 @@ JOBS: dict[str, tuple[str, str, str]] = {
 OWN = "use."
 FREE = voice_setup.FREE_CLOUD
 KEY_LINKS = {"groq": "https://console.groq.com/keys", "openai": "https://platform.openai.com/api-keys",
-             "elevenlabs": "https://elevenlabs.io/app/settings/api-keys", "google": "https://console.cloud.google.com/apis/credentials"}
+             "elevenlabs": "https://elevenlabs.io/app/developers/api-keys", "google": "https://console.cloud.google.com/apis/credentials"}
 # What to choose where the key is created, step by step: a key made without a permission is refused later, without saying why.
 KEY_STEPS: dict[str, tuple[str, ...]] = {
     "groq": ("Sign in, also with your Google account: no card is needed.", "Press «Create API Key», give it any name, leave «No expiration».",
              "Copy the key and paste it here: they show it only once."),
     "elevenlabs": ("Sign in, also with your Google account: no card is needed.",
-                   "Press «Create Key». If «Restrict Key» is on, give these permissions: Text to Speech «Access», Speech to Text «Access», Voices «Read», User «Read».",
+                   "Create a new key. «Restrict Key» is on at first: turn it off, or give these permissions: Text to Speech «Access», Speech to Text «Access», Voices «Read», User «Read».",
                    "«User» only serves to show you how much free voice is left.", "Copy the key and paste it here: they show it only once."),
     "openai": ("It is paid by use: first add some credit in «Billing».", "Press «Create new secret key» and leave the permissions on «All».",
                "Copy the key and paste it here: they show it only once."),

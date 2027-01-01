@@ -35,9 +35,11 @@ _GROUPS = {
     "step": (models.LLMUsage.use_case, models.LLMUsage.chain, models.LLMUsage.step, models.LLMUsage.provider,
              models.LLMUsage.model),
     "day": (_local_day(),),
+    "day_part": (_local_day(), models.LLMUsage.client, models.LLMUsage.cost_kind),
 }
 _NAMES = {"module": ["module"], "session": ["session_id", "client"], "usecase": ["use_case", "chain"],
-          "model": ["provider", "model"], "step": ["use_case", "chain", "step", "provider", "model"], "day": ["day"]}
+          "model": ["provider", "model"], "step": ["use_case", "chain", "step", "provider", "model"], "day": ["day"],
+          "day_part": ["day", "client", "cost_kind"]}
 
 
 class UsageRow(BaseModel):
@@ -107,7 +109,7 @@ def _filtered(db: Session, days: int, module: str, session_id: str, use_case: st
 def summary(group: str = "module", days: int = Query(7, ge=1, le=3650), module: str = "", session_id: str = "",
             use_case: str = "", limit: int = Query(200, ge=1, le=2000), since: Optional[datetime] = None,
             db: Session = Depends(database.get_db)) -> dict:
-    """Totals grouped by module | session | usecase | model | step | day over the last *days*, or since a moment (*since*)."""
+    """Totals grouped by module | session | usecase | model | step | day | day_part (day, client, kind of cost) over the last *days*, or since a moment (*since*)."""
     if group not in _GROUPS:
         raise HTTPException(status_code=400, detail=f"group must be one of {sorted(_GROUPS)}")
     U = models.LLMUsage
@@ -127,7 +129,7 @@ def summary(group: str = "module", days: int = Query(7, ge=1, le=3650), module: 
         vals = list(rec)
         head, (calls, oks, quota, fallback, inp, cached, out, cost, dur, max_in, window, first, last) = \
             vals[:len(keys)], vals[len(keys):]
-        row = dict(zip(_NAMES[group], [str(v) if group == "day" else v for v in head]))
+        row = dict(zip(_NAMES[group], [str(v) if group.startswith("day") and i == 0 else v for i, v in enumerate(head)]))
         calls = int(calls or 0)
         row.update(calls=calls, ok=int(oks or 0), errors=calls - int(oks or 0), quota=int(quota or 0),
                    fallbacks=int(fallback or 0), input_tokens=int(inp or 0), cached_tokens=int(cached or 0),
@@ -135,7 +137,7 @@ def summary(group: str = "module", days: int = Query(7, ge=1, le=3650), module: 
                    avg_duration_ms=round(int(dur or 0) / calls) if calls else 0, max_input_tokens=int(max_in or 0),
                    context_window=int(window or 0), first_at=_iso(first), last_at=_iso(last))
         rows.append(row)
-    if group == "day":
+    if group.startswith("day"):
         rows.sort(key=lambda r: r["day"])
     return {"group": group, "days": days, "rows": rows}
 

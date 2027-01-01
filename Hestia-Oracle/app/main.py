@@ -658,6 +658,17 @@ def _named_rows(data: dict) -> dict:
     return {**data, "rows": [named(r) for r in data.get("rows") or [] if isinstance(r, dict)]}
 
 
+@app.get("/api/ui/usage/elsewhere")
+def ui_usage_elsewhere(days: int = 7):
+    """«What it would have cost»: the tokens of the last *days* at the prices of each pay-per-use service."""
+    from core.services import llm_usage, price_list
+    try:
+        data = llm_usage.query("summary", {"group": "day_part", "days": days, "limit": 2000})
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=f"usage not readable: {exc}")
+    return {"status": "ok", **price_list.elsewhere((data or {}).get("rows") or [], days)}
+
+
 @app.get("/api/ui/usage/calls")
 def ui_usage_calls(days: int = 7, module: str = "", session_id: str = "", use_case: str = "", limit: int = 100):
     return _named_rows(llm_usage_calls_endpoint(days=days, module=module, session_id=session_id, use_case=use_case, limit=limit))
