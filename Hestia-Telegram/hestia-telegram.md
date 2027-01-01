@@ -325,6 +325,7 @@ The `agent` frame (a module agent at work) becomes one status line «<job>: al l
 
 ## Choices, cards and tests of daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 - A new wardrobe item asks first for the link of the shop: with it name and category are not needed.
+- «Washed» asks which items, or everything that is to wash.
 - **Pickers** (`menu/pickers.py`): a field that names a thing (routine, garment, reminder, memory clean-up, forge task, setting…) is a list
   of buttons read from its module, never an id to type. A choice can fill other fields (`filled_by_choice`), leave out what
   was already chosen (`other_than`) or keep only the rows the action can work on (`having`, `proposable`). Nothing to

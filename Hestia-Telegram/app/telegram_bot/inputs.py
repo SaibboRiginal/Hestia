@@ -25,7 +25,7 @@ LABELS = {
     "date_from": "From", "date_to": "Until", "since": "From", "until": "Until", "kind": "Type", "status": "Status",
     "service": "Service", "issue": "Problem", "severity": "Severity", "reason": "Reason", "task_id": "Work", "entry_id": "Which", "brief_id": "Which", "pid": "Which",
     "url": "Web address", "subject": "Subject", "body": "Text", "exercise": "Exercise", "template": "Workout plan",
-    "routine": "Routine", "product": "Product", "piece": "Item", "outfit": "Outfit", "pieces": "Items",
+    "routine": "Routine", "product": "Product", "piece": "Item", "outfit": "Outfit", "pieces": "Items", "all": "Everything",
     "minutes": "Minutes", "km": "Km", "energy": "Energy", "effort": "Effort", "sleep": "Sleep",
     "soreness": "Soreness", "key": "Which", "value": "Value", "request": "What do you want",
     "fact": "What to remember", "facts": "What to remember", "topic": "Topic", "domain": "Scope",

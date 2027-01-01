@@ -229,7 +229,7 @@ ASK: dict[str, tuple[str, ...]] = {
     "selfcare_product_add": ("category",), "selfcare_routine_create": ("slot", "cadence_mode"),
     "selfcare_routine_edit": ("add_step",), "selfcare_journal_add": ("scores", "note"),
     "wardrobe_add": ("link", "name", "category"), "wardrobe_log_worn": ("outfit", "pieces"), "wardrobe_delete": ("piece", "outfit"),
-    "wardrobe_update": ("status",), "wardrobe_suggest": ("occasion",),
+    "wardrobe_update": ("status",), "wardrobe_washed": ("pieces", "all"), "wardrobe_suggest": ("occasion",),
     "fitness_log_activity": ("kind", "minutes"), "fitness_plan_activity": ("kind", "times"),
     "fitness_start_session": ("template",), "fitness_checkin": ("energy", "sleep"),
     "fitness_adapt_today": ("energy", "time_minutes", "intent"), "fitness_feedback": ("tags", "text"),
