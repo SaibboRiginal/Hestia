@@ -358,6 +358,8 @@ Setting `oracle.operating_mode` (Models group, live): how a chat turn works. Mor
   returns `action: {ok, approved, message}` and the outcome is added to the conversation. A tool that asks by itself says
   «confirm…» in its description; one with a `confirmed` argument (it asks with its own notification outside the chat) is
   asked here on Oracle's card, which sets it after the yes. A gated tool says to the model «call it at once»: it never asks in words first.
+- **Writes of one turn** run one after the other, in the order asked; reads run together (`agent_loop`, 2027-01-01): two
+  likes of one person read the same card and the second wiped the first.
 - **Turn guards** (`core/services/turn_guards.py`, 2026-10-30): fixed rules in code in front of every write tool of
   a chat turn, whatever the model decides: a question or a request for advice writes nothing (`settings_propose`
   and `forge_develop` excepted); once a module stored what the user said, `memory.save` does not copy it unless the
