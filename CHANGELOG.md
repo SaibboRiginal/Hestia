@@ -35,6 +35,7 @@ One line per finished task (details in `docs/work/<task>/`).
 - In chat Hestia says which houses are among the favourites and when they are visited (it could mark them, not read them back); the tests of a model have twelve whole jobs over many messages, judged by what is really there at the end → `docs/work/2026-12-31-strata/` [ext-chat]
 - The update button is enough by itself, also when a version changes how the parts are set up or adds a new one; going back takes seconds instead of building, and old versions no longer fill the disk; messages no longer name Docker and Ollama where it does not help → `docs/work/2027-01-01-a-build-for-every-change/` [ext-chat]
 - The update from 1.2.0 no longer undoes itself: the central door did not answer when asked if it was well → `docs/work/2027-01-01-a-build-for-every-change/` [ext-chat]
+- «Back» from 1.3.0 to 1.2.0 works → `docs/work/2027-01-01-a-build-for-every-change/` [ext-chat]
 - A new version is offered only when it can be downloaded whole, and an update that fails says why in plain words → `docs/work/2027-01-01-a-build-for-every-change/` [ext-chat]
 - The waiting circle stays a circle beside a long text, on every page → `docs/work/2027-01-01-a-build-for-every-change/` [ext-chat]
 - Every finished change can be installed at once: after each merge a build with its own number (1.2.1, 1.2.2 …) is ready for the «Updates» page and for the installer, and an official version deletes the builds before it; the page no longer names Docker and Ollama → `docs/work/2027-01-01-a-build-for-every-change/` [ext-chat]
