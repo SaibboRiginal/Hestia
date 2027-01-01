@@ -54,7 +54,8 @@ def test_saving_a_list_changes_who_answers_and_nothing_else():
     before = _pairs(_row("fast")["steps"])
     model_choice.save("chat", [OPUS, {**GEMINI, "thinking": "true"}, GEMINI, {"provider": "", "model": "x"}])
     row = _row("chat")
-    assert _pairs(row["steps"]) == _pairs([OPUS, GEMINI]) and row["steps"][1]["thinking"] == "true"
+    assert _pairs(row["steps"]) == _pairs([OPUS, GEMINI]) and row["steps"][1]["thinking"] == "high"      # «always», written before the levels
+    assert row["steps"][1]["levels"] == ["low", "medium", "high"]
     assert _pairs(_row("fast")["steps"]) == before
 
 
@@ -124,7 +125,7 @@ def test_services_never_show_a_key(monkeypatch):
     monkeypatch.setenv("ORACLE_KEY_GEMINI", "sk-secret")
     monkeypatch.setenv("ORACLE_KEY_CLAUDE", "tok-secret")
     view = model_choice.view()
-    assert "secret" not in str(view) and next(s for s in view["services"] if s["name"] == "claude")["key_set"]
+    assert "sk-secret" not in str(view) and "tok-secret" not in str(view) and next(s for s in view["services"] if s["name"] == "claude")["key_set"]
     assert {"openai", "mistral"} <= {s["name"] for s in view["services"] if not s["saved"]}
     rows = {s["name"]: s["key_hint"] for s in view["services"]}
     assert rows["gemini"] == rows["claude"] == "•" and rows["openai"] == ""        # a short key tells only that it is there
@@ -168,3 +169,40 @@ def test_a_refused_key_is_told_on_the_row_too_until_another_one_works(monkeypatc
     key["now"] = "wrong"
     llm_providers.note_key("gemini", True)
     assert row()["ready"]
+
+
+def test_a_service_that_cannot_be_reached_waits_with_all_its_models(monkeypatch):
+    """20b of the real test: every model of a service that is off was tried in turn."""
+    flash, pro = GEMINI, {"provider": "gemini", "model": "gemini-pro-latest"}
+    model_choice.save("chat", [flash, pro, LOCAL])
+    llm_providers.note_silent("gemini")
+    try:
+        assert [s["provider"] for _, s in llm_chains.usable("oracle.general")][0] == "ollama"
+        assert not _row("chat")["steps"][1]["available"]
+    finally:
+        llm_providers._silent.clear()
+    assert [s["provider"] for _, s in llm_chains.usable("oracle.general")][0] == "gemini"
+
+
+def test_a_cloud_service_of_the_usual_standard_needs_its_key(home):
+    home[oracle_settings.PROVIDERS_KEY] = {**llm_providers.DEFAULT_PROVIDERS, "deepseek": dict(model_choice.PRESETS["deepseek"]),
+                                           "house": {"type": "openai", "label": "House", "url": "http://192.168.1.9:1234/v1"}}
+    assert llm_providers.needs_key("deepseek") and not llm_providers.needs_key("house") and not llm_providers.needs_key("ollama")
+
+
+def test_a_program_found_at_home_keeps_its_kind(home):
+    model_choice.save_service("ollama-pc", "Ollama PC", "http://192.168.1.9:11434", "ollama")
+    assert home[oracle_settings.PROVIDERS_KEY]["ollama-pc"]["type"] == "ollama"
+
+
+def test_ollama_taken_off_can_be_connected_again(home):
+    home[oracle_settings.PROVIDERS_KEY] = {"gemini": {"type": "gemini", "label": "Gemini", "url": ""}, "ollama": {"type": "ollama", "label": "Ollama", "url": ""}}
+    model_choice.drop_service("ollama")
+    assert "ollama" not in llm_providers.providers()
+    model_choice.save_service("ollama", "", llm_providers.ollama_host(), "ollama")
+    assert home[oracle_settings.PROVIDERS_KEY]["ollama"]["type"] == "ollama" and not home[oracle_settings.PROVIDERS_KEY]["ollama"]["url"]
+
+
+def test_every_key_says_what_to_choose_when_it_is_made():
+    rows = {s["name"]: s for s in model_choice.view()["services"]}
+    assert all(rows[n]["key_steps"] and rows[n]["key_link"] for n in model_choice.PRESETS if n != "claude")

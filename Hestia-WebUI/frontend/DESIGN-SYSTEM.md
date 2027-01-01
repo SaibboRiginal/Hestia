@@ -145,8 +145,8 @@ export class NotesPageComponent {}
   included, the same tooltip (hover after 450 ms, keyboard focus, long press on touch). Never build a tooltip of your own.
 - **Numbers that count things open them**: an `hxk-stat` tile that counts items gets `list` (the items, shown in a
   panel under the tiles) or `open` (go to the page that lists them). A dead number is bad UX.
-- **Model lists** (brain chains, memory, voice engines): always the SDK `<hxk-chain>` (ordered list, chevrons to move,
-  a picker that lists only the models that fit). Rarely needed choices sit behind «Show the advanced settings».
+- **Model lists** (brain chains, memory, voice engines): always the SDK `ModelChoice` (one element extended by Oracle and Echo: ordered list, a tap on a name
+  changes it, a picker that lists only what fits, the services with their key). A good try closes the window, says so and marks the row; a fault keeps it open. Rarely needed choices sit behind «Show the advanced settings».
 - **A seat for the assistant's figure**: an element with `data-assistant-seat` (92×124) calls it there while it is in view;
   one per page, only next to words that are the assistant's («Today»).
 - **One menu, the side bar** (2026-12-22): a page with `parent` is listed in the side bar, inset under the open page of its

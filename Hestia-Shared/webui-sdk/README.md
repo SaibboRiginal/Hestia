@@ -60,8 +60,7 @@ Types: `src/types.ts`. Context (`el.ctx`): module, surface, id, route/widget par
 `hxk-icon` · `hxk-button` (variant default|primary|ghost|danger, icon, loading) · `hxk-badge` (tone) · `hxk-card`
 (heading, subtitle, clickable, slot actions) · `hxk-stat` (.items KPI; a tile that counts things gets `list` — shown in a panel — or `open`) · `hxk-state` (loading|empty|error|offline,
 event retry) · `hxk-list` (.items, event item-click) · `hxk-chart` (line|bar|donut) · `hxk-field` (Themis types plus `password` and `email`,
-event change) · `hxk-limits` (how far a service may be used: .windows, event limit-change) · `hxk-chain` (the one editor of an ordered «provider + model» list: .steps, .providers, .choices
-{provider: options that fit}, .states, field model|voice; events steps-change, need-choices, retry) · `hxk-image-picker` (.host, photos) · `bought(p)` (shops and price history of a thing bought, `hestia_common.prices`) · `hxk-quicklog` (one-tap chips, Annulla, ⋯ other day, progress
+event change) · `hxk-limits` (how far a service may be used: .windows, event limit-change) · `ModelChoice` (base class, not a tag: the page of models or voices; give it `base` and `words`, add `libraryOf`, `trial`, `tried`) · `hxk-image-picker` (.host, photos) · `bought(p)` (shops and price history of a thing bought, `hestia_common.prices`) · `hxk-quicklog` (one-tap chips, Annulla, ⋯ other day, progress
 hint) · `hxk-hero` (kicker, heading, sub, slot = buttons: the assistant's figure and what this page says) · `hxk-say`
 (placeholder, .hints, about = the name of the one thing open: a box to write to the assistant about this page, and what the
 chat opened by the assistant's button has attached; a page without the box says it with `host.here(about, hints)`; last thing of the page; both need `talkStyles` in the

@@ -174,10 +174,11 @@ def first(use_case: str, steps: list[dict]) -> list[dict]:
             *[s for s in steps if not same(s)]]
 
 
-def level_for(use_case: str, provider: str, model: str) -> str:
-    """The level picked for this conversation as this model has it ("" = nothing picked, or no levels)."""
-    level = pick().get("level") or ""
-    return nearest(level, levels(provider, model)) if level and use_case in USES else ""
+def level_for(use_case: str, provider: str, model: str, own: str = "") -> str:
+    """The level of one call as this model has it: the one picked for this conversation, else *own*, the one its list
+    gives to the model ("" = automatic, or no levels)."""
+    level = (pick().get("level") if use_case in USES else "") or own
+    return nearest(level, levels(provider, model)) if level else ""
 
 
 @contextlib.contextmanager
@@ -194,9 +195,9 @@ def wanted() -> str:
     return _level.get()
 
 
-def call(use_case: str, provider: str, model: str, run):
-    """One model call with the level picked for the conversation; refused by the service → once more without it."""
-    level = level_for(use_case, provider, model)
+def call(use_case: str, provider: str, model: str, run, own: str = ""):
+    """One model call with its level (``level_for``); refused by the service → once more without it."""
+    level = level_for(use_case, provider, model, own)
     with using(level):
         try:
             return run()

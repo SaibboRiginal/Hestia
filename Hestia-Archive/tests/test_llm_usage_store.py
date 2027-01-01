@@ -83,6 +83,9 @@ class TestUsageStore:
         assert {r["session_id"] for r in sessions} == {"s1", "s2"}
         days = client.get(f"{BASE}/summary", params={"group": "day"}).json()["rows"]
         assert len(days) == 1 and days[0]["calls"] == 2
+        client.post(f"{BASE}/rows", json={"rows": [_row(client=None, cost_kind="api")]})
+        parts = client.get(f"{BASE}/summary", params={"group": "day_part"}).json()["rows"]
+        assert {r["client"] is None for r in parts} == {True, False} and {r["day"] for r in parts} == {days[0]["day"]}
         detail = client.get(f"{BASE}/rows", params={"session_id": "s2"}).json()["rows"]
         assert len(detail) == 1 and detail[0]["model"] == "gemma4:e4b"
 

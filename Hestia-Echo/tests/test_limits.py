@@ -13,6 +13,7 @@ for _p in (str(_ROOT), str(_ROOT.parent / "Hestia-Shared")):
         sys.path.insert(0, _p)
 
 from app.core import limits as lim  # noqa: E402
+from app.core.voice_choice import VoiceChoice
 from app.core.blocks import Blocks, ChainExhausted, key_env  # noqa: E402
 from app.core.standards import _http_error  # noqa: E402
 
@@ -62,8 +63,9 @@ def test_requests_a_day_told_by_the_service(world):
     assert used(blocks) == "groq"
     blocks.limits.note_headers("groq", "w", {**head, "x-ratelimit-remaining-requests": "20"})
     assert used(blocks) == "home"
-    step = blocks.describe_chains()["listen"]["steps"][0]
-    assert step["state"] == "limit" and step["until"]
+    page = VoiceChoice(blocks, None, None, lambda: "it")
+    step = next(r for r in page.rows() if r["id"] == "listen")["steps"][0]
+    assert step["own_limit"] and step["exhausted_until"]
 
 
 def test_the_day_that_starts_again_opens_the_service(world):
@@ -160,9 +162,13 @@ def test_the_door_of_the_page(world, monkeypatch):
     monkeypatch.setattr(main, "blocks", blocks)
     monkeypatch.setattr(main.settings, "put", lambda k, v, **kw: values.update({k: v}) or True)
     client = TestClient(main.app)
-    url = "/api/voice/providers/groq/limits"
-    assert client.put(url, json={"limits": {"requests:w": 50}}).json()["limits"]["windows"][0]["limit"] == 50
-    assert client.get(url).json()["limits"]["windows"][0]["limit"] == 50
-    assert client.put(url, json={"limits": {"other": 50}}).status_code == 422
-    assert client.get("/api/voice/providers/nobody/limits").status_code == 404
-    assert client.get("/api/voice/providers/home/limits").json() == {"limits": {}}
+    monkeypatch.setattr(main.settings, "took", lambda k, v: None)
+    monkeypatch.setattr(main.choice, "blocks", blocks)
+    monkeypatch.setattr(main.choice, "_store", main.settings.put)
+    monkeypatch.setattr(main.choice, "_took", main.settings.took)
+    url = "/api/voice/models/services/{0}/rules"
+    assert client.put(url.format("groq"), json={"limits": {"requests:w": 50}}).json()["services"]
+    assert client.get(url.format("groq")).json()["rules"]["windows"][0]["limit"] == 50
+    assert client.put(url.format("groq"), json={"limits": {"other": 50}}).status_code == 422
+    assert client.get(url.format("nobody")).status_code == 404
+    assert client.get(url.format("home")).json()["rules"] == {}

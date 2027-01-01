@@ -330,11 +330,17 @@ class TestOracleLlmGenerateEndpoint:
         monkeypatch.delenv("ORACLE_KEY_DEEPSEEK", raising=False)
         from core.services import oracle_settings
         monkeypatch.setitem(oracle_settings.settings._effective, oracle_settings.PROVIDERS_KEY, {
-            "ollama": {"type": "ollama"}, "deepseek": {"type": "openai", "url": "https://api.deepseek.com/v1"}})
+            "ollama": {"type": "ollama"}, "deepseek": {"type": "openai", "url": "https://models.example.org/v1"}})
         asked = self._fake_agents(monkeypatch)
-        # deepseek is an OpenAI-compatible server: without a key it is still tried (local servers need none)
+        # an address the owner added may need no key: it is tried
         assert client.post("/api/llm/generate", json={"prompt": "x"}).json()["model"] == "deepseek-chat"
         assert asked == [("deepseek", "deepseek-chat")]
+        # DeepSeek itself answers nobody without a key: skipped, with no request
+        monkeypatch.setitem(oracle_settings.settings._effective, oracle_settings.PROVIDERS_KEY, {
+            "ollama": {"type": "ollama"}, "deepseek": {"type": "openai", "url": "https://api.deepseek.com/v1"}})
+        asked.clear()
+        assert client.post("/api/llm/generate", json={"prompt": "x"}).json()["model"] == "local"
+        assert asked == [("ollama", "local")]
 
     def test_every_step_failing_returns_503_with_the_reasons(self, oracle_client, monkeypatch):
         client, _ = oracle_client

@@ -12,15 +12,17 @@ from __future__ import annotations
 import logging
 import os
 import re
+import socket
 import threading
 import time
 from datetime import datetime
 from typing import Any, Callable
 
+import requests
+
 from .standards import STANDARDS, EngineError
 from hestia_common import failures
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
-from hestia_common.secret_hint import saved_hint
 
 logger = logging.getLogger("hestia_echo.blocks")
 
@@ -74,6 +76,7 @@ SMALL_CHAINS: dict[str, dict] = {
         _step("google", voice="it-IT-Neural2-A"), _step("piper", voice="it_IT-paola-medium")]},
 }
 SMALL_RAM_GB = 7
+SILENT_SEC = 120
 
 
 def is_small(hardware: dict | None) -> bool:
@@ -90,6 +93,13 @@ ECHO_USECASES = {
 }
 
 
+def unreachable(exc: BaseException) -> bool:
+    """It did not accept the connection (off, no network, no such address): none of its models can work now."""
+    from urllib3.exceptions import MaxRetryError
+    return isinstance(exc, (requests.ConnectTimeout, ConnectionRefusedError, socket.gaierror)) or (
+        isinstance(exc, requests.ConnectionError) and bool(exc.args) and isinstance(exc.args[0], MaxRetryError))
+
+
 class ChainExhausted(RuntimeError):
     """Every step failed, is out of quota or has no key. ``said`` = why, engine by engine, in words for the owner."""
 
@@ -98,7 +108,8 @@ class ChainExhausted(RuntimeError):
         self.said = " ".join([tr("No voice engine can do it now."), *dict.fromkeys(said or [])])
 
 
-_STATE_WORDS = {"no_key": lambda label: tr("{0}: the key is missing.", label), "no_url": lambda label: tr("{0}: the address is missing.", label),
+_STATE_WORDS = {"bad_key": lambda label: tr("{0}: the key is not valid.", label),
+                "no_key": lambda label: tr("{0}: the key is missing.", label), "no_url": lambda label: tr("{0}: the address is missing.", label),
                 "not_installed": lambda label: tr("{0} is not on this computer.", label), "downloading": lambda label: tr("{0} is still downloading its model.", label),
                 "quota": lambda label: tr("{0}: its limit is used up for now.", label)}
 
@@ -128,6 +139,8 @@ class Blocks:
         self._lock = threading.Lock()
         self._exhausted: dict[tuple[str, str], float] = {}
         self._unavailable_logged: dict[tuple[str, str], str] = {}
+        self._bad_keys: dict[str, str] = {}      # service → the key it refused
+        self._silent: dict[str, float] = {}      # service → until when it stays behind the others
         self._seen: dict[str, str] = {}          # undeclared use → direction
         self._reg_cache: tuple[float, list[dict]] = (0.0, [])
 
@@ -145,20 +158,9 @@ class Blocks:
         return out
 
     def provider_state(self, provider: dict) -> str:
-        return STANDARDS[provider["type"]].state(provider)
-
-    def describe_providers(self, language: str = "it") -> list[dict]:
-        rows = []
-        for p in self.providers().values():
-            std = STANDARDS[p["type"]]
-            state = self.provider_state(p)
-            rows.append({"name": p["name"], "type": p["type"], "label": p["label"], "url": p["url"] or std.default_url,
-                         "options": p["options"], "directions": list(std.directions), "key_env": key_env(p["name"]),
-                         "key": bool(p["key"]), "key_hint": saved_hint(p["key"]), "needs_key": std.needs_key, "state": state,
-                         "quota": self.exhausted_for(p["name"]), "limited": self.has_limits(p),
-                         "models": std.models(p) if state == "ready" else [],
-                         "voices": std.voices(p, language) if state == "ready" and "voice" in std.directions else []})
-        return rows
+        state = STANDARDS[provider["type"]].state(provider)
+        refused = state == "ready" and provider.get("key") and self._bad_keys.get(provider.get("name") or "") == provider["key"]
+        return "bad_key" if refused else state
 
     # ── chains ───────────────────────────────────────────────────────────────
     def chains(self) -> dict[str, dict]:
@@ -171,30 +173,11 @@ class Blocks:
             if not isinstance(c, dict) or c.get("direction") not in DIRECTIONS:
                 continue
             steps = [{"provider": str(s.get("provider")), "model": str(s.get("model") or ""),
-                      "voice": str(s.get("voice") or ""), "options": dict(s.get("options") or {})}
+                      "voice": str(s.get("voice") or ""), "options": dict(s.get("options") or {}),
+                      **({"label": str(s["label"])} if s.get("label") else {})}
                      for s in c.get("steps") or [] if isinstance(s, dict) and s.get("provider")]
-            out[str(name)] = {"label": str(c.get("label") or name), "direction": c["direction"], "steps": steps}
-        return out
-
-    def describe_chains(self) -> dict[str, dict]:
-        provs = self.providers()
-        out = {}
-        for name, c in self.chains().items():
-            steps = []
-            for s in c["steps"]:
-                p = provs.get(s["provider"])
-                state = "missing" if p is None else self.provider_state(p)
-                if p is not None and c["direction"] not in STANDARDS[p["type"]].directions:
-                    state = "wrong_direction"
-                until = self.exhausted_until(s["provider"], s["model"] or s["voice"])
-                if state == "ready" and until:
-                    state = "quota"
-                elif state == "ready":
-                    until = self.own_limit(p, s, c["direction"])
-                    state = "limit" if until else state
-                steps.append({**s, "state": state,
-                              "until": datetime.fromtimestamp(until).isoformat(timespec="minutes") if until else None})
-            out[name] = {**c, "steps": steps}
+            out[str(name)] = {"label": str(c.get("label") or name), "direction": c["direction"], "steps": steps,
+                              **{k: True for k in ("set", "auto") if c.get(k)}}
         return out
 
     # ── the owner's limits (they belong to the service, not to a model) ──
@@ -217,6 +200,24 @@ class Blocks:
                     uses.add(c["direction"])
                     models.append(s["model"] or s["voice"])
         return self.limits.view(p, list(dict.fromkeys(models)), uses or set(STANDARDS[p["type"]].directions))
+
+    # ── a service that cannot be reached: behind the others for two minutes, all its models together ──
+    def note_silent(self, name: str) -> None:
+        self._silent[name] = time.monotonic() + SILENT_SEC
+
+    def note_answered(self, name: str) -> None:
+        self._silent.pop(name, None)
+        self._bad_keys.pop(name, None)
+
+    def note_key(self, name: str, good: bool) -> None:
+        """What the service said of its key: a refused one is not tried again until another is given or it answers."""
+        if good:
+            self._bad_keys.pop(name, None)
+        else:
+            self._bad_keys[name] = (self.providers().get(name) or {}).get("key") or ""
+
+    def silent(self, name: str) -> bool:
+        return self._silent.get(name, 0.0) > time.monotonic()
 
     # ── quota state (memory: a restart costs at most one extra 429 per pair) ──
     def mark_exhausted(self, provider: str, model: str, exc: BaseException) -> None:
@@ -306,8 +307,9 @@ class Blocks:
             chain = direction if direction in chains else next(
                 (n for n, c in chains.items() if c["direction"] == direction), "")
         mode = str(o.get("mode") or decl.get("mode") or "follow")
-        if mode == "follow":
-            mode = str(self.get(MODE_KEY, "internal") or "internal")
+        if mode == "follow":              # a list the owner wrote on the page decides by itself who answers
+            own = (chains.get(chain) or {}).get("set") and not chains[chain].get("auto")
+            mode = "internal" if own else str(self.get(MODE_KEY, "internal") or "internal")
         return {"id": uc, "chain": chain, "mode": mode}
 
     # ── running ──────────────────────────────────────────────────────────────
@@ -358,7 +360,7 @@ class Blocks:
         if not chain:
             raise ChainExhausted(tr("no {0} chain", direction))
         provs = self.providers()
-        for i, s in enumerate(chain["steps"]):
+        for i, s in sorted(enumerate(chain["steps"]), key=lambda x: self.silent(x[1]["provider"])):
             p = provs.get(s["provider"])
             what = s["model"] or s["voice"]
             reason = (tr("missing provider") if p is None else
@@ -377,11 +379,16 @@ class Blocks:
             except Exception as exc:
                 if isinstance(exc, EngineError) and exc.status_code == 429:
                     self.mark_exhausted(s["provider"], what, exc)
+                elif isinstance(exc, EngineError) and exc.status_code == 401:
+                    self.note_key(s["provider"], False)
+                elif unreachable(exc):
+                    self.note_silent(s["provider"])
                 logger.warning("[🔄] event=voice_step_failed use_case=%s chain=%s step=%d provider=%s error=%s",
                                cfg["id"], cfg["chain"], i, s["provider"], str(exc)[:200])
                 errors.append(f"{s['provider']}: {str(exc)[:120]}")
                 said.append(failures.why(exc, p["label"]).text)
                 continue
+            self.note_answered(s["provider"])
             return result, {"use_case": cfg["id"], "chain": cfg["chain"], "mode": "internal", "step": i,
                             "provider": s["provider"], "model": s["model"], "voice": s["voice"],
                             "fallback": i > 0 or cfg["mode"] == "external"}

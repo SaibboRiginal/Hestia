@@ -40,6 +40,7 @@ from .core import audio
 from .core.blocks import (CHAINS_KEY, COOLDOWN_KEY, DEFAULT_CHAINS, DEFAULT_PROVIDERS, EXTERNAL_KEY,
                           EXTERNAL_MODEL_KEY, FALLBACK_KEY, MODE_KEY, PROVIDERS_KEY, USECASES_KEY, Blocks,
                           ChainExhausted, is_small)
+from .core.voice_choice import FREE, ChoiceError, VoiceChoice
 from .core.hub import Hub, HubError
 from .core.limits import LIMITS_KEY, Limits
 from .core.dictionary import Dictionary
@@ -171,6 +172,7 @@ voiceprint = Voiceprint(keep, settings.get)
 blocks.limits = Limits(settings.get, lambda days: keep.usage(days))
 _standards.ON_HEADERS = blocks.limits.note_headers
 echo = Echo(blocks, keep, settings.get, dictionary=dictionary, voiceprint=voiceprint)
+choice = VoiceChoice(blocks, settings.put, settings.took, echo.language, prefetch=_standards.prefetch)
 agenda = AgendaClient("echo", HUB_API_URL)
 
 app = FastAPI(title="Hestia-Echo", version=SERVICE_VERSION)
@@ -259,17 +261,6 @@ def say_end(sid: str, body: dict = Body(default={})):
 
 
 # ── blocks ───────────────────────────────────────────────────────────────────
-@app.get(f"{API}/standards")
-def standards():
-    return {"items": [s.describe() for s in STANDARDS.values()]}
-
-
-@app.get(f"{API}/providers")
-def providers():
-    return {"items": blocks.describe_providers(echo.language()), "mode": settings.get(MODE_KEY, "internal"),
-            "external": settings.get(EXTERNAL_KEY, "")}
-
-
 @app.get(f"{API}/providers/options")
 def provider_options():
     """Options of «External engine» (Themis ``options_source``)."""
@@ -277,94 +268,11 @@ def provider_options():
         {"value": p["name"], "label": p["label"]} for p in blocks.providers().values()]}
 
 
-@app.post(API + "/providers/{name}/key")
-def provider_key(name: str, body: dict = Body(...)):
-    """The key of a provider typed on its card (empty = removed): ``ECHO_KEY_<NAME>`` in Echo's .env through
-    Hephaestus, used at once. Never logged nor returned."""
-    from hestia_common.connections import ConnectError, clean_key, send_keys
-    from .core.blocks import key_env
-    if name not in blocks.providers():
-        raise HTTPException(status_code=404, detail=tr("Save the new provider first, then its key."))
-    env = key_env(name)
-    try:
-        send_keys("echo", {env: clean_key(body.get("key"))})
-    except ConnectError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
-    blocks.limits.forget(name)
-    return {"status": "ok", "key_set": bool(os.getenv(env, "").strip())}
-
-
-@app.get(API + "/providers/{name}/limits")
-def provider_limits(name: str):
-    """How far a service may be used, with what is used now ({} = an engine of the house: nothing to limit)."""
-    if name not in blocks.providers():
-        raise NotFound(tr("This service is no longer connected."))
-    return {"limits": blocks.limits_of(name)}
-
-
-@app.put(API + "/providers/{name}/limits")
-def provider_limits_write(name: str, body: dict = Body(...)):
-    """The owner's limits of a service: ``{limits: {id: number}}`` (empty or 0 = no limit), stored through Themis."""
-    if name not in blocks.providers():
-        raise NotFound(tr("This service is no longer connected."))
-    if not isinstance(body.get("limits"), dict):
-        raise Invalid(tr("The limit is a number."))
-    try:
-        value = blocks.limits.changed(name, body["limits"], {w["id"] for w in blocks.limits_of(name).get("windows") or []})
-    except ValueError as exc:
-        raise Invalid(str(exc))
-    if not settings.put(LIMITS_KEY, value, actor="user", reason=tr("WebUI Voice")):
-        raise HTTPException(status_code=502, detail=tr("The settings did not accept the change"))
-    settings.took(LIMITS_KEY, value)
-    return {"limits": blocks.limits_of(name)}
-
-
-@app.post(API + "/providers/{name}/retry")
-def provider_retry(name: str):
-    blocks.clear_exhausted(name)
-    return {"status": "ok"}
-
-
-@app.get(f"{API}/chains")
-def chains():
-    return {"items": blocks.describe_chains()}
-
-
-@app.get(f"{API}/usecases")
-def usecases():
-    return {"items": blocks.describe_usecases()}
-
-
 @app.get(f"{API}/usecases/options")
 def usecase_options():
     """Listening uses as choices (Themis ``options_source`` of «Where I recognise only your voice»)."""
     return {"options": [{"value": u["id"], "label": u["label"]} for u in blocks.describe_usecases()
                         if u.get("direction") == "listen"]}
-
-
-_PARTS = {"providers": PROVIDERS_KEY, "chains": CHAINS_KEY, "usecases": USECASES_KEY}
-
-
-@app.put(API + "/blocks/{part}")
-def blocks_write(part: str, body: dict = Body(...)):
-    """The owner's edit from the page Voice (providers | chains | usecases): stored through Themis."""
-    key = _PARTS.get(part)
-    value = body.get("value")
-    if not key:
-        raise NotFound(tr("unknown part: providers, chains or usecases"))
-    if not isinstance(value, dict) or any(not isinstance(v, dict) for v in value.values()):
-        raise Invalid(tr("an object name → settings is needed"))
-    if part == "providers":
-        bad = [n for n, p in value.items() if p.get("type") not in STANDARDS]
-        if bad or not value:
-            raise Invalid(tr("unknown standard for: {0}", ', '.join(bad) or tr('no provider')))
-    elif part == "chains":
-        if not value or any(c.get("direction") not in ("listen", "voice") or not isinstance(c.get("steps"), list)
-                            for c in value.values()):
-            raise Invalid(tr("each chain needs a direction (listening or voice) and a list of steps"))
-    if not settings.put(key, value, actor="user", reason=tr("WebUI Voice")):
-        raise HTTPException(status_code=502, detail=tr("The settings did not accept the change"))
-    return {"status": "ok", "key": key}
 
 
 @app.get(f"{API}/usage")
@@ -595,10 +503,9 @@ def models_prefetch():
     return _prefetch()
 
 
-def _prefetch(chains: dict | None = None) -> dict:
-    """``chains`` = the ones just written (Themis pushes the new value back a moment later)."""
+def _prefetch() -> dict:
     providers = settings.get(PROVIDERS_KEY, DEFAULT_PROVIDERS) or {}
-    chains = chains or blocks.chains()
+    chains = blocks.chains()
     queued: list[str] = []
     for name in ("listen", "voice"):
         for step in (chains.get(name) or {}).get("steps") or []:
@@ -614,31 +521,149 @@ def _prefetch(chains: dict | None = None) -> dict:
     return {"queued": queued, "downloads": rows}
 
 
-# ── Guided setup «Voice» (core/voice_setup.py): same shape as the models screen ─────────────
-@app.get(f"{API}/setup/catalog")
-def voice_setup_catalog(hosts: str = ""):
-    """Providers per direction (listening, speaking), local first, with their models/voices and the current step;
-    plus the speech programs found at home (this computer and the computers named in ``hosts``)."""
-    from .core import voice_setup
-    return {"status": "ok", **voice_setup.catalog(blocks, echo.language(), hosts)}
+# ── The page of the voice, in its own place and in the guided setup (core/voice_choice.py): the doors of Oracle's models ──
+MODELS = f"{API}/models"
 
 
-@app.post(f"{API}/setup/test")
-def voice_setup_test(body: dict = Body(...)):
-    """«Test» of a speech service: its list read with the key, nothing spent."""
-    from .core import voice_setup
-    return {"status": "ok", **voice_setup.check(blocks, str(body.get("provider") or ""), echo.language())}
+def _choice(fn, *args) -> dict:
+    """Run a change of the page and answer with the page as it is after it."""
+    try:
+        fn(*args)
+    except ChoiceError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc))
+    return {"status": "ok", **choice.view()}
 
 
-@app.post(f"{API}/setup/preview")
-def voice_setup_preview(body: dict = Body(...)):
-    """«Listen» in the setup: a short sentence with that provider and voice, before the choice is saved."""
+@app.get(f"{MODELS}/choice")
+def models_choice():
+    """Every job (listening, speaking) with its ordered models or voices, and every service with its state (never a key)."""
+    return {"status": "ok", **choice.view()}
+
+
+@app.post(f"{MODELS}/start")
+def models_start():
+    """The page inside the guided setup: the lists nobody touched get what is connected, then the page."""
+    return _choice(choice.fill)
+
+
+@app.put(MODELS + "/choice/{row}")
+def models_choice_save(row: str, body: dict = Body(...)):
+    """The new list of a job: ``{steps: [{provider, model, model_label?}]}`` (``model`` = the voice, in a list of voices)."""
+    return _choice(choice.save, row, body.get("steps"))
+
+
+@app.post(MODELS + "/choice/{use_case}/own")
+def models_choice_own(use_case: str):
+    """A list only for this use, starting as a copy of the one it follows."""
+    return _choice(choice.give_own, use_case)
+
+
+@app.delete(MODELS + "/choice/{row}")
+def models_choice_drop(row: str):
+    return _choice(choice.drop_own, row)
+
+
+@app.put(MODELS + "/services/{name}")
+def models_service_save(name: str, body: dict = Body(default={})):
+    """Connect a service, or change its name, address and settings: ``{label, url, type, options}``."""
+    options = body.get("options")
+    return _choice(choice.save_service, name, str(body.get("label") or ""), str(body.get("url") or ""), str(body.get("type") or ""),
+                   options if isinstance(options, dict) else None)
+
+
+@app.delete(MODELS + "/services/{name}")
+def models_service_drop(name: str):
+    """Disconnect a service: its key is forgotten, its models leave every list."""
+    from .core.blocks import key_env
+    if name in blocks.providers() and os.getenv(key_env(name), "").strip():
+        models_key(name, {"key": ""})
+    _choice(choice.drop_service, name)
+    return _choice(choice.fill)
+
+
+@app.post(MODELS + "/services/{name}/test")
+def models_service_test(name: str):
+    """Does it answer? ``{ok, detail}`` in plain words, its list read with the key: nothing spent."""
+    try:
+        return {"status": "ok", **choice.test(name)}
+    except ChoiceError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc))
+
+
+@app.get(MODELS + "/services/{name}/rules")
+def models_service_rules(name: str):
+    """How far a service may be used, with what is used now ({} = an engine of the house: nothing to limit)."""
+    if name not in blocks.providers():
+        raise NotFound(tr("This service is no longer connected."))
+    limits = blocks.limits_of(name)
+    return {"status": "ok", "rules": {"kind": "free" if name in FREE else "paid", "balance": "", **limits} if limits else {}}
+
+
+@app.put(MODELS + "/services/{name}/rules")
+def models_service_rules_write(name: str, body: dict = Body(...)):
+    """The owner's limits of a service: ``{limits: {id: number}}`` (empty or 0 = no limit), stored through Themis."""
+    if name not in blocks.providers():
+        raise NotFound(tr("This service is no longer connected."))
+    if not isinstance(body.get("limits"), dict):
+        raise Invalid(tr("The limit is a number."))
+    try:
+        value = blocks.limits.changed(name, body["limits"], {w["id"] for w in blocks.limits_of(name).get("windows") or []})
+    except ValueError as exc:
+        raise Invalid(str(exc))
+    return _choice(choice._put, LIMITS_KEY, value)
+
+
+@app.get(f"{MODELS}/list")
+def models_list(provider: str, use: str = "listen"):
+    """What a service offers for listening or speaking: ``options`` = ``[{value, label, note, tags, best}]``."""
+    try:
+        return {"status": "ok", "provider": provider, "use": use, "options": choice.options(provider, _library_use(use)), "updating": False}
+    except ChoiceError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc))
+
+
+@app.get(f"{MODELS}/found")
+def models_found(hosts: str = ""):
+    """The speech programs that answer at home and are not connected yet; ``programs`` = the free ones to install."""
+    return {"status": "ok", **choice.found(hosts)}
+
+
+@app.post(MODELS + "/providers/{name}/key")
+def models_key(name: str, body: dict = Body(...)):
+    """The key of a service typed in its window (empty = removed): ``ECHO_KEY_<NAME>`` in Echo's .env through
+    Hephaestus, used at once. Never logged nor returned."""
+    from hestia_common.connections import ConnectError, clean_key, send_keys
+    from .core import voice_catalog
+    from .core.blocks import key_env
+    if name not in blocks.providers():
+        raise HTTPException(status_code=404, detail=tr("Save the new provider first, then its key."))
+    env = key_env(name)
+    try:
+        send_keys("echo", {env: clean_key(body.get("key"))})
+    except ConnectError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    blocks.limits.forget(name)
+    voice_catalog.forget(name)
+    return {"status": "ok", "key_set": bool(os.getenv(env, "").strip())}
+
+
+@app.post(f"{MODELS}/quota/reset")
+def models_quota_reset(provider: str = "", model: str = ""):
+    """«Try again now»: forget that a service had finished its quota or did not answer."""
+    blocks.clear_exhausted(provider)
+    blocks.note_answered(provider)
+    return {"status": "ok"}
+
+
+@app.post(f"{MODELS}/preview")
+def models_preview(body: dict = Body(...)):
+    """«Listen» on a voice: a short sentence with that service and voice, before or after it is chosen."""
     return {"status": "ok", **echo.setup_preview(body)}
 
 
-@app.post(f"{API}/setup/hear")
-def voice_setup_hear(body: dict = Body(...)):
-    """«Test» of listening in the setup: the recording heard by that provider and model, before saving."""
+@app.post(f"{MODELS}/hear")
+def models_hear(body: dict = Body(...)):
+    """«Try» on a listening model: the recording heard by that service and model."""
     return {"status": "ok", **echo.setup_hear(body)}
 
 
@@ -649,24 +674,12 @@ def voice_setup_reload_keys():
     return {"status": "ok", "keys": _blocks.reload_keys()}
 
 
-@app.post(f"{API}/setup/apply")
-def voice_setup_apply(body: dict = Body(...)):
-    """The choice → ``echo.chains`` (chosen step first, the others as fallbacks), then the local models it needs
-    are queued in Download."""
-    from .core import voice_setup
-    listen, speak = body.get("listen") or None, body.get("speak") or None
-    result = voice_setup.apply(blocks, settings.put, listen, speak)
-    if not result.get("ok"):
-        raise HTTPException(status_code=502, detail=result.get("detail"))
-    return {"status": "ok", **_prefetch(result["chains"])}
-
-
 # ── Any listening model, any voice: search, versions, download (core/speech_library.py), element <hxk-models> ──
 def _library_use(use: str) -> str:
     return "voice" if use == "voice" else "listen"
 
 
-@app.get(f"{API}/library")
+@app.get(f"{MODELS}/library")
 def voice_library(q: str = "", use: str = "listen"):
     """Models that can be downloaded, read live from Hugging Face, and the ones already here (``installed``)."""
     from .core import speech_library
@@ -674,7 +687,7 @@ def voice_library(q: str = "", use: str = "listen"):
     return {"status": "ok", **speech_library.search(q, use), "recommended": [], "installed": speech_library.on_disk(MODELS_DIR, use)}
 
 
-@app.get(f"{API}/library/versions")
+@app.get(f"{MODELS}/library/versions")
 def voice_library_versions(name: str, use: str = "listen"):
     """What a model or a voice repository offers, with its size and whether it suits this computer."""
     from hestia_common import model_fit
@@ -685,12 +698,12 @@ def voice_library_versions(name: str, use: str = "listen"):
         raise HTTPException(status_code=404, detail=str(exc))
 
 
-@app.get(f"{API}/library/downloads")
+@app.get(f"{MODELS}/library/downloads")
 def voice_library_downloads():
     return {"status": "ok", "downloads": downloads.list()}
 
 
-@app.post(f"{API}/library/downloads")
+@app.post(f"{MODELS}/library/downloads")
 def voice_library_download(body: dict = Body(...)):
     """``{model, use}``: download now."""
     from .core import speech_library
@@ -701,7 +714,7 @@ def voice_library_download(body: dict = Body(...)):
         raise HTTPException(status_code=400, detail=str(exc))
 
 
-@app.post(f"{API}/library/downloads/cancel")
+@app.post(f"{MODELS}/library/downloads/cancel")
 def voice_library_cancel(body: dict = Body(...)):
     """«Stop»: ``{id}`` of a download."""
     from hestia_common.downloads import DownloadError

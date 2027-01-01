@@ -276,21 +276,3 @@ class SetupService:
             raise RuntimeError("hub not available")
         return self.hub_call("echo", path, method=method, body=body, query=query, timeout=timeout)
 
-    def voice_key(self, provider: str, key: str) -> bool:
-        """«Save and try» of a speech service: ``ECHO_KEY_<NAME>`` into Echo's .env, which Echo re-reads at once
-        (re-created and waited for only when that fails)."""
-        name = "ECHO_KEY_" + "".join(c if c.isalnum() else "_" for c in provider.upper())
-        echo = self.set_secrets({name: key})["services"].get("echo", {})
-        if not echo.get("applied"):
-            return False
-        if echo.get("reloaded"):
-            return True
-        deadline = time.time() + 90
-        while time.time() < deadline:
-            try:
-                self.echo("GET", "/health", timeout=3)
-                return True
-            except Exception:
-                time.sleep(2)
-        logger.warning("[🔄] event=setup_echo_slow_restart waited=90")
-        return True

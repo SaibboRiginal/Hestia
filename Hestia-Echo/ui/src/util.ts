@@ -2,27 +2,6 @@ import { locale, tr } from '@hestia/webui-sdk';
 /** Helpers shared by the Voice page: API prefix, labels, audio in the browser (play base64, record the mic). */
 export const API = '/api/voice';
 
-export const STATES: Record<string, { label: string; tone: string }> = {
-  ready: { label: tr('m::ready'), tone: 'success' },
-  no_key: { label: tr('the key is missing'), tone: 'warning' },
-  no_url: { label: tr('the address is missing'), tone: 'warning' },
-  not_installed: { label: tr('not installed'), tone: 'warning' },
-  downloading: { label: tr('downloading the model'), tone: 'info' },
-  // A service that has finished its day is a normal day: grey, never a warning.
-  quota: { label: tr('Finished for now'), tone: 'neutral' },
-  limit: { label: tr('At the limit you set'), tone: 'neutral' },
-  missing: { label: tr('provider removed'), tone: 'danger' },
-  wrong_direction: { label: tr('wrong direction'), tone: 'danger' },
-};
-
-export const DIRECTIONS = [{ value: 'listen', label: tr('Listening (voice → text)') }, { value: 'voice', label: tr('Voice (text → speech)') }];
-
-export function slug(s: string): string {
-  return s.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
-}
-
-export function clone<T>(v: T): T { return JSON.parse(JSON.stringify(v ?? {})); }
-
 export function secs(n: number | null | undefined): string {
   const v = Math.round(Number(n || 0));
   return v < 60 ? `${v} s` : `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`;

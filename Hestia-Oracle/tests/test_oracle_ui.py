@@ -186,13 +186,13 @@ class TestModelsTab:
 
 
 @pytest.mark.api
-def test_programs_to_install_only_when_none_answers(client, monkeypatch):
+def test_programs_not_found_are_always_offered(client, monkeypatch):
     from core.services import llm_providers, llm_setup, model_choice
     row = {"name": "ollama", "label": "Ollama", "url": "", "host": "", "type": "ollama", "configured": True,
            "site": "https://ollama.com/download", "locked": False, "models": [], "embed": []}
     monkeypatch.setattr(llm_setup, "runtimes", lambda vram, hosts: [{**row, "found": False}])
     out = client.get("/api/ui/models/found").json()
-    assert out["found"] == [] and out["programs"] == [{"name": "ollama", "label": "Ollama", "site": row["site"]}]
+    assert out["found"] == [] and out["programs"] == [{"name": "ollama", "label": "Ollama", "site": row["site"], "configured": True}]
     monkeypatch.setattr(llm_setup, "runtimes", lambda vram, hosts: [{**row, "found": True}])
     llm_providers._awake["ollama"] = (time.monotonic(), False)
     out = client.get("/api/ui/models/found").json()

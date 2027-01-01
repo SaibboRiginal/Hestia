@@ -203,6 +203,8 @@ def out_of_quota(provider: str, model: str) -> bool:
 
 def wake(provider: str) -> None:
     """The models of *provider* resting after a failure are tried again now."""
+    from core.services import llm_providers
+    llm_providers._silent.pop(provider, None)
     with _lock:
         for key in [k for k in _resting if k[0] == provider]:
             _resting.discard(key)
@@ -211,7 +213,8 @@ def wake(provider: str) -> None:
 
 def usable(uc: str, steps: list[dict] | None = None, with_model: bool = True) -> list[tuple[int, dict]]:
     """The models of the list of *uc* that can answer now, with their place: connected, not out of quota, within the
-    owner's rules (``service_rules``). A busy graphics card with the rule «wait» ends the list there."""
+    owner's rules (``service_rules``). A busy graphics card with the rule «wait» ends the list there. A service that could
+    not be reached a moment ago is left out while another one can answer."""
     from core.services import llm_providers, service_rules
     card = usecase_config(uc)["chain"] != EMBEDDING_CHAIN
     out: list[tuple[int, dict]] = []
@@ -229,7 +232,7 @@ def usable(uc: str, steps: list[dict] | None = None, with_model: bool = True) ->
                 break
             continue
         out.append((i, step))
-    return out
+    return [(i, s) for i, s in out if not llm_providers.silent(s["provider"])] or out
 
 
 WAIT_CARD_SEC = 600
@@ -277,7 +280,9 @@ def exhausted_for(provider: str) -> dict[str, str]:
 
 def clear_exhausted(provider: str = "", model: str = "") -> None:
     """Forget the quota state (all, or one provider/model pair: «Try again now» in the WebUI), learned limits too."""
-    from core.services import llm_limits
+    from core.services import llm_limits, llm_providers
+    for name in [provider] if provider else list(llm_providers._silent):
+        llm_providers._silent.pop(name, None)
     with _lock:
         _resting.difference_update([k for k in _resting if not provider or (k[0] == provider and (not model or k[1] == model))])
         if not provider:
@@ -531,6 +536,8 @@ def step_thinking(step: dict, usecase_thinking: str) -> bool:
     on for Claude/OpenAI-compatible types, off for Gemini)."""
     from core.services import llm_providers, oracle_settings
     raw = str(step.get("thinking") or usecase_thinking or "auto").strip().lower()
+    if raw in thinking_levels.ORDER:        # a level the owner gave to this model; a use that wants no thinking keeps none
+        return raw != "none" and str(usecase_thinking or "").strip().lower() != "false"
     if raw in ("true", "false"):
         return raw == "true"
     ptype = llm_providers.type_of(step["provider"])
@@ -580,6 +587,12 @@ class ChainAgent:
         return [(i, step, self._agent(step, step_thinking(step, cfg["thinking"])))
                 for i, step in usable(self.use_case)]
 
+    def _level(self, step: dict) -> str:
+        """The level the owner gave to this model of the list; "none" for a use that asks for no thinking."""
+        level = str(step.get("thinking") or "")
+        quiet = str(usecase_config(self.use_case)["thinking"]).strip().lower() == "false"
+        return "" if level not in thinking_levels.ORDER else "none" if quiet else level
+
     def _first(self):
         steps = self.steps()
         return steps[0][2] if steps else None
@@ -626,6 +639,9 @@ class ChainAgent:
             logger.warning("[🔄] event=llm_chain_step_failed use_case=%s provider=%s model=%s error=%s",
                            self.use_case, step["provider"], step["model"], str(exc)[:200])
             from agents.providers.openai_compat import Silent
+            if _unreachable(exc):
+                from core.services import llm_providers
+                llm_providers.note_silent(step["provider"])
             if isinstance(exc, (Silent, Endless, requests.ConnectTimeout)):
                 rest(self.use_case, step, 120)    # an answer has many steps: do not wait for the same computer at each
         errors.append(f"{step['provider']}/{step['model']}: {str(exc)[:160]}")
@@ -681,8 +697,9 @@ class ChainAgent:
                     if method == "embed":    # embeddings never queue (llm_bus docstring)
                         result = agent.embed(embedding_phrases.apply(step, *args, **kwargs))
                     else:
+                        own = "none" if kwargs.get("thinking") is False else self._level(step)
                         result = _in_line(step["provider"], self.use_case, lambda: thinking_levels.call(
-                            self.use_case, step["provider"], step["model"], lambda: getattr(agent, method)(*args, **kwargs)))
+                            self.use_case, step["provider"], step["model"], lambda: getattr(agent, method)(*args, **kwargs), own))
                 except llm_bus.Expired:
                     raise    # the caller gave up: no other step either
                 except Exception as exc:
@@ -746,7 +763,7 @@ class ChainAgent:
                         return agent.ask(f"[Attached image, described by a model that sees]\n{description}"
                                          f"\n\n{user_message}")
                     result = _in_line(step["provider"], self.use_case, lambda: thinking_levels.call(
-                        self.use_case, step["provider"], step["model"], run))
+                        self.use_case, step["provider"], step["model"], run, self._level(step)))
                 except llm_bus.Expired:
                     raise
                 except Exception as exc:
@@ -849,7 +866,7 @@ class ChainAgent:
                             token = next(stream)
                         else:       # the call starts here: with the level picked, or once more without it
                             stream, token = thinking_levels.call(self.use_case, step["provider"], step["model"],
-                                                                 lambda: _begin(agent.ask_stream(user_message)))
+                                                                 lambda: _begin(agent.ask_stream(user_message)), self._level(step))
                     except StopIteration:
                         break
                     finally:
@@ -873,6 +890,13 @@ class ChainAgent:
             job.answered(None)
             return
         raise self._exhausted(errors)
+
+
+def _unreachable(exc: BaseException) -> bool:
+    """It did not accept the connection (off, no network, no such address): none of its models can answer now."""
+    from urllib3.exceptions import MaxRetryError
+    return isinstance(exc, requests.ConnectTimeout) or (
+        isinstance(exc, requests.ConnectionError) and bool(exc.args) and isinstance(exc.args[0], MaxRetryError))
 
 
 def _begin(stream: Iterator[str]) -> tuple[Iterator[str], str]:

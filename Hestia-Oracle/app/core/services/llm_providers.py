@@ -49,8 +49,10 @@ DEFAULT_PROVIDERS: dict[str, dict[str, str]] = {
     "claude": {"type": "claude_cli", "label": "Claude (subscription)", "url": ""},
 }
 
-# Types that need a key to be usable (local servers and the CLI do not).
+# Types that need a key to be usable (local servers and the CLI do not)…
 _NEEDS_KEY = {"gemini", "anthropic"}
+# …and the services of the usual standard that answer nobody without one: known by their address, never called for nothing.
+_KEY_HOSTS = ("deepseek.com", "openai.com", "openrouter.ai", "groq.com", "mistral.ai")
 
 
 def key_env(name: str) -> str:
@@ -193,6 +195,12 @@ def missing_model(name: str, model: str) -> bool:
 CONNECT_SEC = 5   # a program at home that is on accepts at once; a computer that is off must not hold the next model
 
 
+def needs_key(name: str) -> bool:
+    """Without a key it cannot answer (an address the owner added may need none)."""
+    ptype = type_of(name)
+    return ptype in _NEEDS_KEY or ptype == "openai" and any(hosted_by(url(name), host) for host in _KEY_HOSTS)
+
+
 def auth_headers(name: str) -> dict[str, str]:
     """The key of an OpenAI-compatible service as it travels ({} without one)."""
     key = api_key(name)
@@ -240,12 +248,26 @@ def awake(name: str) -> bool:
     return 0 < _status(name) < 500
 
 
+_silent: dict[str, float] = {}      # service → until when nobody tries it: it did not even accept the connection
+SILENT_SEC = 120
+
+
+def note_silent(name: str) -> None:
+    """The service cannot be reached: every model of it waits behind the others for two minutes, not only the one tried."""
+    _silent[name] = time.monotonic() + SILENT_SEC
+
+
+def silent(name: str) -> bool:
+    return _silent.get(name, 0.0) > time.monotonic()
+
+
 _bad_keys: dict[str, str | None] = {}
 
 
 def note_key(name: str, good: bool) -> None:
     """What the service just said of the key it was given: the pages tell the same, until another key or an answer."""
     _awake.pop(name, None)
+    _silent.pop(name, None)
     if good:
         _bad_keys.pop(name, None)
     else:
@@ -266,7 +288,7 @@ def available(name: str, model: str = "") -> tuple[bool, str]:
     if prov is None:
         return False, f"provider '{name}' not configured"
     ptype = prov["type"]
-    if ptype in _NEEDS_KEY and not api_key(name):
+    if needs_key(name) and not api_key(name):
         return False, tr("The key is missing.")
     if ptype in ("openai", "llamacpp") and not url(name):
         return False, tr("The address is missing.")
@@ -285,7 +307,7 @@ def public_view(check: bool = False) -> list[dict[str, Any]]:
     for name, prov in providers().items():
         ok, detail = available(name)
         row = {**prov, "url": url(name), "key_env": key_env(name), "key_set": bool(api_key(name)), "key_hint": saved_hint(api_key(name)),
-               "needs_key": prov["type"] in _NEEDS_KEY, "available": ok, "detail": detail,
+               "needs_key": needs_key(name), "available": ok, "detail": detail,
                "exhausted": llm_chains.exhausted_for(name)}
         if check and ok:
             row["models"] = list_models(name)

@@ -23,17 +23,6 @@ class Step(BaseModel):
     step: str
 
 
-class VoiceTest(BaseModel):
-    provider: str
-    key: str = ""
-
-
-class VoiceApply(BaseModel):
-    # one step or several in order (a local engine, then cloud services as fallbacks)
-    listen: dict | list = Field(default_factory=list)
-    speak: dict | list = Field(default_factory=list)
-
-
 class Token(BaseModel):
     token: str
 
@@ -191,39 +180,13 @@ def create_setup_router(repo: Path, data_dir: Path, hub_api_url: str, *, channel
         except secrets.SecretRefused as exc:
             refused(exc)
 
-    # ── Voice (Echo owns the speech providers: /api/voice/setup/*) ──
-    @router.get("/voice/catalog")
-    def voice_catalog(hosts: str = ""):
-        return service.echo("GET", "/api/voice/setup/catalog", timeout=30, query={"hosts": hosts} if hosts else None)
-
-    @router.post("/voice/preview")
-    def voice_preview(body: dict):
-        """«Listen» on a voice of the setup (→ Echo, nothing saved)."""
-        keep = {k: body.get(k) for k in ("provider", "model", "voice", "text") if body.get(k)}
-        return service.echo("POST", "/api/voice/setup/preview", body=keep, timeout=90)
-
-    @router.post("/voice/hear")
-    def voice_hear(body: dict):
-        """«Test» of listening in the setup: the recording heard by that provider (→ Echo, nothing saved)."""
-        keep = {k: body.get(k) for k in ("provider", "model", "audio_b64", "mime_type") if body.get(k)}
-        return service.echo("POST", "/api/voice/setup/hear", body=keep, timeout=120)
-
-    @router.post("/voice/test")
-    def voice_test(req: VoiceTest):
-        if req.key:
-            try:
-                if not service.voice_key(req.provider, req.key):
-                    return {"status": "ok", "ok": False, "saved": False, "detail": tr("I couldn't save the key.")}
-            except secrets.SecretRefused as exc:
-                refused(exc)
-        return service.echo("POST", "/api/voice/setup/test", body={"provider": req.provider}, timeout=30)
-
+    # ── Listening and voice (chosen on Echo's own page inside the setup) ──
     @router.post("/voice/apply")
-    def voice_apply(req: VoiceApply):
-        out = service.echo("POST", "/api/voice/setup/apply", body={"listen": req.listen or None,
-                                                                   "speak": req.speak or None}, timeout=60)
-        service.mark("voice", voice={"listen": req.listen, "speak": req.speak})
-        return {"status": "ok", "ok": True, **{k: v for k, v in out.items() if k != "status"}}
+    def voice_apply():
+        """Done: the models that run at home start to arrive now, so the first spoken sentence does not wait."""
+        out = service.echo("POST", "/api/voice/models/prefetch", body={}, timeout=60)
+        service.mark("voice", voice={"done": True})
+        return {"status": "ok", "ok": True, "queued": out.get("queued") or []}
 
     # ── Models (chosen on Oracle's own page inside the setup) ──
     @router.post("/brain/apply")

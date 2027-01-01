@@ -266,11 +266,6 @@ def test_external_mode_proxies_and_falls_back(world):
     assert world["blocks"].run("x.y", "listen", boom)[1]["mode"] == "internal"
 
 
-def test_describe_chains_states(world):
-    steps = world["blocks"].describe_chains()["listen"]["steps"]
-    assert [s["state"] for s in steps] == ["no_key", "ready", "ready"]
-
-
 # ── files ────────────────────────────────────────────────────────────────────
 def b64(data):
     return base64.b64encode(data).decode()
@@ -404,14 +399,13 @@ def test_endpoints_and_manifest(monkeypatch):
     main.blocks._reg_cache = (1e18, [])
     client = TestClient(main.app)
     assert client.get("/health").json()["service"] == "hestia_echo"
-    std = {s["id"]: s for s in client.get("/api/voice/standards").json()["items"]}
-    assert {"whisper_local", "piper", "kokoro", "openai", "google", "elevenlabs", "wyoming"} <= set(std)
-    assert any(o["key"] == "initial_prompt" for o in std["whisper_local"]["options"])
+    assert {"whisper_local", "piper", "kokoro", "openai", "google", "elevenlabs", "wyoming"} <= set(STANDARDS)
     r = client.post("/api/voice/transcribe", json={"audio_b64": b64(tone(0.6)), "mime_type": "audio/wav"})
     assert r.status_code == 200 and r.json()["text"] == "ciao da uno"
     assert client.post("/api/voice/transcribe", json={"audio_b64": ""}).status_code == 422
     assert client.post("/api/voice/listen/nope/chunk", json={"audio_b64": ""}).status_code == 404
-    assert client.get("/api/voice/chains").json()["items"]["listen"]["steps"][0]["state"] == "ready"
+    rows = {r["id"]: r for r in client.get("/api/voice/models/choice").json()["rows"]}
+    assert rows["listen"]["steps"][0]["available"] and rows["voice"]["steps"][0]["model"] == "v"
     assert client.get("/api/voice/usage").json()["totals"]["calls"] == 1
     assert client.get("/api/voice/providers/options").json()["options"][1]["value"] == "uno"
     listen = client.get("/api/voice/usecases/options").json()["options"]
@@ -421,65 +415,6 @@ def test_endpoints_and_manifest(monkeypatch):
     assert manifest["kind"] == "core" and manifest["clients"]["webui"]["page"][0]["id"] == "voice"
     caps = main._registration()["capabilities"]
     assert caps["voice"]["api"] == "/api/voice"
-
-
-@pytest.mark.api
-def test_blocks_write_goes_through_settings(monkeypatch):
-    from fastapi.testclient import TestClient
-    import app.main as main
-
-    puts = []
-    monkeypatch.setattr(main.settings, "put", lambda k, v, **kw: puts.append((k, v)) or True)
-    client = TestClient(main.app)
-    ok = client.put("/api/voice/blocks/chains", json={"value": {"fast": {"direction": "voice", "steps": []}}})
-    assert ok.status_code == 200 and puts == [("echo.chains", {"fast": {"direction": "voice", "steps": []}})]
-    assert client.put("/api/voice/blocks/chains", json={"value": {"x": {"direction": "boh", "steps": []}}}).status_code == 422
-    assert client.put("/api/voice/blocks/providers", json={"value": {"x": {"type": "nope"}}}).status_code == 422
-    assert client.put("/api/voice/blocks/other", json={"value": {}}).status_code == 404
-
-
-# ── Setup guidato «Voce» (core/voice_setup.py) ─────────────────────────────────────────────
-
-def test_voice_setup_plan_puts_the_choice_first_and_keeps_the_rest():
-    """Marko 2026-11-06: voice is configured like the models: the chosen provider first, the others stay as fallback."""
-    from app.core import voice_setup
-    from app.core.blocks import DEFAULT_CHAINS
-    out = voice_setup.plan(DEFAULT_CHAINS, {"provider": "groq", "model": "whisper-large-v3-turbo"},
-                           {"provider": "piper", "voice": "it_IT-paola-medium"})
-    assert [s["provider"] for s in out["listen"]["steps"]] == ["groq", "whisper-locale"]
-    assert out["listen"]["steps"][0]["model"] == "whisper-large-v3-turbo"
-    assert [s["provider"] for s in out["voice"]["steps"]] == ["piper", "kokoro"]
-    assert out["voice-natural"] == DEFAULT_CHAINS["voice-natural"]         # chains the setup does not show stay
-    assert voice_setup.plan(DEFAULT_CHAINS, None, None)["voice"] == DEFAULT_CHAINS["voice"]
-
-
-def test_voice_setup_plan_takes_several_steps_in_order():
-    """Marko 2026-11-06: one local engine, then more cloud services as fallbacks, like the models."""
-    from app.core import voice_setup
-    from app.core.blocks import DEFAULT_CHAINS
-    out = voice_setup.plan(DEFAULT_CHAINS, [{"provider": "whisper-locale", "model": "small"},
-                                            {"provider": "groq", "model": "whisper-large-v3-turbo"},
-                                            {"provider": "groq", "model": "whisper-large-v3-turbo"}], None)
-    assert [(s["provider"], s["model"]) for s in out["listen"]["steps"]] == [
-        ("whisper-locale", "small"), ("groq", "whisper-large-v3-turbo")]
-
-
-def test_voice_setup_catalog_lists_local_first_with_their_choices(monkeypatch):
-    from app.core import voice_setup
-    from app.core.blocks import Blocks
-    monkeypatch.delenv("ECHO_KEY_GROQ", raising=False)
-    monkeypatch.setattr(voice_setup, "found_programs", lambda blocks, hosts=None: [])
-    b = Blocks(lambda key, default=None: default)
-    cat = voice_setup.catalog(b, "it")
-    listen = cat["listen"]["providers"]
-    assert listen[0]["type"] == "whisper_local" and listen[0]["local"]
-    assert any(m["id"] == "small" and m["note"] for m in listen[0]["models"])
-    groq = next(p for p in listen if p["name"] == "groq")
-    assert groq["needs_key"] and not groq["key"] and groq["models"] == []      # no key: nothing to list yet
-    speak = cat["voice"]["providers"]
-    assert speak[0]["type"] == "kokoro" and speak[0]["voices"]
-    assert "natural" in speak[0]["note"] and any("synthesi" in p["note"] for p in speak)   # Kokoro vs Piper
-    assert cat["listen"]["current"]["provider"] == "whisper-locale"
 
 
 def test_voice_setup_check_reads_the_list_with_the_key(monkeypatch):
@@ -500,42 +435,6 @@ def test_voice_setup_check_reads_the_list_with_the_key(monkeypatch):
     assert voice_setup.check(b, "groq")["detail"] == "Manca la chiave."
 
 
-def test_voice_setup_finds_speech_programs_at_home_and_adds_the_chosen_one(monkeypatch):
-    """Marko 2026-11-06: the voice finds the programs at home like the models screen finds Ollama/LM Studio, also on
-    another computer of the house."""
-    from app.core import voice_setup
-    from app.core.blocks import Blocks, PROVIDERS_KEY
-
-    def fake_openai(base, model=""):
-        if base == "http://host.docker.internal:8004/v1":              # Chatterbox: no model list, only voices
-            return {"listen": [], "voice": [], "voices": [{"id": "Emily.wav", "label": "Emily.wav"}]}
-        return ({"listen": [{"id": "Systran/faster-whisper-small", "label": "Systran/faster-whisper-small"}],
-                 "voice": [{"id": "speaches-ai/Kokoro-82M", "label": "speaches-ai/Kokoro-82M"}],
-                 "voices": [{"id": "af_heart", "label": "af_heart"}]} if base == "http://192.168.1.20:8000/v1" else None)
-    monkeypatch.setattr(voice_setup, "_probe_openai", fake_openai)
-    monkeypatch.setattr(voice_setup, "_probe_wyoming", lambda host, port: (
-        {"listen": [], "voice": [], "voices": [{"id": "it_IT-paola-medium", "label": "it_IT-paola-medium"}]}
-        if (host, port) == ("host.docker.internal", 10200) else None))
-    stored = {}
-    b = Blocks(lambda key, default=None: stored.get(key, default))
-    cat = voice_setup.catalog(b, "it", "192.168.1.20")
-    speak = {p["name"]: p for p in cat["voice"]["providers"]}
-    assert speak["wyoming-piper"]["local"] and speak["wyoming-piper"]["found"]
-    assert speak["speaches-192-168-1-20"]["voices"][0]["id"] == "af_heart"
-    listen = {p["name"]: p for p in cat["listen"]["providers"]}
-    assert "Trovato su 192.168.1.20" in listen["speaches-192-168-1-20"]["note"]
-    put = lambda key, value, **kw: stored.__setitem__(key, value) or True
-    out = voice_setup.apply(b, put, [{"provider": "speaches-192-168-1-20", "model": "Systran/faster-whisper-small",
-                                      "url": "http://192.168.1.20:8000/v1", "type": "openai", "label": "Speaches · 192.168.1.20"}], None)
-    assert out["ok"] and stored[PROVIDERS_KEY]["speaches-192-168-1-20"]["url"] == "http://192.168.1.20:8000/v1"
-    assert "_new" not in out["chains"]["listen"]["steps"][0]
-    assert voice_setup.is_home("http://192.168.1.20:8000/v1") and not voice_setup.is_home("https://api.groq.com/openai/v1")
-    # Marko 2026-11-07 «mettiamo tutte le voci locali»: Chatterbox found by its voices, the others offered to install
-    assert speak["chatterbox"]["voices"][0]["id"] == "Emily.wav"
-    offered = [p["name"] for p in cat["voice"]["programs"]]
-    assert "chatterbox" not in offered and "kokoro-fastapi" in offered and "speaches" not in offered
-
-
 @pytest.mark.unit
 def test_voice_follows_the_language_of_the_text():
     """Marko 2026-11-07: an English reply in English with an English voice of the same kind, never Italian Sara."""
@@ -548,7 +447,7 @@ def test_voice_follows_the_language_of_the_text():
     assert p.for_language("it_IT-riccardo-x_low", "en") == "en_US-ryan-medium"
     with pytest.raises(standards.EngineError):        # no German Kokoro voice: the chain moves on
         k.for_language("if_sara", "de")
-    assert len(k.voices({}, "auto")) == len(standards.KOKORO_ALL) and k.voices({}, "auto")[0] == {"id": "if_sara", "label": "Sara", "lang": "it"}
+    assert len(k.voices({}, "auto")) == len(standards.KOKORO_ALL) and k.voices({}, "auto")[0] == {"id": "if_sara", "label": "Sara", "lang": "it", "gender": "female"}
 
 
 @pytest.mark.unit
