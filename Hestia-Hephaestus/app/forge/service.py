@@ -1257,6 +1257,8 @@ class Forge:
                                      json={"method": "GET", "headers": {}, "query": {}, "body": None,
                                            "timeout_seconds": 8}, timeout=10)
                 status = int((resp.json() or {}).get("status_code", 500)) if resp.ok else resp.status_code
+                if name == "hub" and status == 404:
+                    status = 200   # the Hub itself said so: it is up (until 1.2.0 it had no route to its own health)
                 if status >= 400:
                     bad.append(name)
             except Exception:

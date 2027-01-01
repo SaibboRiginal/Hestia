@@ -313,3 +313,14 @@ def test_a_raw_error_never_reaches_the_owner(repos, tmp_path, monkeypatch):
     u._thread.join(10)
     detail = u.status()["job"]["detail"]
     assert "http" not in detail and "1.0.0" in detail
+
+
+def test_going_back_to_a_hub_without_its_own_health_works(monkeypatch):
+    """From 1.3.0 «Back» to 1.2.0 was undone: that Hub answers 404 to its own health, yet it is up."""
+    from app.forge import service
+    stub = type("Forge", (), {"cfg": type("Cfg", (), {"hub_api_url": "http://hub"})()})()
+    monkeypatch.setattr(service, "wait_seconds", lambda s: None)
+    monkeypatch.setattr(service.forge_settings, "get_int", lambda *a: 0)
+    monkeypatch.setattr(service.requests, "post",
+                        lambda url, **k: type("R", (), {"ok": False, "status_code": 404})())
+    assert service.Forge._unhealthy(stub, ["hub", "oracle"]) == ["oracle"]

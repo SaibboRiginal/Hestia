@@ -514,7 +514,8 @@ telegram/token|code|claim, backup) are called by the WebUI through the Hub (`/ap
   and a new image of Hephaestus go through `docker compose up -d --no-deps` of a throwaway `docker:28-cli` container,
   when the install runs ready-made images; a copy built from the code is told to run the installer with `--update`.
   A version whose images are not all out yet is not offered nor started (`_downloadable`, registry 404); errors shown
-  are plain sentences, the raw ones stay in the log.
+  are plain sentences, the raw ones stay in the log. In the health check a 404 of the Hub about itself counts as up
+  (the Hub of 1.2.0 has no own health route: «Back» to it was undone).
   «Back» uses the images still on the disk (`previous_images` in the state); after an update the ready-made images that
   no container uses and that are not of the version before are deleted. MCP tools `updates_status`,
   `updates_install`, `updates_rollback` (Telegram «Updates»).
