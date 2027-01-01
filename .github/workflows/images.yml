@@ -4,16 +4,27 @@ name: Release images
 # on native runners, published in the single package ghcr.io/<owner>/hestia as <service>-<version> and
 # <service>-latest, then the GitHub Release is created. The installer and «Update Hestia» pull these instead of
 # building (docker-compose.images.yml). Images hold only the code of the tag, never .env or data.
-# SPEC: docs/work/2026-10-30-one-click-setup (§4.4).
+# Every merge on main that passes the tests = an intermediate build: the next patch number (v1.2.1, v1.2.2 …), same
+# images, a GitHub pre-release. Its tag is made last, so nobody is offered a version whose images are not there yet.
+# An official version (vX.Y.0, published by the owner) deletes the builds before it (tools/release/builds.py).
+# SPEC: docs/work/2026-10-30-one-click-setup (§4.4), docs/work/2027-01-01-a-build-for-every-change.
 
 on:
   push:
     tags: ["v*.*.*"]
+  workflow_run:
+    workflows: ["Hestia Tests"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing tag to (re)build, e.g. v1.0.0"
+        description: "Existing tag to (re)build, e.g. v1.0.0 (main with «build»)"
         required: true
+      build:
+        description: "Make the next intermediate build of main now"
+        type: boolean
+        default: false
       try:
         description: "Only build, publish nothing (tag may be a branch, e.g. main): run it before asking for a tag"
         type: boolean
@@ -28,33 +39,52 @@ permissions:
   packages: write
 
 concurrency:
-  group: images-${{ github.event.inputs.tag || github.ref_name }}
+  # Builds go one at a time; of those waiting GitHub keeps only the newest, which holds the others' changes too.
+  group: images-${{ (github.event_name == 'workflow_run' || inputs.build) && 'build' || github.event.inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 env:
-  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  # A build = the commit this run started on; otherwise the tag (or branch) asked for.
+  TAG: ${{ (github.event_name == 'workflow_run' || inputs.build) && github.sha || github.event.inputs.tag || github.ref_name }}
+  BUILD: ${{ github.event_name == 'workflow_run' || inputs.build == true }}
 
 jobs:
   plan:
+    # After the tests: only green ones of a merge, and only while it is still the newest commit (a newer merge has its
+    # own tests and its own build). By hand, a build is made from main only.
+    if: >-
+      (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_sha == github.sha))
+      && (!inputs.build || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       services: ${{ steps.list.outputs.services }}
       version: ${{ steps.list.outputs.version }}
       package: ${{ steps.list.outputs.package }}
+      build: ${{ env.BUILD }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
+          fetch-depth: 0
       - id: list
+        env:
+          VERSION: ${{ inputs.test && 'test' || '' }}
         run: |
           python tools/release/images_compose.py --check
+          if [ "$BUILD" = true ]; then
+            VERSION="$(python tools/release/builds.py --next)"   # empty = nothing new for an installed Hestia
+            echo "event=build_planned version=${VERSION:-none}"
+          fi
           echo "services=$(python tools/release/images_compose.py --list)" >> "$GITHUB_OUTPUT"
-          echo "version=${{ inputs.test && 'test' || '${TAG#v}' }}" >> "$GITHUB_OUTPUT"
+          if [ "$BUILD" != true ] && [ -z "$VERSION" ]; then VERSION="${TAG#v}"; fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "package=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/hestia" >> "$GITHUB_OUTPUT"
 
   build:
     needs: plan
+    if: ${{ needs.plan.outputs.version != '' }}
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: 60
     strategy:
@@ -64,7 +94,7 @@ jobs:
         arch: ${{ fromJson(inputs.test && '["arm64"]' || '["amd64", "arm64"]') }}
     # An image that does not build on ARM must not block the PC release: the manifest step keeps what exists and
     # the installer builds the missing one locally.
-    continue-on-error: ${{ matrix.arch == 'arm64' && !inputs.try && !inputs.test }}
+    continue-on-error: ${{ matrix.arch == 'arm64' && !inputs.try && !inputs.test && needs.plan.outputs.build != 'true' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -99,6 +129,7 @@ jobs:
   # Ollama for a computer without a graphics card, without the graphics libraries (install.sh takes it instead of 1.8 GB).
   ollama:
     needs: plan
+    if: ${{ needs.plan.outputs.build != 'true' }}   # its file changes with official versions only
     strategy:
       matrix:
         arch: [amd64, arm64]
@@ -125,7 +156,7 @@ jobs:
 
   manifest:
     needs: [plan, build]
-    if: ${{ !cancelled() && !inputs.try }}
+    if: ${{ !cancelled() && !inputs.try && needs.plan.result == 'success' && needs.plan.outputs.version != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -142,7 +173,8 @@ jobs:
           VER: ${{ needs.plan.outputs.version }}
         run: |
           # Rebuilding an older tag by hand must not take «latest» back to it.
-          newest="$(git ls-remote --tags --refs "https://github.com/$GITHUB_REPOSITORY" 'v*.*.*' | sed 's|.*/v||' | sort -V | tail -n 1)"
+          newest="$({ git ls-remote --tags --refs "https://github.com/$GITHUB_REPOSITORY" 'v*.*.*' | sed 's|.*/v||'
+                     if [ "$BUILD" = true ]; then echo "$VER"; fi; } | sort -V | tail -n 1)"
           missing=""
           for svc in $(echo "$SERVICES" | python3 -c 'import json,sys; print(" ".join(i["service"] for i in json.load(sys.stdin)))'); do
             sources=""
@@ -165,6 +197,7 @@ jobs:
           if [ -n "$missing" ]; then
             echo "::warning::images missing (built locally by the installer):$missing"
           fi
+          if [ "$BUILD" = true ] && [ -n "$missing" ]; then exit 1; fi   # a build installs from a button: all or nothing
           if echo "$missing" | grep -q "/${{ inputs.test && 'arm64' || 'amd64' }}"; then exit 1; fi
 
   release:
@@ -177,9 +210,17 @@ jobs:
       - name: GitHub Release with notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VER: ${{ needs.plan.outputs.version }}
         run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
+          if [ "$BUILD" = true ]; then
+            gh release create "v$VER" --target "$TAG" --prerelease --generate-notes --title "Hestia $VER (intermediate build)"
+          elif gh release view "$TAG" >/dev/null 2>&1; then
             echo "event=release_exists tag=$TAG"
           else
             gh release create "$TAG" --verify-tag --generate-notes --title "Hestia ${TAG#v}"
           fi
+      - name: An official version takes the builds before it away
+        if: ${{ needs.plan.outputs.build != 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python tools/release/builds.py --clean

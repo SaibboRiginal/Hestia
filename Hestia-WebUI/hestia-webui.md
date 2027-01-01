@@ -774,6 +774,7 @@ the tunnel is off), so the login links follow it; requests to that host always n
 `features/updates/` (button «Updates» in Sistema): installed version and channel (link to the setting), the new
 version with what's new, «Install» (asks first), the running step every 3 s, history, «Torna alla versione di
 prima». Backend: `SetupController` whitelist `GET update`, `POST update/check|apply|back` (180 s; → Hephaestus).
+The intermediate builds (`vX.Y.1`, `.2` …) come here like any version. The page never names the programs underneath.
 
 ## Download page (`/download`, dossier `docs/work/2026-10-30-one-click-setup` §4.3)
 

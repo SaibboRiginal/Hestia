@@ -495,7 +495,7 @@ telegram/token|code|claim, backup) are called by the WebUI through the Hub (`/ap
   what people ask for (tunnel, Cloudflare, link, URL, phone, app), those of `machines_*` say they are only for other computers.
   With the address there is also `app_link` = `<url>/connect`, the site's door to the phone app, and `first_time`, where a new device is approved (read by the assistant). `GET /api/setup/address` →
   `{lan_ip}` (this machine's number in the home network, read by the WebUI for the app; never offered as a link).
-- **Aggiorna Hestia** (`setup/updater.py`, P6): versions = git tags `vX.Y.Z`; channel Themis
+- **Aggiorna Hestia** (`setup/updater.py`, P6): versions = git tags `vX.Y.Z` (`vX.Y.0` official, higher patch numbers = intermediate builds made by `.github/workflows/images.yml` after every merge on main, same treatment here); channel Themis
   `hephaestus.update.channel` (`stable` newest tag · `news` `origin/main`). `GET /api/setup/update` (installed,
   channel, available with notes, job, history, previous, blocked) · `POST update/check` · `POST update/apply {ref?}` ·
   `POST update/back` · `POST update/answer {answer}` (the Hermes question «Installo?») · `POST update/daily` (agenda
