@@ -379,7 +379,7 @@ def module_query(req: ModuleToolQueryRequest):
 
     specialized_request = retrieval_service.from_module_query(req)
     items = retrieval_service.search(specialized_request)
-    return {"domain": req.domain, "items": items}
+    return {"domain": req.domain, "items": [{k: v for k, v in i.items() if k not in ("id", "image")} for i in items]}
 
 
 @api_app.get("/api/tools")

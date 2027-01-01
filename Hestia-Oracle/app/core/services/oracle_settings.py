@@ -96,6 +96,9 @@ _TONE_SENTENCE = {"warm": "Tone: warm and friendly.", "neutral": "",
                   "direct": "Tone: direct, essential, no preambles.", "formal": "Tone: formal."}
 TONE, INSTRUCTIONS = "oracle.chat.tone", "oracle.chat.instructions"
 MODE = "oracle.chat.mode"
+# Picked with the button of the chat, for one conversation (scope session): the model that goes first and how much it
+# thinks (``thinking_levels``). Empty = automatic.
+CHAT_MODEL, CHAT_THINKING = "oracle.chat.model", "oracle.chat.thinking"
 PROFILE_MAX_TOKENS = "oracle.chat.profile_max_tokens"
 # Conversation modes (process, not brain): quick = one call no tools · auto = classifier decides ·
 # thinking = always agent loop + model reasoning · cot = deep reasoning, more turns, step-by-step plan.
@@ -111,6 +114,10 @@ _CHAT = [
             help="Added to every conversation (e.g. «always answer briefly»)."),
     setting(MODE, "Conversation mode", "enum", "auto", group="Chat", scope="user", options=MODES, order=2,
             help="Quick: one answer without tools. Auto: {assistant} decides. Thoughtful: reasons and uses tools. CoT: deep step by step reasoning (slower)."),
+    setting(CHAT_MODEL, "Model of the conversation", "string", "", group="Chat", scope="user", order=3, technical=True,
+            help="The model that answers first, as service/model. Empty = the first of the list «Talking with you»."),
+    setting(CHAT_THINKING, "How much to think in the conversation", "string", "", group="Chat", scope="user", order=4,
+            technical=True, help="none, minimal, low, medium, high, xhigh, max or on. Empty = as the conversation mode says."),
 ]
 
 # Context & local runtimes (dossier docs/work/2026-10-10-oracle-local-context). Endpoints stay in env.

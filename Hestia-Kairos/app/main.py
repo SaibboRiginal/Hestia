@@ -20,7 +20,7 @@ except ModuleNotFoundError:
 
 from hestia_common import recap
 from hestia_common.agenda_client import AgendaClient, job_rule, tells
-from hestia_common.display import action, display, item, money
+from hestia_common.display import action, display, item, money, page as place
 from hestia_common.mail_client import MailClient, mail_rule
 from hestia_common.mcp_helpers import MCPTool, undo
 from hestia_common.plugin_client import each_of, on_device, page, widget
@@ -178,7 +178,8 @@ def _card(d: dict) -> dict:
     return display(d["title"], lines=lines,
                    actions=[action(tr("Done"), "deadlines_done", {"deadline": d["id"]}, style="primary"),
                             action(tr("In 3 days"), "deadlines_snooze", {"deadline": d["id"], "days": 3}),
-                            action(tr("Tip"), "deadlines_advice", {"deadline": d["id"]})])
+                            action(tr("Tip"), "deadlines_advice", {"deadline": d["id"]})],
+                   open=place(f"deadline/{d['id']}"))
 
 
 def _list(days: int | None = None, category: str = "", status: str = "open") -> dict:
@@ -188,7 +189,8 @@ def _list(days: int | None = None, category: str = "", status: str = "open") -> 
     return {"count": len(items), **more, "items": [{"id": d["id"], "title": d["title"], "due": d["due"], "in_days": d["in_days"],
                                             "amount": d.get("amount"), "status": d["status"]} for d in items],
             "display": display(tr("Deadlines"), items=[item(d["title"], [_when(d)] + ([money(d['amount'])]
-                                                                               if d.get("amount") else []))
+                                                                               if d.get("amount") else []),
+                                                                 open=place(f"deadline/{d['id']}"))
                                                   for d in items[:30]],
                                lines=[] if items else [tr("No deadlines.")],
                                actions=[action(tr("Add"), "deadlines_add", style="primary")])}

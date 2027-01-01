@@ -8,6 +8,7 @@ from google import genai
 from google.genai import types
 
 from agents.providers import get_provider, is_provider_type
+from agents.providers.base import picked_level
 from core.services.llm_providers import CONNECT_SEC
 
 logger = logging.getLogger(f"hestia_oracle.{__name__}")
@@ -207,6 +208,20 @@ class UniversalAgent:
     #  Core ask
     # ─────────────────────────────────────────────────────────────────
 
+    def _ollama_think(self, thinking=None) -> bool | str:
+        """Ollama's ``think``: the level picked for the conversation, else what the chat mode asks."""
+        picked = picked_level()
+        if picked:
+            return {"none": False, "on": True}.get(picked, picked)
+        return bool(thinking if thinking is not None else self.thinking)
+
+    def _gemini_config(self, **extra) -> types.GenerateContentConfig:
+        """System prompt and, when one was picked for the conversation, the level of reasoning."""
+        picked = picked_level()
+        if picked:
+            extra["thinking_config"] = {"thinking_level": picked.upper()}
+        return types.GenerateContentConfig(system_instruction=self.role_prompt, **extra)
+
     def _level(self, thinking=None):
         """Thinking level for a provider type: the use-case setting can switch it off."""
         if not self.thinking:
@@ -264,9 +279,7 @@ class UniversalAgent:
             response = self.client.models.generate_content(
                 model=self.model_name,
                 contents=user_message,
-                config=types.GenerateContentConfig(
-                    system_instruction=self.role_prompt
-                )
+                config=self._gemini_config()
             )
             self._gemini_stats(response)
             return (response.text or "").strip()  # None when Gemini blocks/empty
@@ -278,11 +291,7 @@ class UniversalAgent:
                 "stream": False,
                 **self._ollama_options(),
             }
-            _think = thinking if thinking is not None else self.thinking
-            if _think:
-                payload["think"] = True
-            else:
-                payload["think"] = False
+            _think = payload["think"] = self._ollama_think(thinking)
             data = ollama_post(self.ollama_url, payload, self.ollama_timeout_sec)
             self._ollama_stats(data, len(payload["prompt"]))
             raw = str(data.get("response", "") or "").strip()
@@ -312,10 +321,7 @@ class UniversalAgent:
         response = self.client.models.generate_content(
             model=self.model_name,
             contents=user_message,
-            config=types.GenerateContentConfig(
-                system_instruction=self.role_prompt,
-                tools=[types.Tool(function_declarations=declarations)],
-            ),
+            config=self._gemini_config(tools=[types.Tool(function_declarations=declarations)]),
         )
         self._gemini_stats(response)
 
@@ -375,11 +381,7 @@ class UniversalAgent:
             "stream": False,
             **self._ollama_options(),
         }
-        _think = thinking if thinking is not None else self.thinking
-        if _think:
-            payload["think"] = True
-        else:
-            payload["think"] = False
+        _think = payload["think"] = self._ollama_think(thinking)
 
         logger.info(
             "event=ollama_tool_call_thinking model=%s think=%s tool_count=%d",
@@ -491,9 +493,7 @@ class UniversalAgent:
             for chunk in self.client.models.generate_content_stream(
                 model=self.model_name,
                 contents=user_message,
-                config=types.GenerateContentConfig(
-                    system_instruction=self.role_prompt
-                ),
+                config=self._gemini_config(),
             ):
                 last = chunk
                 if chunk.text:
@@ -512,10 +512,7 @@ class UniversalAgent:
             "stream": True,
             **self._ollama_options(),
         }
-        if self.thinking:
-            payload["think"] = True
-        else:
-            payload["think"] = False
+        payload["think"] = self._ollama_think()
         try:
             with requests.post(
                 self.ollama_url,
@@ -586,9 +583,7 @@ class UniversalAgent:
             response = self.client.models.generate_content(
                 model=self.model_name,
                 contents=contents,
-                config=types.GenerateContentConfig(
-                    system_instruction=self.role_prompt
-                ),
+                config=self._gemini_config(),
             )
             return (response.text or "").strip()  # None when Gemini blocks/empty
         except Exception as exc:
@@ -608,10 +603,7 @@ class UniversalAgent:
                 "stream": False,
                 **self._ollama_options(),
             }
-            if self.thinking:
-                payload["think"] = True
-            else:
-                payload["think"] = False
+            payload["think"] = self._ollama_think()
             try:
                 return str(ollama_post(self.ollama_url, payload, self.ollama_timeout_sec).get("response", "")).strip()
             except Exception as exc:

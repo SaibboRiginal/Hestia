@@ -202,7 +202,7 @@ class AgentRun:
                 meta = frame.get("metadata") or {}
                 self.emit(self.emit_frame("tool", agent_id=agent_id, module=spec.module, label=spec.label,
                                           tool=str(frame.get("tool") or ""), title=frame.get("title"), ok=bool(meta.get("ok")),
-                                          ms=int(meta.get("duration_ms") or 0)))
+                                          ms=int(meta.get("duration_ms") or 0), metadata=meta))
 
         board = self.board
         window = 0

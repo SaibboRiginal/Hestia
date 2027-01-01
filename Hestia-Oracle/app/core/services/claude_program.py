@@ -34,7 +34,7 @@ _SHORT = ("opus", "sonnet", "haiku")
 
 _lock = threading.Lock()          # guards the caches
 _install_lock = threading.Lock()  # one update at a time
-_list: tuple[float, str, list[dict[str, str]]] = (0.0, "", [])
+_list: tuple[float, str, list[dict[str, Any]]] = (0.0, "", [])
 _updating = False
 
 
@@ -133,10 +133,11 @@ def _handshake(timeout: float = 25) -> list[dict]:
     raise RuntimeError("no answer to the handshake")
 
 
-def _rows(raw: list[dict]) -> list[dict[str, str]]:
-    """``[{value, id}]``: what to pass to ``--model`` and the model it stands for today; each model once, the short
-    name first (it follows the newest one by itself), without «default»."""
-    out: list[dict[str, str]] = []
+def _rows(raw: list[dict]) -> list[dict[str, Any]]:
+    """``[{value, id, efforts}]``: what to pass to ``--model``, the model it stands for today and the levels of
+    reasoning it takes; each model once, the short name first (it follows the newest one by itself), without
+    «default»."""
+    out: list[dict[str, Any]] = []
     seen: set[str] = set()
     for row in raw:
         value = str((row or {}).get("value") or "").strip()
@@ -144,11 +145,12 @@ def _rows(raw: list[dict]) -> list[dict[str, str]]:
         if not value or value == "default" or ident in seen:
             continue
         seen.add(ident)
-        out.append({"value": value, "id": ident})
+        efforts = row.get("supportedEffortLevels") if row.get("supportsEffort", True) else None
+        out.append({"value": value, "id": ident, "efforts": [str(e) for e in efforts or []]})
     return out
 
 
-def models() -> list[dict[str, str]]:
+def models() -> list[dict[str, Any]]:
     """The models of the subscription, read from the program and kept for an hour. When it does not answer: the last
     list read, else the short names."""
     global _list
@@ -164,7 +166,7 @@ def models() -> list[dict[str, str]]:
         ttl = _LIST_TTL
         logger.info("event=claude_models_read version=%s models=%d", version(), len(fresh))
     except Exception as exc:
-        fresh = rows or [{"value": m, "id": m} for m in _SHORT]
+        fresh = rows or [{"value": m, "id": m, "efforts": []} for m in _SHORT]
         ttl = _FAILED_TTL
         logger.warning("[🔄] event=claude_models_unread error=%s using=%s", str(exc)[:160], "last" if rows else "short")
     with _lock:
@@ -176,6 +178,12 @@ def known_id(value: str) -> str:
     """The model a short name stands for, from the last list read ("" = not read yet). Never starts the program."""
     with _lock:
         return next((r["id"] for r in _list[2] if r["value"] == value), "")
+
+
+def efforts(model: str) -> list[str]:
+    """Levels of reasoning *model* (short name or whole id) takes, as the program tells them; [] = none or unknown."""
+    name = str(model or "").lower()
+    return next((list(r.get("efforts") or []) for r in models() if name in (r["value"].lower(), r["id"].lower())), [])
 
 
 def forget() -> None:

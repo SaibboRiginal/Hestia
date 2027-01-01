@@ -34,6 +34,7 @@ import requests
 
 from core.services import prompt_config
 from core.services import stream_emitter as _stream_emitter
+from core.services import tool_steps as _tool_steps
 from core.services.model_names import tool_label
 from core.services import llm_bus as _llm_bus
 from core.services import llm_stats as _llm_stats
@@ -963,20 +964,16 @@ def _run_agent_loop(
                     _ok, _result = _td.handler(**_tp)
                 except Exception as _exc:
                     _ok, _result = False, str(_exc)
+                _block, _result = _tool_steps.take(_result)
                 _dur = int((time.perf_counter() - _t0) * 1000)
                 return {"name": _tn, "ok": _ok, "result": _result,
-                        "duration_ms": _dur, "params": _tp}
+                        "duration_ms": _dur, "params": _tp, "block": _block}
 
             # Emit thinking: tool_call for each tool about to execute
             if on_thinking:
                 for tc in tool_calls_list:
-                    on_thinking(_stream_emitter.emit_thinking(
-                        action="tool_call",
-                        content=f"Calling {tc.get('name', '?')}...",
-                        turn=turn,
-                        tool_name=tc.get("name", ""),
-                        title=_title_of(tc.get("name", "")),
-                    ))
+                    on_thinking(_tool_steps.started(tc.get("name", ""), _title_of(tc.get("name", "")), turn,
+                                                    tc.get("params")))
 
             # While the owner's turn waits for its tools, the model calls those modules make go ahead of
             # background work in the local-model queue (llm_bus.owner_waiting).
@@ -1025,20 +1022,10 @@ def _run_agent_loop(
 
                 # ── Emit thinking: tool result ────────────────────────────
                 if on_thinking:
-                    result_preview = result_trunc if len(
-                        result_trunc) <= 300 else result_trunc[:300] + "..."
-                    on_thinking(_stream_emitter.emit_thinking(
-                        action="tool_result",
-                        content=result_preview,
-                        turn=turn,
-                        tool_name=tn,
-                        title=_title_of(tn),
-                        metadata={
-                            "ok": ok,
-                            "duration_ms": dur,
-                            "result_count": result_count,
-                        },
-                    ))
+                    on_thinking(_tool_steps.ended(
+                        tn, _title_of(tn), turn, ok=ok, ms=dur, text=result_trunc, count=result_count,
+                        params=r.get("params"), block=r.get("block"), service=getattr(_tdef, "service", ""),
+                        writes=bool(getattr(_tdef, "writes", False))))
 
                 if not ok:
                     _failed_calls.add(_call_key({"name": tn, "params": r.get("params") or {}}))

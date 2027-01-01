@@ -2,8 +2,8 @@
 (docs/work/2026-10-23-telegram-from-scratch §6).
 
 A module returns its usual JSON plus ``"display": display(...)``. Telegram draws it as one card (title, subtitle,
-lines, items, next-step buttons); the WebUI ignores it; Hestia-MCP removes it for every caller except Telegram, so
-models and external AIs see the same data as before. No emoji, no ids, no module names: plain Italian.
+lines, items, next-step buttons); the chat of the site shows it among the steps and behind the button under the answer
+(Oracle ``tool_steps``); Hestia-MCP keeps it apart for every other caller, so models and external AIs see only the data. No emoji, no ids, no module names: plain Italian.
 
     return {"items": rows, "display": display("Today's workout", subtitle="Push A · 5 exercises",
                                               items=[item(r["name"], [f"{r['sets']}×{r['reps']}"]) for r in rows],
@@ -17,14 +17,31 @@ TONES = ("danger", "warning", "success", "info")
 STYLES = ("primary", "success", "danger")
 
 
-def item(title: str, meta: Iterable[Any] = (), *, url: str = "", tone: str = "") -> dict:
-    """One line ``• title · meta · meta`` (``tone`` → a coloured dot instead of the bullet)."""
+def page(page_id: str, params: dict | None = None, module: str = "") -> dict:
+    """The page of the site where a thing lives (``houses/<id>``, ``documents`` with a folder): what the button under
+    the answer opens. *module* only when it is not the page's own module."""
+    out: dict[str, Any] = {"page": str(page_id)}
+    if params:
+        out["params"] = {str(k): str(v) for k, v in params.items() if v not in (None, "")}
+    if module:
+        out["module"] = str(module)
+    return out
+
+
+def item(title: str, meta: Iterable[Any] = (), *, url: str = "", tone: str = "", image: str = "",
+         open: dict | None = None) -> dict:
+    """One line ``• title · meta · meta`` (``tone`` → a coloured dot instead of the bullet). *image*: a picture's https
+    address and *open*: its page (:func:`page`), both for the site only."""
     out: dict[str, Any] = {"title": str(title or "").strip(),
                            "meta": [str(m) for m in meta if m not in (None, "") and str(m).strip()]}
     if url:
         out["url"] = str(url)
     if tone in TONES:
         out["tone"] = tone
+    if str(image).startswith("http"):
+        out["image"] = str(image)
+    if open:
+        out["open"] = open
     return out
 
 
@@ -40,10 +57,10 @@ def action(label: str, tool: str, args: dict | None = None, *, style: str = "") 
 
 def display(title: str, *, subtitle: str = "", lines: Iterable[str] = (), items: Iterable[dict] = (),
             actions: Iterable[dict] = (), footer: str = "", tone: str = "", image: str = "",
-            images: Iterable[str] = (), files: Iterable[dict] = ()) -> dict:
+            images: Iterable[str] = (), files: Iterable[dict] = (), open: dict | None = None) -> dict:
     """The block. ``lines``: plain sentences; ``items``: :func:`item`; ``actions``: :func:`action` (max 6 drawn);
     ``image``/``images``: public https URLs shown as photo / album; ``files``: :func:`file` (Archive blobs the
-    client fetches through Hub and shows as photo or document, max 10)."""
+    client fetches through Hub and shows as photo or document, max 10); ``open``: the page of the site that shows all of it (:func:`page`)."""
     out: dict[str, Any] = {"title": str(title or "").strip()}
     if subtitle:
         out["subtitle"] = str(subtitle)
@@ -68,6 +85,8 @@ def display(title: str, *, subtitle: str = "", lines: Iterable[str] = (), items:
     files = [f for f in files if isinstance(f, dict) and f.get("blob_id")][:10]
     if files:
         out["files"] = files
+    if open:
+        out["open"] = open
     return out
 
 

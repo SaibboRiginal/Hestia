@@ -3,6 +3,7 @@ from typing import Any, Optional
 
 import requests
 
+from domain.listing_key import listing_key
 from domain.places import in_place
 from core.archive_client import ArchiveDown
 from domain.wish import has_all, has_words, money
@@ -39,7 +40,10 @@ class ScoutRetrievalService:
         listing_status = entity.get("listing_status") or (
             entity.get("payload", {}).get("listing_status") if isinstance(entity.get("payload"), dict) else None
         )
+        media = entity.get("media") if isinstance(entity.get("media"), dict) else {}
         return {
+            "id": listing_key(entity.get("entity_id") or entity.get("url") or ""),
+            "image": str(entity.get("image") or next(iter(media.get("images") or []), "") or ""),
             "url": entity.get("url") or entity.get("entity_id"),
             "title": entity.get("title"),
             "price": entity.get("price"),
@@ -307,7 +311,7 @@ class ScoutRetrievalService:
 
     def display_of(self, items: list[dict], total: int | None = None) -> dict:
         """Telegram card of a listing search (hestia_common.display): one line per house, link on the title."""
-        from hestia_common.display import action, display, item
+        from hestia_common.display import action, display, item, page as place
         total = max(total or 0, len(items))
         rows = []
         for it in items[:20]:
@@ -315,7 +319,8 @@ class ScoutRetrievalService:
             rows.append(item(str(it.get("title") or tr("Home")).strip(),
                              [self._fmt_price(it.get("price")), self._fmt_surface(specs.get("surface_m2")),
                               self._fmt_rooms(specs.get("rooms")), str(it.get("address") or "").strip()],
-                             url=str(it.get("url") or "").strip()))
+                             url=str(it.get("url") or "").strip(), image=str(it.get("image") or ""),
+                             open=place(f"houses/{it['id']}") if it.get("id") else None))
         return display(tr("Available houses"), subtitle=tr("{0} found", total) if items else "", items=rows,
                        lines=[] if rows else [tr("No house found.")],
                        footer=tr("alt::and {0} more", total - 20) if total > 20 else "",

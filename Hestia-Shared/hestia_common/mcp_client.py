@@ -82,14 +82,16 @@ class MCPClient:
 
     def call(self, name: str, arguments: dict | None = None, *, session_id: str = "", notify_target: str = "",
              trace_id: str = "", service: str = "", origin_client: str = "", origin: str = "",
-             timeout: float | None = None) -> tuple[bool, Any]:
-        """``(ok, payload)``: the module's JSON answer on success, the error detail otherwise.
+             timeout: float | None = None, with_display: bool = False) -> tuple[bool, Any]:
+        """``(ok, payload)``: the module's JSON answer on success, the error detail otherwise. *with_display*: a dict
+        answer keeps its ``display`` block (``hestia_common.display``), for a caller that shows it to a person and takes
+        it out before a model reads the answer.
         ``origin_client`` = the client the user is talking from (webui, telegram), sent to the module as
         ``X-Hestia-Client`` (e.g. Themis answers a chat-born proposal with a confirm card for that client).
         ``origin`` = ``<kind>:<ref>`` of the turn (``hestia_common.origin``), sent to the module as ``X-Hestia-Origin``."""
         hestia = {k: v for k, v in {"session_id": session_id, "notify_target": notify_target, "trace_id": trace_id,
                                     "service": service, "client": origin_client, "origin": origin,
-                                    "timeout_seconds": timeout}.items() if v}
+                                    "display": with_display, "timeout_seconds": timeout}.items() if v}
         try:
             result = self._rpc("tools/call", {"name": name, "arguments": arguments or {}, "_meta": {"hestia": hestia}},
                                timeout=(timeout or self.timeout) + 2)
@@ -102,6 +104,9 @@ class MCPClient:
             payload = "\n".join(texts)
         if isinstance(payload, dict) and hestia_meta(result).get("wrapped"):
             payload = payload.get("result")   # non-object answers are wrapped by the server
+        shown = hestia_meta(result).get("display")
+        if with_display and isinstance(payload, dict) and isinstance(shown, dict):
+            payload = {**payload, "display": shown}
         return (not result.get("isError"), payload)
 
 

@@ -122,6 +122,15 @@ def wav_duration(data: bytes) -> float:
         return 0.0
 
 
+def cut_from(wav16k: bytes, start: float) -> bytes:
+    """The WAV from *start* seconds on."""
+    if start <= 0:
+        return wav16k
+    frames, rate, width, channels = wav_frames(wav16k)
+    at = int(start * rate) * width * channels
+    return wav_bytes(frames[at:], rate, width, channels)
+
+
 def peak(wav: bytes) -> float:
     """Loudest sample of a 16-bit WAV, 0..1 (0 = silent or unreadable). A voice that answers with a mute file
     is an error to say, never a «played» with nothing heard."""

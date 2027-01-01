@@ -26,7 +26,7 @@ except ModuleNotFoundError:
     from hestia_common.logging_utils import create_log_control_router, setup_service_logging
 
 from hestia_common import recap
-from hestia_common.display import action, display, item
+from hestia_common.display import action, display, item, page as place
 from hestia_common.agenda_client import AgendaClient, job_rule, tells
 from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
 from hestia_common import search as finder
@@ -692,7 +692,7 @@ def suggest_display(r: dict) -> dict:
     acts = [action(tr("I'll wear {0}", o['name'] or f'idea {n}')[:24], "wardrobe_log_worn",
                    {"outfit": o["name"]} if o.get("saved") else {"pieces": o["piece_ids"]}, style="primary" if n == 1 else "")
             for n, o in enumerate((r.get("items") or [])[:3], 1)]
-    return display(tr("What should I wear"), subtitle=sub, items=rows,
+    return display(tr("What should I wear"), subtitle=sub, items=rows, open=place("what-to-wear"),
                    lines=[] if rows else [tr("I can't find a suitable combination among the available items.")],
                    actions=acts + [action(tr("More ideas"), "wardrobe_suggest")])
 

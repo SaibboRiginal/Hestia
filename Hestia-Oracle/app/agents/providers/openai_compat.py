@@ -20,7 +20,7 @@ from typing import Any, Iterator
 
 import requests
 
-from agents.providers.base import LLMProvider, split_static, think_level, tool_result
+from agents.providers.base import LLMProvider, picked_level, split_static, think_level, tool_result
 from agents.providers.endless import Watch
 
 logger = logging.getLogger("hestia_oracle.providers.openai")
@@ -98,15 +98,22 @@ class OpenAICompatProvider(LLMProvider):
 
     def _body(self, model: str, messages: list[dict], thinking: Any, **extra) -> dict:
         body: dict[str, Any] = {"model": model, "messages": messages, **extra}
+        picked = picked_level()
         if not self._home():
+            if picked and "deepseek.com" in str(self.config.get("base_url") or "").lower():
+                body["thinking"] = {"type": "disabled" if picked == "none" else "enabled"}
+            if picked and not (picked == "none" and "thinking" in body):
+                body["reasoning_effort"] = picked
             return body     # cloud services (OpenAI, Groq…) refuse the fields they do not know: 400 at every call
         if self.config.get("cache_prompt"):
             body["cache_prompt"] = True  # llama-server extension; ignored by most other servers
         level = think_level(thinking)
+        if picked:
+            level = "fast" if picked == "none" else "normal"
         if level == "fast":
             body["chat_template_kwargs"] = {"enable_thinking": False}
         if self._strata():
-            body["reasoning_effort"] = {"fast": "none", "normal": "low", "deep": "high"}[level]
+            body["reasoning_effort"] = {"fast": "none", "normal": "low", "deep": "high"}[level] if not picked else picked
         return body
 
     def _timeout(self) -> tuple[int, int]:

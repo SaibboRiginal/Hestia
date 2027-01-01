@@ -255,7 +255,7 @@ except Exception as exc:
 
 from core.services import oracle_settings as _oracle_settings  # noqa: E402
 from core.services import llm_stats  # noqa: E402
-from core.services import llm_bus  # noqa: E402
+from core.services import llm_bus, thinking_levels  # noqa: E402
 from core.services import live_turns  # noqa: E402
 from core.services import activity_log  # noqa: E402
 from core.services import prompt_config as _prompt_config  # noqa: E402
@@ -1350,10 +1350,14 @@ def chat_endpoint(req: ChatRequest, request: Request):
     try:
         current_session = req.session_id if req.session_id else str(
             uuid.uuid4())
+        # The model and the level picked with the button of the chat, for this conversation only.
+        pick = thinking_levels.read_pick(req.client or "", current_session) if turn_origin["level"] == "user" else {}
 
         # No model can answer (every step out of quota or not configured): refuse like an unreachable Oracle, so
         # the client queues the message and it is answered when a model is back (oracle-offline v3 E).
-        if _no_usable_model():
+        with thinking_levels.picked(pick):
+            unable = _no_usable_model()
+        if unable:
             asked = _ask_to_go_on(req, current_session) if turn_origin["level"] == "user" else None
             if asked:
                 return StreamingResponse(iter(asked), media_type="application/x-ndjson")
@@ -1402,7 +1406,7 @@ def chat_endpoint(req: ChatRequest, request: Request):
         if stage:
             stream = stage_marker.filter_stream(stream, stage["stickers"])
         # The owner's turn goes ahead of background work in the local-model queue (llm_bus).
-        stream = llm_bus.bind(stream, llm_bus.for_origin(turn_origin))
+        stream = thinking_levels.bind(llm_bus.bind(stream, llm_bus.for_origin(turn_origin)), pick)
         stream = llm_stats.bind_session(current_session, stream, client=req.client or "")
         # The turn runs on its own: a client that leaves never stops it, its answer is finished and saved; the
         # response only follows it (docs/work/2026-11-27-chat-turn-survives).
@@ -1948,8 +1952,32 @@ def clear_chat_endpoint(session_id: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+class DictationRequest(BaseModel):
+    text: str
+    session_id: str = ""
+
+
+@app.post("/api/chat/dictation")
+def tidy_dictation(req: DictationRequest):
+    """A dictated message put in order with the conversation beside it: ``{text, changed, said}``. Never fails: his own
+    words come back when no model could do it."""
+    from core.services import dictation
+    from hestia_common.i18n import identity_now
+    history = engine._hub.get_history(req.session_id, limit=6, timeout=4) if req.session_id else []
+    who = identity_now()
+    names = ", ".join(str(n) for n in (who.get("assistant"), who.get("owner")) if n) if isinstance(who, dict) else ""
+    return dictation.tidy(req.text, history, names)
+
+
+@app.get("/api/chat/models")
+def get_chat_models(session_id: str = "", client: str = ""):
+    """The button «model and level» of the chat: who answers now, what was picked for this conversation, the models
+    already in the lists and the levels of reasoning each one really has."""
+    return thinking_levels.view(client, session_id)
+
+
 @app.get("/api/chat/context")
-def get_context_stats(session_id: str):
+def get_context_stats(session_id: str, client: str = ""):
     """Return context-window usage stats for *session_id*.
 
     Token counts via Ollama /api/tokenize (cached) with heuristic fallback.
@@ -1957,7 +1985,8 @@ def get_context_stats(session_id: str):
     ``runtime`` = measured per-agent stats of the last calls (prompt size, cache reuse, speed).
     """
     try:
-        stats = engine.estimate_context_stats(session_id)
+        with thinking_levels.picked(thinking_levels.read_pick(client, session_id)):
+            stats = engine.estimate_context_stats(session_id)
         return {"session_id": session_id, **stats}
     except Exception as e:
         logger.exception(

@@ -66,13 +66,21 @@ def _claude_step(use_case: str) -> dict | None:
 
 def brain(use_case: str = "oracle.general") -> dict[str, str]:
     """The settings plus the model that answers *use_case*: the one of its list."""
+    from core.services import thinking_levels
     cfg = settings_now()
-    if cfg["agent"] == "claude":
+    if cfg["agent"] == "claude" or _picked(use_case):
         step = _claude_step(use_case)
         if step:
-            cfg.update(model=step["model"], provider=step["provider"],
-                       effort={"true": "high", "false": "low"}.get(str(step.get("thinking") or ""), ""))
+            cfg.update(agent="claude", model=step["model"], provider=step["provider"],
+                       effort=thinking_levels.level_for(use_case, step["provider"], step["model"])
+                       or {"true": "high", "false": "low"}.get(str(step.get("thinking") or ""), ""))
     return cfg
+
+
+def _picked(use_case: str) -> bool:
+    """Whether a model was picked for this conversation: then it alone says who runs the turn."""
+    from core.services import thinking_levels
+    return bool(thinking_levels.pick().get("model")) and use_case in thinking_levels.USES
 
 
 def mode_for(use_case: str) -> str:
@@ -82,7 +90,7 @@ def mode_for(use_case: str) -> str:
     conf = llm_chains.usecase_config(use_case)
     if conf["mode"] == "internal":
         return "internal"
-    if _chosen(conf["chain"]):
+    if _chosen(conf["chain"]) or _picked(use_case):
         return "external" if _claude_step(use_case) else "internal"
     cfg = settings_now()
     if conf["mode"] != "external" and cfg["mode"] != "external":
@@ -109,7 +117,7 @@ def _chosen(chain: str) -> bool:
 
 def falls_back(use_case: str) -> bool:
     """Whether another model answers when the external agent did not: always with a list of the page Models."""
-    return by_list(use_case) or settings_now()["fallback"] == "internal"
+    return by_list(use_case) or _picked(use_case) or settings_now()["fallback"] == "internal"
 
 
 def available(agent: str = "") -> tuple[bool, str]:
@@ -121,14 +129,15 @@ def available(agent: str = "") -> tuple[bool, str]:
 
 # ── tool runs (one per turn, read by the MCP bridge through /api/agent-bridge/<token>) ───────────────────────
 
-def open_run(tools: list, inbox: list | None = None) -> str:
-    """*inbox*: tools that join the turn while it runs (a module opened with ``module_manual``)."""
+def open_run(tools: list, inbox: list | None = None, on_step=None) -> str:
+    """*inbox*: tools that join the turn while it runs (a module opened with ``module_manual``). *on_step*: gets the
+    frames of every tool used (``tool_steps``), so the chat shows them while the agent works."""
     token = secrets.token_urlsafe(24)
     with _lock:
         now = time.time()
         for old in [k for k, r in _runs.items() if r["expires"] < now]:
             del _runs[old]
-        _runs[token] = {"tools": {t.name: t for t in tools}, "inbox": inbox if inbox is not None else [], "log": [],
+        _runs[token] = {"tools": {t.name: t for t in tools}, "inbox": inbox if inbox is not None else [], "log": [], "on_step": on_step,
                         "expires": now + _RUN_TTL}
     return token
 
@@ -166,14 +175,25 @@ def call_tool(token: str, name: str, params: dict) -> dict:
     tool = run["tools"].get(name)
     if tool is None:
         return {"ok": False, "result": f"Unknown tool: {name}"}
+    from core.services import tool_steps
+    title, on_step = getattr(tool, "title", "") or name, run.get("on_step")
+    with _lock:
+        run["used"] = turn = run.get("used", 0) + 1
+    if on_step:
+        on_step(tool_steps.started(name, title, turn, params))
     t0 = time.perf_counter()
     try:
         ok, result = tool.handler(**(params or {}))
     except Exception as exc:
         ok, result = False, str(exc)
+    block, result = tool_steps.take(result)
+    ms = int((time.perf_counter() - t0) * 1000)
     preview = result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, default=str)
-    logger.info("event=external_agent_tool tool=%s ok=%s duration_ms=%d result_chars=%d", name, ok,
-                int((time.perf_counter() - t0) * 1000), len(preview))
+    if on_step:
+        on_step(tool_steps.ended(name, title, turn, ok=ok, ms=ms, text=preview, params=params, block=block,
+                                 count=len(result) if isinstance(result, list) else 1,
+                                 service=getattr(tool, "service", ""), writes=bool(getattr(tool, "writes", False))))
+    logger.info("event=external_agent_tool tool=%s ok=%s duration_ms=%d result_chars=%d", name, ok, ms, len(preview))
     with _lock:
         run["log"].append({"tool": name, "ok": bool(ok), "result_preview": preview[:300], "turn": len(run["log"]) + 1,
                            "writes": bool(getattr(tool, "writes", False)), "title": getattr(tool, "title", "") or name,
@@ -229,7 +249,8 @@ def forget(session_id: str) -> None:
 # ── turns ────────────────────────────────────────────────────────────────────
 
 def run_turn(*, session_id: str, user_message: str, system_prompt: str, primer: str, tools: list,
-             use_case: str = "oracle.general", turn_notes: str = "", inbox: list | None = None) -> tuple[str, list[dict]]:
+             use_case: str = "oracle.general", turn_notes: str = "", inbox: list | None = None,
+             on_step=None) -> tuple[str, list[dict]]:
     """One chat turn by the external agent with Hestia's tools. Returns (answer, tool log). *turn_notes*: what holds
     for this message only (time, presence, quoted message, voice…), so it goes with the message, resumed or not."""
     cfg = brain(use_case)
@@ -242,7 +263,7 @@ def run_turn(*, session_id: str, user_message: str, system_prompt: str, primer: 
     resume = _cached(session_id, cfg["agent"], cfg["model"])
     before = [p for p in ("" if resume else primer.strip(), turn_notes.strip()) if p]
     prompt = "\n\n".join([*before, f"USER: {user_message}"]) if before else user_message
-    token = open_run(tools, inbox)
+    token = open_run(tools, inbox, on_step)
     try:
         result = _timed(adapter, use_case, cfg, system_prompt, prompt, resume, token)
     except AgentError as exc:

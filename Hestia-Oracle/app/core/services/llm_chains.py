@@ -27,7 +27,7 @@ from hestia_common import claude_limit
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 from agents.providers.endless import Endless, Watch
-from core.services import embedding_phrases, llm_bus
+from core.services import embedding_phrases, llm_bus, thinking_levels
 
 logger = logging.getLogger("hestia_oracle.llm_chains")
 
@@ -78,6 +78,8 @@ ORACLE_USECASES: dict[str, tuple[str, str, str, str]] = {
                                  "When the answering model can't see images, a model that sees them describes them first."),
     "oracle.check_rounds": ("Idle-loop check", "fast", "false",
                               "When the assistant repeats the same calls: a quick look to understand whether it is waiting or looping."),
+    "oracle.dictation": ("Dictated messages", "chat", "false",
+                         "Puts in order what you dictate (names, commas, repetitions) before you send it."),
     "oracle.embedding": ("Embedding (search)", "embedding", "false",
                          "Vectors for memory and documents. Changing it makes the vectors already saved different."),
 }
@@ -499,8 +501,9 @@ def usecase_config(uc: str) -> dict:
 
 
 def chain_steps(uc: str) -> list[dict]:
+    """The list of *uc* as it answers now; the model picked for the conversation of this turn goes in front."""
     cfg = usecase_config(uc)
-    return steps_of(cfg["chain"], cfg["mode"])
+    return thinking_levels.first(uc, steps_of(cfg["chain"], cfg["mode"]))
 
 
 # ── Thinking per step ──────────────────────────────────────────────────────────
@@ -575,7 +578,7 @@ class ChainAgent:
         """(index, step, agent) of the usable steps now: provider configured/available, not exhausted."""
         cfg = usecase_config(self.use_case)
         return [(i, step, self._agent(step, step_thinking(step, cfg["thinking"])))
-                for i, step in usable(self.use_case, steps_of(cfg["chain"], cfg["mode"]))]
+                for i, step in usable(self.use_case)]
 
     def _first(self):
         steps = self.steps()
@@ -634,7 +637,7 @@ class ChainAgent:
                      " | ".join(errors) or "no usable step")
         out = ChainExhausted(f"chain '{cfg['chain']}' ({self.use_case}): "
                              + (" | ".join(errors) or "no usable step (keys, logins or quota)"))
-        out.said = self._why(steps_of(cfg["chain"], cfg["mode"]), errors)
+        out.said = self._why(chain_steps(self.use_case), errors)
         return out
 
     @staticmethod
@@ -671,8 +674,8 @@ class ChainAgent:
                     if method == "embed":    # embeddings never queue (llm_bus docstring)
                         result = agent.embed(embedding_phrases.apply(step, *args, **kwargs))
                     else:
-                        result = _in_line(step["provider"], self.use_case,
-                                          lambda: getattr(agent, method)(*args, **kwargs))
+                        result = _in_line(step["provider"], self.use_case, lambda: thinking_levels.call(
+                            self.use_case, step["provider"], step["model"], lambda: getattr(agent, method)(*args, **kwargs)))
                 except llm_bus.Expired:
                     raise    # the caller gave up: no other step either
                 except Exception as exc:
@@ -727,7 +730,8 @@ class ChainAgent:
                         logger.info("event=vision_bridge_used use_case=%s model=%s", self.use_case, step["model"])
                         return agent.ask(f"[Attached image, described by a model that sees]\n{description}"
                                          f"\n\n{user_message}")
-                    result = _in_line(step["provider"], self.use_case, run)
+                    result = _in_line(step["provider"], self.use_case, lambda: thinking_levels.call(
+                        self.use_case, step["provider"], step["model"], run))
                 except llm_bus.Expired:
                     raise
                 except Exception as exc:
@@ -810,7 +814,7 @@ class ChainAgent:
             started, watch = False, Watch()
             with self._usage(index, step) as usage:
                 pass   # the context is re-bound around each next(): a generator may resume elsewhere
-            stream = agent.ask_stream(user_message)
+            stream: Iterator[str] = iter(())
             # One local worker for the whole stream of this step (the model is generating until it ends).
             bus = llm_bus.slot(step["provider"], self.use_case, mark=False)
             bus.__enter__()
@@ -818,7 +822,11 @@ class ChainAgent:
                 while True:
                     bound = llm_usage.resume(usage)
                     try:
-                        token = next(stream)
+                        if started:
+                            token = next(stream)
+                        else:       # the call starts here: with the level picked, or once more without it
+                            stream, token = thinking_levels.call(self.use_case, step["provider"], step["model"],
+                                                                 lambda: _begin(agent.ask_stream(user_message)))
                     except StopIteration:
                         break
                     finally:
@@ -839,6 +847,11 @@ class ChainAgent:
             llm_usage.finish(usage)
             return
         raise self._exhausted(errors)
+
+
+def _begin(stream: Iterator[str]) -> tuple[Iterator[str], str]:
+    """A stream with its first piece taken. An empty one is a plain end (``StopIteration``)."""
+    return stream, next(stream)
 
 
 def _still_wanted(use_case: str, errors: list[str]) -> None:

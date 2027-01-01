@@ -111,6 +111,8 @@ class MCPServer:
                     client or "-", ok, status, int((time.perf_counter() - t0) * 1000))
         if ctx.get("external") and ctx.get("on_call"):
             ctx["on_call"](tool, ok, payload)
+        shown = payload.get("display") if hestia.get("display") and not ctx.get("external") \
+            and isinstance(payload, dict) else None      # asked by the chat, which draws it beside the answer
         if client != "telegram":
             # The display block is for Telegram's cards (hestia_common.display): models see the plain data.
             payload = strip_display(payload)
@@ -118,7 +120,8 @@ class MCPServer:
         text = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False, default=str)
         return {"content": [{"type": "text", "text": text}], "structuredContent": structured, "isError": not ok,
                 "_meta": {"hestia": {"status_code": status, "service": req["service"],
-                                     "wrapped": not isinstance(payload, dict)}}}
+                                     "wrapped": not isinstance(payload, dict),
+                                     **({"display": shown} if isinstance(shown, dict) else {})}}}
 
     def _route(self, req: dict, timeout: float) -> tuple[bool, int, Any]:
         envelope = {"method": req["method"], "headers": req["headers"], "query": req["query"], "body": req["body"],

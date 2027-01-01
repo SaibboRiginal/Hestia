@@ -33,7 +33,27 @@ public class ChatController : ControllerBase
     public async Task<IActionResult> Context()
     {
         var (status, payload) = await _hub.RouteRawAsync("oracle", "/api/chat/context", HttpMethod.Get,
-            query: new Dictionary<string, string> { ["session_id"] = _sessionManager.GetSession() }, timeoutSeconds: 15);
+            query: new Dictionary<string, string> { ["session_id"] = _sessionManager.GetSession(), ["client"] = "webui" }, timeoutSeconds: 15);
+        return StatusCode(status, payload);
+    }
+
+    /// <summary>The button "model and level": who answers now, the models already set up and the levels each one has,
+    /// with what was picked for the current conversation.</summary>
+    [HttpGet("models")]
+    public async Task<IActionResult> Models()
+    {
+        var (status, payload) = await _hub.RouteRawAsync("oracle", "/api/chat/models", HttpMethod.Get,
+            query: new Dictionary<string, string> { ["session_id"] = _sessionManager.GetSession(), ["client"] = "webui" }, timeoutSeconds: 40);
+        return StatusCode(status, payload);
+    }
+
+    /// <summary>A dictated message put in order with the current conversation beside it.</summary>
+    [HttpPost("dictation")]
+    public async Task<IActionResult> Dictation([FromBody] JsonElement body)
+    {
+        var text = body.ValueKind == JsonValueKind.Object && body.TryGetProperty("text", out var t) ? t.GetString() ?? "" : "";
+        var (status, payload) = await _hub.RouteRawAsync("oracle", "/api/chat/dictation", HttpMethod.Post,
+            new { text, session_id = _sessionManager.GetSession() }, timeoutSeconds: 25);
         return StatusCode(status, payload);
     }
 
