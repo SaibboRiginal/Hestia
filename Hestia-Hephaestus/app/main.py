@@ -142,6 +142,15 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         tz=os.getenv("TZ") or None, timeout_seconds=240,
         tells=_tells("When there is a new version of me, I ask you at {time} whether to install it."),
         description="If there is a new version I ask you whether to install it (System → Updates).")])
+
+    def _finish_update() -> None:
+        time.sleep(60)   # the modules the update restarted are still coming up
+        try:
+            setup_router.updater.finish_started()
+        except Exception as error:
+            logger.warning("[🔄] event=update_completion_failed error=%s", str(error)[:200])
+
+    threading.Thread(target=_finish_update, daemon=True, name="finish-update").start()
     if forge.cfg.enabled:
         forge.start()
     yield
