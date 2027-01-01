@@ -57,6 +57,20 @@ def test_the_time_it_was_really_done(env):
         after.save({"template_id": t["id"], "date": (hc.today() + timedelta(days=1)).isoformat()})
 
 
+def test_exercises_done_yesterday_without_a_plan(env):
+    """«yesterday I did bench 4x8 with 60»: it was written on today, in a workout left open (real run, 2027-01-01)."""
+    hc, after, _ = env
+    day = hc.today() - timedelta(days=1)
+    out = after.sets_done("panca piana 60x8x4", day.isoformat())
+    assert out["logged"] == 4 and out["date"] == day.isoformat() and not hc.active_session()
+    assert after.sets_done("squat 80x5", day.isoformat())["session_id"] == out["session_id"]
+    assert [s["id"] for s in after.steps(day)] == [f"done:{out['session_id']}"]
+    assert len(_sets(hc, out["session_id"])) == 5 and after._done_on(hc.today()) == []
+    assert not after.sets_done("bla bla", day.isoformat())["saved"]
+    with pytest.raises(domain.Invalid):
+        after.sets_done("panca piana 60x8", (hc.today() + timedelta(days=1)).isoformat())
+
+
 def test_an_activity_is_written_once_and_taken_back(env):
     hc, after, _ = env
     a = after.save({"id": "x", "kind": "stretch", "minutes": 15})

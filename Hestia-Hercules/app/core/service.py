@@ -547,6 +547,17 @@ class Hercules:
     def log_sets_text(self, session_id: str | None, text: str) -> dict:
         """Natural logging: 'bench 80x8, 80x8, 77.5x7; pull up 8, 7, 6' (into the active session, or a new one)."""
         sess = self.get("session", session_id) if session_id else self.active_session()
+        found, unknown = self.read_sets(text)
+        if not sess and not found:                # nothing understood: no empty workout is left open
+            return {"session_id": None, "logged": 0, "unknown": unknown, "session": None}
+        sess = sess or self.start_session(name=tr("Training"))
+        for one in found:
+            self.log_set(sess["id"], one)
+        return {"session_id": sess["id"], "logged": len(found), "unknown": unknown,
+                "session": self.session_detail(sess["id"])}
+
+    def read_sets(self, text: str) -> tuple[list[dict], list[str]]:
+        """The sets written in *text* and what was not understood; nothing is saved."""
         exs = self.store.items("exercise")
         found, unknown = [], []
         pounds = self.cfg("units", "kg") == "lb"
@@ -580,13 +591,7 @@ class Hercules:
                     found.append({"exercise_id": ex["id"], "reps": int(hit["only"])})
                 else:
                     unknown.append(hit["other"].strip(" ,"))
-        if not sess and not found:                # nothing understood: no empty workout is left open
-            return {"session_id": None, "logged": 0, "unknown": unknown, "session": None}
-        sess = sess or self.start_session(name=tr("Training"))
-        for one in found:
-            self.log_set(sess["id"], one)
-        return {"session_id": sess["id"], "logged": len(found), "unknown": unknown,
-                "session": self.session_detail(sess["id"])}
+        return found, unknown
 
     def _find_exercise(self, name: str, exs: list[dict]) -> dict | None:
         n = name.lower().strip()

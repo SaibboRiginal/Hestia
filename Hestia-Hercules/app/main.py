@@ -382,6 +382,8 @@ def session_start_next(body: dict = Body(default={})):
 
 @app.post(f"{API}/sessions/log-text")
 def session_log_text(body: dict = Body(...)):
+    if body.get("date"):
+        return after.sets_done(str(body.get("text") or ""), str(body["date"]))
     return hercules.log_sets_text(body.get("session_id"), str(body.get("text") or ""))
 
 
@@ -1115,7 +1117,11 @@ try:
         s = hercules.start_session(tid)
         return {"session_id": s["id"], "name": s["name"], "exercises": [b["exercise"].get("name") for b in s["blocks"]]}
 
-    def _log(text: str = "") -> dict:
+    def _log(text: str = "", date: str = "") -> dict:
+        if date:
+            out = after.sets_done(text, date)
+            signals.changed()
+            return out
         r = hercules.log_sets_text(None, text)
         return {"logged": r["logged"], "unknown": r["unknown"], "session_id": r["session_id"]}
 
@@ -1244,7 +1250,8 @@ try:
         t = hercules.find_template(workout) if workout else None
         kind = kind_of(workout) if workout and not t else ""
         if kind == "other":
-            return {"error": tr("I don't know the workout «{0}».", workout), "workouts": [x["name"] for x in hercules.templates()]}
+            return {"error": tr("I don't know the workout «{0}».", workout), "workouts": [x["name"] for x in hercules.templates()],
+                    "hint": "exercises done without one of these plans: fitness_log_sets with their sets and the date"}
         if not kind and not (same or changes):
             v = after.view((t or {}).get("id") or "")
             return {"saved": False, "ask": "was it this workout? all the same as last time, or what changed? easy, right or hard?", "workout": v["name"],
@@ -1294,8 +1301,9 @@ try:
                 telegram_group="training",
                 telegram={"section": "Today", "primary": 1}),
         MCPTool(name="fitness_log_sets", description=("Log sets in the workout in progress from text: 'bench 80x8, 80x8, 77.5x7; pull up 8, 7, 6'. "
-                                                      "Weight x reps (x sets), optional @RPE."),
-                parameters={"type": "object", "properties": {"text": S}, "required": ["text"]}, handler=_t(_log),
+                                                      "Weight x reps (x sets), optional @RPE. They tell it afterwards («yesterday I did bench 4x8 with 60»): "
+                                                      "`date` = the day they did it, and it is saved as a finished workout of that day."),
+                parameters={"type": "object", "properties": {"text": S, "date": S}, "required": ["text"]}, handler=_t(_log),
                 title="Log set", method="POST", path=f"{API}/sessions/log-text", clients=["telegram", "ui"],
                 telegram_group="training",
                 telegram={"section": "Today"}),
