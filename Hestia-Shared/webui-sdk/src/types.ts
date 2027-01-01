@@ -90,6 +90,10 @@ export interface HestiaHost {
   assistant(open: AssistantOpen): void;
   /** Sends what the owner wrote in the page's box; the answer opens next to it (kit `hxk-say`). */
   say?(text: string, hints?: Record<string, string | number>): void;
+  /** The site's own chat inside the page, on one thing of it: `el` is the page's element, that draws a `<slot name="chat">`.
+   *  `session` = the thing (its conversation is found again there), `answered` = an answer ended, the data may have changed.
+   *  Gives back how to take it away. An older WebUI lacks it: then keep `hxk-say`. */
+  chat?(el: HTMLElement, opts: { session: string; hints?: Record<string, string | number>; placeholder?: string; answered?: () => void }): () => void;
   /** Where the assistant's figure sits while this element is on the page (kit `hxk-hero`). */
   seat?(el: HTMLElement | null): void;
   /** The page has a box at the bottom (kit `hxk-say` tells it by itself). */

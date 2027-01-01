@@ -542,7 +542,10 @@
   "jogging",
   "jog"
  ],
- "hercules.activity.stretch": ["stretch", "stretching"],
+ "hercules.activity.stretch": [
+  "stretch",
+  "stretching"
+ ],
  "hercules.activity.swim": [
   "swim",
   "swimming",
@@ -554,7 +557,10 @@
   "hike",
   "hiking"
  ],
- "hercules.attachment_hint": ["workout plan", "gym plan"],
+ "hercules.attachment_hint": [
+  "workout plan",
+  "gym plan"
+ ],
  "hercules.body.ankle": [
   "ankles"
  ],
@@ -1446,8 +1452,19 @@
   "i(?:'ve| have)\\s+(?:already\\s+)?(?:logged|saved|noted|marked|set|created|added|removed|cancelled|canceled|deleted|moved|reduced|scheduled|stored|enabled|disabled)\\b",
   "i(?:'ll| will)\\s+(?:log|note|reduce|move|cancel|delete|set|schedule|store)\\s+(?:the|it|your|all|every)\\b"
  ],
- "oracle.no_confirm": ["(?<!not )(?<!n't )do (?:it|them|that|everything) (?:automatically|by yourself|on your own)", "without (?:asking|confirm)", "don'?t ask (?:me )?(?:again|every time|for confirmation)", "stop asking", "automatic mode", "auto mode"],
- "oracle.ask_confirm": ["ask me (?:first|before|every time|always)", "always ask", "manual mode"],
+ "oracle.no_confirm": [
+  "(?<!not )(?<!n't )do (?:it|them|that|everything) (?:automatically|by yourself|on your own)",
+  "without (?:asking|confirm)",
+  "don'?t ask (?:me )?(?:again|every time|for confirmation)",
+  "stop asking",
+  "automatic mode",
+  "auto mode"
+ ],
+ "oracle.ask_confirm": [
+  "ask me (?:first|before|every time|always)",
+  "always ask",
+  "manual mode"
+ ],
  "oracle.delete_ask": [
   "delete",
   "remove",
@@ -1727,6 +1744,9 @@
  "scout.label.air_conditioning": [
   "air conditioning"
  ],
+ "scout.label.attic": [
+  "attic"
+ ],
  "scout.label.balcony": [
   "balcony"
  ],
@@ -1845,7 +1865,8 @@
  ],
  "scout.label.total_floors": [
   " floors",
-  " storeys"
+  " storeys",
+  "building floors"
  ],
  "scout.label.usable_surface": [
   "usable"
@@ -1865,9 +1886,8 @@
  ],
  "scout.page.sold": [
   "property sold",
-  "no longer available",
-  "listing removed",
-  "this property is no longer"
+  "\\b(listing|property|ad)\\b[^.,;:]{0,30}\\bno longer (available|active|online)",
+  "listing removed"
  ],
  "scout.status.available": [
   "\\bimmediately\\s+available\\b",
@@ -1967,5 +1987,41 @@
  "wardrobe.also.sneakers": ["sneaker"],
  "wardrobe.also.boots": ["ankle boots"],
  "wardrobe.also.beanie": ["knitted cap"],
- "wardrobe.also.belt": ["belt"]
+ "wardrobe.also.belt": ["belt"],
+ "scout.kind.rental": [
+  "for rent",
+  "to rent",
+  "to let"
+ ],
+ "scout.kind.sale": [
+  "for sale"
+ ],
+ "scout.kind.auction": [
+  "at auction"
+ ],
+ "scout.kind.flat": [
+  "flat",
+  "apartment",
+  "studio",
+  "penthouse",
+  "loft"
+ ],
+ "scout.kind.house": [
+  "house",
+  "farmhouse",
+  "villa",
+  "cottage",
+  "semi-detached",
+  "terraced",
+  "detached",
+  "chalet"
+ ],
+ "scout.word.land": [
+  "land",
+  "plot"
+ ],
+ "scout.label.to_renovate": [
+  "to renovate"
+ ],
+ "wardrobe.care.degrees": ["degrees"]
 }

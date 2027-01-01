@@ -117,7 +117,10 @@ export class PresenceService {
       .filter(Boolean);
   });
   /** Oracle offline (presence overlay, SPEC oracle-offline): chat messages wait in a queue. */
-  readonly chatQueued = computed(() => this.state()?.effects?.['chat.reply'] === 'queued');
+  readonly chatQueued = computed(() => this.state()?.effects?.['chat.reply'] === 'queued' && !this.answers());
+  /** An answer arrived after the state was read: it can answer, whatever the state still says (it follows minutes later). */
+  private readonly answers = signal(false);
+  answered(yes: boolean): void { this.answers.set(yes); }
 
   start(): void {
     if (this.timer) return;
@@ -127,7 +130,11 @@ export class PresenceService {
   }
 
   async refresh(): Promise<void> {
-    try { this.state.set(await firstValueFrom(this.http.get<PresenceState>(this.base))); }
+    try {
+      const now = await firstValueFrom(this.http.get<PresenceState>(this.base));
+      if (now.effects?.['chat.reply'] !== 'queued') this.answers.set(false);
+      this.state.set(now);
+    }
     catch { /* Chronos down: keep the last state */ }
   }
 

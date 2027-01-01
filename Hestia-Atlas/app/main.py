@@ -7,6 +7,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from .core.service_contract import HestiaServiceBase, ServiceDescriptor
 from . import graphics, recipes as site_recipes
 from .fetcher import fetch_html, run_in_edge
+from .opened import router as opened_router
 from .search import read_page, search
 from .schemas import FetchHtmlRequest, FetchHtmlResponse, ReadPageRequest
 
@@ -122,6 +123,7 @@ def get_logs(limit: int = 200, level: str | None = None, contains: str | None = 
     }
 
 app.include_router(create_log_control_router("hestia_atlas"))
+app.include_router(opened_router)
 
 @app.post("/api/fetch/html", response_model=FetchHtmlResponse)
 def fetch_html_endpoint(request: Request, req: FetchHtmlRequest):

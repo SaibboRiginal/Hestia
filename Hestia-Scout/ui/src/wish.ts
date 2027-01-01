@@ -21,7 +21,8 @@ export function houseSide(host: HestiaHost, o: Overview, here: string, changeWis
   const item = (label: string, icon: string, flag: string, count: number): SideItem => ({ label, icon, count, page: 'houses', query: flag ? { flag } : {}, active: here === (flag || 'todo') });
   host.side?.([
     { items: [item(tr('To evaluate'), 'home', '', o.todo), item(tr('Favourites'), 'heart', 'favorite', o.favorite), item(tr('Visits'), 'calendar', 'visit', o.visit),
-      ...(o.outside || here === 'outside' ? [item(tr('Not what you look for'), 'filter', 'outside', o.outside)] : []), item(tr('f.pl::Discarded'), 'eye-off', 'discarded', o.discarded)] },
+      ...(o.outside || here === 'outside' ? [item(tr('Not what you look for'), 'filter', 'outside', o.outside)] : []), item(tr('f.pl::Hidden'), 'eye-off', 'discarded', o.discarded),
+      ...(o.to_complete || here === 'to_complete' ? [item(tr('To complete'), 'edit', 'to_complete', o.to_complete)] : [])] },
     { label: tr('To decide'), items: [{ label: tr('Prices of the area'), icon: 'chart', page: 'stats', active: here === 'stats' }, { label: tr('What you look for'), icon: 'edit', run: changeWish }] },
   ]);
 }

@@ -666,7 +666,11 @@
   "corro",
   "corso"
  ],
- "hercules.activity.stretch": ["stretching", "allungamento", "allungamenti"],
+ "hercules.activity.stretch": [
+  "stretching",
+  "allungamento",
+  "allungamenti"
+ ],
  "hercules.activity.swim": [
   "nuoto",
   "nuotare",
@@ -678,7 +682,11 @@
   "passeggiata",
   "escursione"
  ],
- "hercules.attachment_hint": ["scheda", "scheda palestra", "programma palestra"],
+ "hercules.attachment_hint": [
+  "scheda",
+  "scheda palestra",
+  "programma palestra"
+ ],
  "hercules.body.ankle": [
   "caviglie",
   "caviglia"
@@ -1508,8 +1516,19 @@
   "(?<!non )\\b(?:ho|abbiamo)\\s+(?:gi[àa]\\s+)?(?:registrat|salvat|annotat|segnat|impostat|creat|aggiunt|rimoss|cancellat|eliminat|spostat|ridott|programmat|memorizzat|attivat|disattivat)\\w*",
   "\\b(?:registro|annoto|riduco|sposto|cancello|elimino|imposto|programmo|memorizzo)\\s+(?:la|il|lo|gli|le|i|per|tutt|ogni)\\b"
  ],
- "oracle.no_confirm": ["(?<!non )fa(?:llo|i|re)?\\s+(?:tutto\\s+)?(?:in automatico|da sol[oa])", "senza chieder", "senza conferm", "non (?:mi )?chieder(?:mi)?(?: pi[uù])? (?:conferma|niente|nulla|ogni volta)", "non chiedermi pi[uù]", "modalit[aà] automatica"],
- "oracle.ask_confirm": ["chiedimi (?:sempre|prima|ogni volta)", "chiedi(?:mi)? sempre conferma", "modalit[aà] manuale"],
+ "oracle.no_confirm": [
+  "(?<!non )fa(?:llo|i|re)?\\s+(?:tutto\\s+)?(?:in automatico|da sol[oa])",
+  "senza chieder",
+  "senza conferm",
+  "non (?:mi )?chieder(?:mi)?(?: pi[uù])? (?:conferma|niente|nulla|ogni volta)",
+  "non chiedermi pi[uù]",
+  "modalit[aà] automatica"
+ ],
+ "oracle.ask_confirm": [
+  "chiedimi (?:sempre|prima|ogni volta)",
+  "chiedi(?:mi)? sempre conferma",
+  "modalit[aà] manuale"
+ ],
  "oracle.delete_ask": [
   "cancell",
   "elimin",
@@ -1827,8 +1846,12 @@
   "tutto"
  ],
  "scout.label.air_conditioning": [
+  "aria condizionata",
   "climatizzazione",
   "climatizz"
+ ],
+ "scout.label.attic": [
+  "mansarda"
  ],
  "scout.label.balcony": [
   "balcone"
@@ -1843,6 +1866,10 @@
  ],
  "scout.label.built_in": [
   "costruito nel"
+ ],
+ "scout.label.cellar": [
+  "cantina",
+  "ripostiglio"
  ],
  "scout.label.condition": [
   "da ristrutturare",
@@ -1880,6 +1907,9 @@
  "scout.label.furnished": [
   "arredato"
  ],
+ "scout.label.garden": [
+  "giardino"
+ ],
  "scout.label.ground_floor": [
   "piano\\s+terra",
   "piano\\s+rialzato"
@@ -1905,6 +1935,16 @@
  ],
  "scout.label.other": [
   "Altre"
+ ],
+ "scout.label.occupancy": [
+  "liber",
+  "affittat",
+  "locato",
+  "occupat"
+ ],
+ "scout.label.ownership": [
+  "proprietà",
+  "usufrutto"
  ],
  "scout.label.parking": [
   "posti auto",
@@ -1947,7 +1987,8 @@
   "terraz"
  ],
  "scout.label.total_floors": [
-  " piani"
+  " piani",
+  "piani edificio"
  ],
  "scout.label.usable_surface": [
   "calpestabili"
@@ -1968,8 +2009,7 @@
  "scout.page.sold": [
   "annuncio rimosso",
   "immobile venduto",
-  "non più disponibile",
-  "non è più disponibile",
+  "\\b(annuncio|immobile|inserzione)\\b[^.,;:]{0,30}\\bnon (è )?più (disponibile|attivo|attiva|online|presente)",
   "annuncio scaduto"
  ],
  "scout.status.available": [
@@ -2100,5 +2140,51 @@
  "wardrobe.also.sneakers": ["scarpe da ginnastica"],
  "wardrobe.also.boots": ["stivaletti"],
  "wardrobe.also.beanie": ["berretto"],
- "wardrobe.also.belt": ["cintura"]
+ "wardrobe.also.belt": ["cintura"],
+ "scout.kind.rental": [
+  "affitto",
+  "affittasi",
+  "locazione"
+ ],
+ "scout.kind.sale": [
+  "vendita"
+ ],
+ "scout.kind.auction": [
+  "all'asta"
+ ],
+ "scout.kind.flat": [
+  "appartamento",
+  "monolocale",
+  "bilocale",
+  "trilocale",
+  "quadrilocale",
+  "pentalocale",
+  "plurilocale",
+  "attico",
+  "mansarda",
+  "loft"
+ ],
+ "scout.kind.house": [
+  "casa",
+  "casale",
+  "cascina",
+  "villa",
+  "villetta",
+  "rustico",
+  "bifamiliare",
+  "trifamiliare",
+  "masseria",
+  "baita",
+  "chalet",
+  "terratetto",
+  "palazzo"
+ ],
+ "scout.word.land": [
+  "terreno",
+  "terreni"
+ ],
+ "scout.label.to_renovate": [
+  "da ristrutturare"
+ ],
+ "wardrobe.care.degrees": ["gradi"]
 }

@@ -65,14 +65,14 @@ _edge_locks = {"edge_profile": threading.Lock(), "search_profile": threading.Loc
 _WINDOW = ["--no-first-run"]
 
 
-async def _minimise(page: Any) -> None:
+async def _set_window(page: Any, state: str) -> None:
     try:
         cdp = await page.context.new_cdp_session(page)
         window = await cdp.send("Browser.getWindowForTarget")
-        await cdp.send("Browser.setWindowBounds", {"windowId": window["windowId"], "bounds": {"windowState": "minimized"}})
+        await cdp.send("Browser.setWindowBounds", {"windowId": window["windowId"], "bounds": {"windowState": state}})
         await cdp.detach()
     except Exception as exc:  # noqa: BLE001 — the page is read anyway
-        logger.warning("[🔄] event=atlas_window_not_minimised error=%s", str(exc)[:200])
+        logger.warning("[🔄] event=atlas_window_not_set state=%s error=%s", state, str(exc)[:200])
 
 
 def run_in_edge(work: Callable[[Any], Awaitable[Any]], timeout_seconds: int, profile: str = "edge_profile") -> Any:
@@ -98,7 +98,7 @@ def run_in_edge(work: Callable[[Any], Awaitable[Any]], timeout_seconds: int, pro
             try:
                 # The page opened on launch is the one used; others (a session Edge brought back) are closed.
                 page = context.pages[0] if context.pages else await context.new_page()
-                await _minimise(page)
+                await _set_window(page, "minimized")
                 for other in context.pages:
                     if other is not page:
                         await other.close()
@@ -162,11 +162,12 @@ def fetch_via_cdp(url: str, timeout_seconds: int, wait_ms: int, endpoint_overrid
         if wait_ms > 0:
             await page.wait_for_timeout(wait_ms)
         html = await page.content()
+        status = response.status if response else 200           # 404/410 = the listing is gone
         return {
             "fetch_method": "edge_local",
             "url": url,
             "final_url": page.url,
-            "http_status": response.status if response else 200,     # 404/410 = the listing is gone
+            "http_status": status,
             "blocked": _is_blocked(html),
             "content_length": len(html),
             "html": html,

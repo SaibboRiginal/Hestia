@@ -129,7 +129,7 @@ def materials(text: str) -> list[dict]:
 def care(text: str) -> dict:
     """Degrees, by hand, dry cleaning and dryer, as the page writes them."""
     out: dict[str, Any] = {}
-    wash = word_regex(r"\b(?:{0})\s*(?:\w+\s+){{0,3}}?(\d{{2}})\s*(?:°|º|gradi|degrees)", "wardrobe.care.wash").search(text) \
+    wash = word_regex(r"\b(?:{0})\s*(?:\w+\s+){{0,3}}?(\d{{2}})\s*(?:°|º|{1})", "wardrobe.care.wash", "wardrobe.care.degrees").search(text) \
         or re.search(r"\b([3469][05])\s*(?:°|º)\s*C?\b", text)
     if wash and 20 <= int(wash.group(1)) <= 95:
         out["wash_c"] = int(wash.group(1))
