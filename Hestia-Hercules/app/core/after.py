@@ -32,6 +32,10 @@ _PART = re.compile(r"^(?P<name>[^\d]*?)(?P<what>\+?\d.*)$")
 _SETS = re.compile(r"^(?P<sets>\d{1,2}) ?[x×*] ?(?P<reps>\d{1,3})$")
 
 
+def _how(s: dict) -> dict:
+    return {k: s[k] for k in ("per_side", "tempo", "hold_s") if s.get(k)}
+
+
 class After:
     def __init__(self, hercules, activities, api: str, hub=None):
         self.h = hercules
@@ -49,8 +53,8 @@ class After:
             ex = exs.get(it["exercise_id"]) or {"id": it["exercise_id"], "name": "?"}
             seen = [s for s in data.sets_by_exercise.get(ex["id"], []) if records.is_working(s)]
             last = [s for s in seen if s.get("session_id") == seen[-1].get("session_id")] if seen else []
-            sets = [{"weight_kg": s.get("weight_kg"), "reps": s.get("reps"), "duration_s": s.get("duration_s")} for s in last] or \
-                   [{"weight_kg": s.get("weight_kg"), "reps": s.get("reps_max") or s.get("reps_min"), "duration_s": s.get("duration_s")}
+            sets = [{"weight_kg": s.get("weight_kg"), "reps": s.get("reps"), "duration_s": s.get("duration_s"), **_how(s)} for s in last] or \
+                   [{"weight_kg": s.get("weight_kg"), "reps": s.get("reps_max") or s.get("reps_min"), "duration_s": s.get("duration_s"), **_how(s)}
                     for s in it.get("sets") or [] if s.get("type") != WARMUP]
             inc = progression.increment_for(ex, self.h.increments())
             out.append({"exercise_id": ex["id"], "name": ex.get("name"), "item_id": it.get("id"), "sets": sets, "seen": bool(last),
@@ -155,7 +159,7 @@ class After:
         for r in rows:
             sets = (by_hand.get(r["exercise_id"]) or {}).get("sets")
             if isinstance(sets, list):
-                r["sets"] = [{k: s.get(k) for k in ("weight_kg", "reps", "duration_s")} for s in sets if isinstance(s, dict)]
+                r["sets"] = [{**{k: s.get(k) for k in ("weight_kg", "reps", "duration_s")}, **_how(s)} for s in sets if isinstance(s, dict)]
         unknown = self.changes(str(body.get("changes") or ""), rows)
         plan = self.h._plan_from_template(t, suggest=False)
         minutes = domain._num(body.get("minutes"), lo=1, hi=600, integer=True) or adapt_engine.estimate_minutes(plan) or 60
@@ -201,7 +205,7 @@ class After:
             return {"saved": True, "already": True, "kind": kind, "id": old["id"], "name": activity_label(kind)}
         got = self.a.log(kind, when.date().isoformat(), domain._num(body.get("minutes"), lo=1, hi=1440, integer=True),
                          domain._num(body.get("km"), lo=0, hi=1000), domain._str(body.get("note"), 300), ext=f"app:{aid}" if aid else "",
-                         at=when.isoformat())
+                         at=when.isoformat(), hr_avg=body.get("hr_avg"), hr_max=body.get("hr_max"))
         return {"saved": True, "kind": kind, "id": got.get("id") or "", "name": activity_label(kind)}
 
     def outcome(self, sid: str) -> dict:

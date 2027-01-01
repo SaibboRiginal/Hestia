@@ -5,7 +5,7 @@
 import { HestiaElement, html, css, nothing, locale, plural, talkStyles, tr } from '@hestia/webui-sdk';
 import { API, nowIso, uuid } from './data';
 import { LocalPage } from './templates';
-import { GROUP_LABEL, MEASURES, MEASURE_UNIT, dayLabel, herculesStyles, kg, minutes, num, parseNum } from './util';
+import { GROUP_LABEL, LIMIT_LEVEL, MEASURES, MUSCLES, PAIN_AREAS, MEASURE_UNIT, dayLabel, herculesStyles, kg, minutes, num, parseNum } from './util';
 
 function periodLabel(start: string, per: string): string {
   return per === 'month' ? new Date(start + 'T12:00:00').toLocaleDateString(locale(), { month: 'short' }) : dayLabel(start, false);
@@ -105,10 +105,31 @@ export class HerculesProgress extends LocalPage {
 
 export class HerculesBody extends LocalPage {
   protected place = 'body';
-  static properties = { ...HestiaElement.properties, kind: { state: true }, value: { state: true }, range: { state: true } };
-  declare kind: string; declare value: string; declare range: number;
+  static properties = { ...HestiaElement.properties, kind: { state: true }, value: { state: true }, range: { state: true }, limit: { state: true } };
+  declare limit: any; declare kind: string; declare value: string; declare range: number;
   static styles = [...HestiaElement.styles, talkStyles, herculesStyles];
-  constructor() { super(); this.kind = 'bodyweight'; this.value = ''; this.range = 90; }
+  constructor() { super(); this.kind = 'bodyweight'; this.value = ''; this.range = 90; this.limit = null; }
+
+  private areaName(a: string) { return tr(PAIN_AREAS.find(x => x[0] === a)?.[1] || '') || MUSCLES[a] || GROUP_LABEL[a] || a; }
+  private keepLimit() {
+    const { id, ...x } = this.limit;
+    this.L.put('limit', id || this.L.list('limit').find((y: any) => y.area === x.area)?.id || uuid(), { ...x, note: x.note || '', until: x.until || null, from: x.from || null });
+    this.limit = null; this.host.toast(tr('Saved: I keep it in mind'), 'success');
+  }
+  /** What his body cannot do, or only with care: every suggestion minds it. */
+  private limits() {
+    const rows = this.L.list('limit'), d = this.limit, set = (k: string) => (e: any) => (this.limit = { ...this.limit, [k]: e.target.value });
+    return html`<div class="card col"><div class="between"><h2>${tr('My limits')}</h2><hxk-button size="sm" icon="plus" @click=${() => (this.limit = { area: 'shoulder', level: 'careful', note: '' })}>${tr('Add')}</hxk-button></div>
+      ${rows.map((x: any) => html`<div class="li" @click=${() => (this.limit = { ...x })}><hxk-icon name="alert" size="17" tone=${x.level === 'avoid' ? 'danger' : 'warning'}></hxk-icon><span class="grow"><b>${this.areaName(x.area)}</b><div class="small muted">${[LIMIT_LEVEL[x.level], x.note, x.until ? tr('until {0}', dayLabel(x.until, false)) : ''].filter(Boolean).join(' · ')}</div></span>
+        <hxk-button size="sm" variant="ghost" icon="trash" title=${tr('Delete')} @click=${(e: Event) => { e.stopPropagation(); this.L.remove('limit', x.id); }}></hxk-button></div>`)}
+      ${rows.length ? nothing : html`<p class="muted">${tr('Something that hurts, or that you must not do? Write it once: I keep it in mind in every workout.')}</p>`}
+      ${d ? html`<hxk-dialog open heading=${tr('What must I keep in mind?')} @close=${() => (this.limit = null)}><div class="col">
+        <select class="in" aria-label=${tr('Where')} @change=${set('area')}>${[...PAIN_AREAS.map(([k, l]) => [k, tr(l)]), ...Object.entries(MUSCLES).filter(([k]) => !PAIN_AREAS.some(p => p[0] === k))].map(([k, l]) => html`<option value=${k} ?selected=${d.area === k}>${l}</option>`)}</select>
+        <div class="tabs">${Object.entries(LIMIT_LEVEL).map(([k, l]) => html`<button class="tab" aria-pressed=${d.level === k} @click=${() => (this.limit = { ...d, level: k })}>${l}</button>`)}</div>
+        <input class="in" placeholder=${tr('In your words (e.g. no press behind the neck)')} .value=${d.note || ''} @input=${set('note')}>
+        <label class="small row">${tr('Until (empty = always)')}<input class="in" type="date" .value=${d.until || ''} @change=${set('until')}></label></div>
+        <hxk-button slot="footer" variant="primary" @click=${() => this.keepLimit()}>${tr('Save')}</hxk-button></hxk-dialog>` : nothing}</div>`;
+  }
 
   private log() {
     const v = parseNum(this.value);
@@ -151,6 +172,7 @@ export class HerculesBody extends LocalPage {
       ${pts.length ? html`<div class="card list">${[...pts].reverse().slice(0, 30).map(m => html`<div class="li" style="cursor:default">
           <span class="grow">${dayLabel(m.taken_at)}</span><span class="tnum">${kg(m.value)} ${m.unit || unit}</span>
           <hxk-button size="sm" variant="ghost" icon="trash" @click=${() => this.L.remove('measurement', m.id)}></hxk-button></div>`)}</div>` : nothing}
+      ${this.limits()}
       <hxk-say placeholder=${tr("Today I weigh 78 kilos…")} .hints=${{ page: 'weight and measurements' }}></hxk-say>
     </div>`;
   }

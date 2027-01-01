@@ -21,7 +21,7 @@ from .hub import HubError
 from .planner import DONE_STATUSES, Day, cadence_label, conflict_notes, goal_state, norm_cadence, period_next, period_start
 from .store import Store, now_iso, parse_dt
 from hestia_common import occurred
-from hestia_common import photos
+from hestia_common import photos, prices
 from hestia_common.search import named
 from hestia_common.display import number
 from hestia_common.typed_numbers import typed_number
@@ -53,7 +53,7 @@ class Conflict(RuntimeError):
 
 PRODUCT_FIELDS = ("name", "brand", "line", "areas", "category", "actives", "inci", "size", "unit", "price", "currency",
                   "shop", "url", "status", "purchased_at", "opened_at", "finished_at", "pao_months", "expires_at",
-                  "level", "rating", "verdict", "favorite", "photo_id", "barcode", "tags", "notes", "replaces_id")
+                  "level", "rating", "verdict", "favorite", "photo_id", "barcode", "tags", "notes", "replaces_id", "role", "links", "prices")
 ROUTINE_FIELDS = ("name", "areas", "slot", "cadence", "max_per_day", "min_gap_hours", "not_same_day_as", "reminder",
                   "status", "order", "favorite", "icon", "color", "notes", "plan_with")
 ALL_STEPS = "*"
@@ -207,7 +207,7 @@ class Hygieia:
         return {"areas": self.options("areas"), "categories": self.options("categories"), "actives": self.options("actives"),
                 "metrics": self.options("metrics"), "diary_areas": self.options("areas") + catalog.DIARY_AREAS, "conflicts": self.options("conflicts"), "tags": self.options("tags"),
                 "slots": catalog.SLOTS, "statuses": catalog.STATUSES, "levels": catalog.LEVELS, "verdicts": catalog.VERDICTS,
-                "units": catalog.UNITS, "cadence_modes": catalog.CADENCE_MODES, "periods": catalog.PERIODS,
+                "roles": catalog.ROLES, "units": catalog.UNITS, "cadence_modes": catalog.CADENCE_MODES, "periods": catalog.PERIODS,
                 "currency": self.setting(CURRENCY_KEY, "EUR"), "week_start": self.week_start()}
 
     # ── products ────────────────────────────────────────────────────────────
@@ -262,7 +262,7 @@ class Hygieia:
             merged[k] = _day(merged.get(k))
         if status == "in_use" and not merged.get("opened_at"):
             merged["opened_at"] = self.today().isoformat()
-        if status not in ("finished", "discarded"):        # taken up again: it has not ended
+        if status not in catalog.OVER:        # taken up again: it has not ended
             merged["finished_at"] = None
         elif not merged.get("finished_at"):
             merged["finished_at"] = self.today().isoformat()
@@ -271,6 +271,14 @@ class Hygieia:
         merged["favorite"] = bool(merged.get("favorite"))
         merged["unit"] = merged.get("unit") or "ml"
         merged["currency"] = merged.get("currency") or self.setting(CURRENCY_KEY, "EUR")
+        role = self.known(catalog.ROLES, merged.get("role") or "main")
+        if role not in catalog.ROLES:
+            raise Invalid(tr("main or spare: {0}", merged["role"]))
+        merged["role"] = role
+        merged["links"] = prices.clean_links(merged.get("links"))
+        merged["prices"] = prices.add_price(prices.clean_prices(merged.get("prices"), today=self.today(), currency=merged["currency"]), merged["price"],
+                                            day=self.today() if old else merged.get("purchased_at") or self.today(), currency=merged["currency"],
+                                            shop=str(merged.get("shop") or ""))
         merged["product_key"] = catalog.product_key(merged["brand"], name)
         merged.pop("id", None)
         pid = id or new_id()
@@ -294,7 +302,7 @@ class Hygieia:
             return ev
         ev = []
         if old.get("status") != new["status"]:
-            kind = {"in_use": "opened", "finished": "finished", "discarded": "discarded"}.get(new["status"], "status")
+            kind = {"in_use": "opened", "finished": "finished", "discarded": "discarded", "returned": "returned"}.get(new["status"], "status")
             ev.append({"type": kind, "date": today, "from": old.get("status"), "to": new["status"],
                        "text": tr(catalog.STATUSES.get(new["status"], new["status"])).lower()})
         if old.get("level") != new.get("level") and new.get("level"):
@@ -314,7 +322,7 @@ class Hygieia:
         d = _day(day) or self.today().isoformat()
         if status == "in_use" and not p.get("opened_at"):
             body["opened_at"] = d
-        if status in ("finished", "discarded"):
+        if status in catalog.OVER:
             body["finished_at"] = d
         return self.save_product(body, id=id, source=source)
 
@@ -362,7 +370,7 @@ class Hygieia:
             expiry_candidates.append(opened + timedelta(days=int(round(float(months) * 30.4))))
         expiry = min(expiry_candidates) if expiry_candidates else None
         days_open = (today - opened).days if opened else None
-        if p.get("status") in ("finished", "discarded") and opened and p.get("finished_at"):
+        if p.get("status") in catalog.OVER and opened and p.get("finished_at"):
             days_open = (date.fromisoformat(p["finished_at"]) - opened).days
         routines = self.items("routine") if routines is None else routines
         in_routines = [{"id": r["id"], "name": r.get("name")} for r in routines if r.get("status") != "archived"
@@ -529,7 +537,7 @@ class Hygieia:
             items = [p for p in items if all(w in catalog.slug(f"{p.get('brand')} {p.get('name')} {p.get('line') or ''} "
                                                                f"{p.get('category') or ''} {' '.join(p.get('tags') or [])}")
                                              for w in words if w)]
-        status_rank = {"in_use": 0, "paused": 1, "stock": 2, "wishlist": 3, "finished": 4, "discarded": 5}
+        status_rank = {"in_use": 0, "paused": 1, "stock": 2, "wishlist": 3, "finished": 4, "discarded": 5, "returned": 6}
         if sort == "expiry":
             items.sort(key=lambda p: (p.get("expires_in") is None, p.get("expires_in") or 0))
         elif sort == "last_used":
@@ -539,7 +547,7 @@ class Hygieia:
         elif sort == "name":
             items.sort(key=lambda p: (p.get("name") or "").lower())
         else:
-            items.sort(key=lambda p: (status_rank.get(p.get("status"), 9), not p.get("favorite"), -(p.get("uses") or 0),
+            items.sort(key=lambda p: (status_rank.get(p.get("status"), 9), p.get("role") == "spare", not p.get("favorite"), -(p.get("uses") or 0),
                                       (p.get("name") or "").lower()))
         return items
 
@@ -551,11 +559,11 @@ class Hygieia:
         if row:
             return row
         words = [w for w in catalog.slug(text).split("_") if w]
-        rank = {"in_use": 0, "paused": 1, "stock": 2, "wishlist": 3, "finished": 4, "discarded": 5}
+        rank = {"in_use": 0, "paused": 1, "stock": 2, "wishlist": 3, "finished": 4, "discarded": 5, "returned": 6}
         rows = [p for p in self.items("product") if not statuses or p.get("status") in statuses]
         cands = [p for p in rows if words and all(w in catalog.slug(f"{p.get('brand')} {p.get('name')} {p.get('line') or ''}") for w in words)] \
             or named(text, rows, lambda p: p.get("name"))
-        cands.sort(key=lambda p: (rank.get(p.get("status"), 9), -len(p.get("name") or "")))
+        cands.sort(key=lambda p: (rank.get(p.get("status"), 9), p.get("role") == "spare", -len(p.get("name") or "")))
         return cands[0] if cands else None
 
     def product_detail(self, id: str) -> dict:
@@ -1156,7 +1164,7 @@ class Hygieia:
                     out.append({"key": f"restock:{v['id']}", "type": "restock", "product_id": v["id"], "name": v["name"],
                                 "level": "info", "days": fe.get("days_left"),
                                 "text": tr("{0} is running out", v['name']) + (tr(" (≈{0} days)", fe['days_left']) if (fe.get("days_left") or 0) > 1 else "")})
-            if v.get("status") in ("finished", "discarded") and v.get("routines") and v.get("product_key") not in current_keys:
+            if v.get("status") in catalog.OVER and v.get("routines") and v.get("product_key") not in current_keys:
                 out.append({"key": f"missing:{v['id']}", "type": "missing", "product_id": v["id"], "name": v["name"],
                             "level": "info", "text": tr("{0} is finished but still in {1}", v['name'], v['routines'][0]['name'])})
         return out
