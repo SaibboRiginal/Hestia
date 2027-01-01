@@ -819,3 +819,5 @@ written in plain English in the module and translated where it is shown.
 Also the sentence for a model stopped because it was stuck on the same words.
 
 **2027-01-01** (dossier `docs/work/2027-01-01-new-year-fireworks`): Italian name of the effect «Fireworks». No library change.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-usable-chat`): `display.page(page_id, params, module)` + `open=` on `display()` and `item()`: the page of the site where a thing lives, opened by the button under an answer of the chat; `item(image=)` its picture. `mcp_client.call(..., with_display=True)` keeps the block for a caller that shows it to a person. Icons `sidebar-right`, `image`, `keyboard` in the SDK.

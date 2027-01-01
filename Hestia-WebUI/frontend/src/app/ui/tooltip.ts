@@ -62,6 +62,7 @@ export class TooltipService {
     const hit = this.find(e);
     if (!hit) { if (e.type === 'focusin') this.hide(); return; }
     if (hit.el === this.current) return;
+    if (e.type === 'focusin' && !hit.el.matches(':focus-visible')) return;      // a click is not a question
     this.cancelTimer();
     this.current = hit.el;
     // Moving along a toolbar: the next tooltip shows at once.
@@ -91,7 +92,7 @@ export class TooltipService {
 
   private show(el: Element, text: string): void {
     const tip = this.tip;
-    if (!tip || !el.isConnected) return;
+    if (!tip || !el.isConnected || el.getAttribute('aria-expanded') === 'true') return;   // its menu is open there
     tip.textContent = text;          // measured while still hidden (visibility keeps the layout)
     const r = el.getBoundingClientRect();
     const t = tip.getBoundingClientRect();

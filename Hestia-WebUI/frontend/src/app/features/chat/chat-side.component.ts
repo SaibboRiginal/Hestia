@@ -55,7 +55,7 @@ export type SidePart = 'steps' | 'things' | 'context' | 'options';
     header { display: flex; align-items: center; gap: 6px; min-height: 52px; padding: 10px 10px 6px 16px; }
     header:has(h2 ~ button ~ button) { padding-left: 8px; }
     h2 { flex: 1; min-width: 0; margin: 0; font-size: 16px; font-weight: 600; line-height: 1.3; } h2 small { display: block; font-size: 12.5px; font-weight: 400; color: var(--text-3); }
-    .body { flex: 1; overflow-y: auto; padding: 4px 16px 20px; }
+    .body { flex: 1; overflow-y: auto; padding: 4px 16px var(--foot-inset, 20px); }
     details { border-top: 1px solid var(--border); } details:first-child { border-top: 0; } details > :not(summary) { margin: 2px 0 16px; } details > hx-step-list { margin-inline: -10px !important; display: block; }
     summary { display: flex; align-items: center; gap: 9px; min-height: 46px; cursor: pointer; font-size: 14px; font-weight: 600; list-style: none; } summary::-webkit-details-marker { display: none; }
     summary::after { content: ''; width: 7px; height: 7px; margin: 0 4px 0 auto; border: solid var(--text-3); border-width: 0 1.8px 1.8px 0; transform: rotate(45deg) translate(-2px, -2px); transition: transform var(--dur); } details[open] > summary::after { transform: rotate(-135deg) translate(-2px, -2px); }

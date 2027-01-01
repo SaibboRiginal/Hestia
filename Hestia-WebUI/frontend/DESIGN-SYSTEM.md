@@ -158,8 +158,10 @@ export class NotesPageComponent {}
 - **She speaks first**: a page of a space opens with `<hxk-hero kicker heading sub>` (the assistant's figure and a sentence that
   says what you are looking at, buttons in the slot) and ends with `<hxk-say placeholder>` (write to her about this page).
 - **Two good views are two modes** of one page (a switch, last one remembered), not two pages.
-- **Chat box**: no instruction line under it; the hints live in the placeholder and the tooltips. Mic (tap dictates
-  at the cursor, hold = voice message) and «Talk» sit together in the box.
+- **Writing to her**: always `<hx-write-bar>` (`features/chat/write-bar.component.ts`), on every page; never another box. No
+  instruction line under it; the hints live in the placeholder and the tooltips. Mic (tap dictates, hold = voice message) and
+  «Talk» sit together in the box. What she found or made is a button with preview under the answer (`hx-answer-things`).
+- **Voice**: soft light in gradients, never bars or thin lines; the figure only when her character is on the site.
 - **Random ids**: `uid()` from `core/uid.ts` (`crypto.randomUUID` is missing on plain-http LAN addresses).
 
 ## 6. Calendar module (reference implementation)

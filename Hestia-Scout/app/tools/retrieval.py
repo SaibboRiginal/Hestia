@@ -321,7 +321,7 @@ class ScoutRetrievalService:
                               self._fmt_rooms(specs.get("rooms")), str(it.get("address") or "").strip()],
                              url=str(it.get("url") or "").strip(), image=str(it.get("image") or ""),
                              open=place(f"houses/{it['id']}") if it.get("id") else None))
-        return display(tr("Available houses"), subtitle=tr("{0} found", total) if items else "", items=rows,
+        return display(tr("Available houses"), subtitle=(tr("1 found") if total == 1 else tr("{0} found", total)) if items else "", items=rows,
                        lines=[] if rows else [tr("No house found.")],
                        footer=tr("alt::and {0} more", total - 20) if total > 20 else "",
                        actions=[action(tr("Search"), "scout_search", style="primary"), action(tr("Check emails"), "scout_fetch")])

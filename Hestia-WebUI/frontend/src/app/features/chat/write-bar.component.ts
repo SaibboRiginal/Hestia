@@ -7,7 +7,7 @@ import { Dictated, Dictation } from '../../services/dictation';
 import { LiveVoiceService } from '../../services/live-voice.service';
 import { SessionService } from '../../services/session.service';
 import { MicRecorder, VoiceService } from '../../services/voice.service';
-import { ButtonComponent, IconComponent, PopoverComponent, ToastService } from '../../ui';
+import { ButtonComponent, IconComponent, PopoverComponent } from '../../ui';
 import { tr, TrPipe } from '../../core/i18n';
 import { Waiting, filesOf, hasFiles, prepare } from './attach';
 import { ChatBrainComponent } from './chat-brain.component';
@@ -58,7 +58,7 @@ import { VoiceWaveComponent } from './voice-wave.component';
 
       @if (dict.busy) {
         <div class="live" role="status" aria-live="off" #live>
-          @if (firm() || loose()) { {{ firm() }} <span>{{ loose() }}</span> } @else { <span>{{ (dict.state() === 'starting' ? 'Turning the microphone on…' : 'Speak: the words appear here.') | tr }}</span> }
+          @if (firm() || loose()) { {{ firm() }} <span>{{ loose() }}</span> } @else { <span>{{ (dict.state() === 'starting' ? ('Turning the microphone on…' | tr) : ('Speak: the words appear here.' | tr)) }}</span> }
         </div>
         <div class="tools rec">
           <button type="button" class="ib line" (click)="dict.cancel()" [title]="'Cancel' | tr" [attr.aria-label]="'Cancel the dictation' | tr"><hx-icon name="x" [size]="18" /></button>
@@ -68,7 +68,7 @@ import { VoiceWaveComponent } from './voice-wave.component';
           <button type="button" class="ib go" [disabled]="dict.state() !== 'on'" (click)="endDictation(true)" [title]="'Send' | tr" [attr.aria-label]="'Send' | tr"><hx-icon name="send" [size]="18" /></button>
         </div>
       } @else if (recording()) {
-        <div class="live"><span [class.bad]="letGo()">{{ (letGo() ? 'Release to cancel' : 'Release to send · slide left to cancel') | tr }}</span></div>
+        <div class="live"><span [class.bad]="letGo()">{{ (letGo() ? ('Release to cancel' | tr) : ('Release to send · slide left to cancel' | tr)) }}</span></div>
         <div class="tools rec">
           <span class="ib red"><hx-icon name="mic" [size]="18" /></span>
           <hx-voice-wave [level]="note.level" /><span class="time">{{ clock(noteSeconds()) }}</span>
@@ -76,9 +76,10 @@ import { VoiceWaveComponent } from './voice-wave.component';
       } @else {
         <textarea #ta rows="1" [value]="text()" (input)="typed($any($event.target).value)" (keydown)="onKey($event)" (paste)="paste($event)"
                   [placeholder]="off() ? ('Connecting…' | tr) : hint() || ('Write to {assistant}…' | tr)" [attr.aria-label]="'Message' | tr" enterkeyhint="send"></textarea>
+        @if (told()) { <div class="tidied" role="status"><hx-icon name="alert" [size]="14" />{{ told() }}</div> }
         @if (tidied(); as t) {
-          <div class="tidied"><hx-icon name="sparkle" [size]="14" />{{ (mineBack() ? 'Your words' : 'Put in order') | tr }} ·
-            <button type="button" (click)="swap(t)">{{ (mineBack() ? 'Put it in order again' : 'Give me my words back') | tr }}</button></div>
+          <div class="tidied"><hx-icon name="sparkle" [size]="14" />{{ (mineBack() ? ('Your words' | tr) : ('Put in order' | tr)) }} ·
+            <button type="button" (click)="swap(t)">{{ (mineBack() ? ('Put it in order again' | tr) : ('Give me my words back' | tr)) }}</button></div>
         }
       }
       <!-- Always drawn: the microphone held for a voice message must not disappear under the finger. -->
@@ -126,6 +127,7 @@ import { VoiceWaveComponent } from './voice-wave.component';
     .ib { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: var(--text-2); flex: none; transition: background var(--dur-fast); }
     .ib:hover:not(:disabled) { background: var(--surface-2); color: var(--text); } .ib:disabled { opacity: .45; }
     .ib.line { border: 1px solid var(--border-strong); } .ib.go, .ib.go:hover:not(:disabled) { background: var(--accent); color: var(--accent-contrast); }
+    @media (pointer: coarse) { .ib { width: var(--tap); height: var(--tap); } }
     .ib.hot { color: var(--accent); } .ib.red { background: var(--danger); color: #fff; }
     .mic { touch-action: none; user-select: none; -webkit-user-select: none; }
     .live { min-height: 48px; max-height: 168px; overflow-y: auto; padding-right: 8px; font-size: 16px; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
@@ -138,7 +140,7 @@ import { VoiceWaveComponent } from './voice-wave.component';
     .files li.pic { padding: 0; } .files img { height: 60px; min-width: 60px; max-width: 110px; object-fit: cover; border-radius: inherit; display: block; }
     .files span { min-width: 0; } .files b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .files small { color: var(--text-3); }
     .files hx-icon { color: var(--accent); } .files button hx-icon { color: inherit; }
-    .files button { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 78%, transparent); color: var(--text); }
+    .files button { min-height: 0; position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 78%, transparent); color: var(--text); }
     .files button::after { content: ''; position: absolute; inset: -8px; }
     .waiting { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
     .waiting li { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-2); font-size: 13px; }
@@ -170,7 +172,6 @@ export class WriteBarComponent implements OnDestroy {
   readonly live = inject(LiveVoiceService);
   private mine = inject(SessionService);
   private voice = inject(VoiceService);
-  private toast = inject(ToastService);
   private ta = viewChild<ElementRef<HTMLTextAreaElement>>('ta');
   private cmds = viewChild<ChatCommandsComponent>('cmds');
   private livebox = viewChild<ElementRef<HTMLElement>>('live');
@@ -196,6 +197,7 @@ export class WriteBarComponent implements OnDestroy {
   readonly firm = computed(() => { const w = this.heard(); return (this.dict.state() === 'tidy' ? w : w.slice(0, -2)).join(' '); });
   readonly loose = computed(() => this.dict.state() === 'tidy' ? '' : this.heard().slice(-2).join(' '));
   /** The last dictation the assistant put in order, and where it is in the text. */
+  readonly told = signal('');
   readonly tidied = signal<(Dictated & { before: string; after: string }) | null>(null);
   readonly mineBack = signal(false);
   private at: number | null = null;
@@ -262,7 +264,7 @@ export class WriteBarComponent implements OnDestroy {
   send(): void {
     const t = this.text().trim(), files = this.files();
     if (this.chat.isStreaming()) {
-      if (files.length) { this.toast.show(tr('The files go when this answer ends: press Send again then.')); return; }
+      if (files.length) { this.tell(tr('The files go when this answer ends: press Send again then.')); return; }
       if (t) { this.chat.queue(t); this.clear(); }
       return;
     }
@@ -304,7 +306,7 @@ export class WriteBarComponent implements OnDestroy {
   add(files: File[]): void {
     const { ready, refused } = prepare(files);
     if (ready.length) this.files.update(f => [...f, ...ready]);
-    for (const why of refused) this.toast.error(why);
+    if (refused.length) this.tell(refused.join(' '));
     queueMicrotask(() => { if (!this.touch) this.focus(); });
   }
   drop1(id: string): void {
@@ -342,14 +344,14 @@ export class WriteBarComponent implements OnDestroy {
     const el = this.ta()?.nativeElement;
     this.at = el && document.activeElement === el ? el.selectionStart : null;             // where the words go
     this.voice.stop();
-    if (!(await this.dict.start())) this.toast.error(tr('The browser does not give me the microphone'));
+    if (!(await this.dict.start())) this.tell(tr('The browser does not give me the microphone'));
   }
 
   async endDictation(send: boolean): Promise<void> {
     let d: Dictated | null = null;
     try { d = await this.dict.finish(this.session()); }
-    catch { this.toast.error(tr('Dictation not available now')); return; }
-    if (!d) { this.toast.show(tr('I heard nothing'), 'warning'); return; }
+    catch { this.tell(tr('Dictation not available now')); return; }
+    if (!d) { this.tell(tr('I heard nothing')); return; }
     const all = this.text(), at = this.at ?? all.length, before = all.slice(0, at), after = all.slice(at);
     const glue = { before: before && !/\s$/.test(before) ? before + ' ' : before, after: after && !/^\s/.test(after) ? ' ' + after : after };
     this.text.set(glue.before + d.text + glue.after);
@@ -361,6 +363,9 @@ export class WriteBarComponent implements OnDestroy {
       if (el) { el.focus(); el.setSelectionRange(end, end); }
     });
   }
+
+  /** Said inside the bar, where he is looking: a toast would cover it. */
+  private tell(text: string): void { this.told.set(text); setTimeout(() => this.told.update(v => v === text ? '' : v), 5000); }
 
   swap(t: Dictated & { before: string; after: string }): void {
     const now = this.mineBack() ? t.said : t.text, next = this.mineBack() ? t.text : t.said;
@@ -393,7 +398,7 @@ export class WriteBarComponent implements OnDestroy {
   }
   private async startNote(): Promise<void> {
     this.released = null;
-    try { await this.note.start(); } catch { this.toast.error(tr('The browser does not give me the microphone')); return; }
+    try { await this.note.start(); } catch { this.tell(tr('The browser does not give me the microphone')); return; }
     this.voice.stop();
     this.recording.set(true);
     this.noteSeconds.set(0);
@@ -414,6 +419,6 @@ export class WriteBarComponent implements OnDestroy {
   talk(): void {
     if (this.live.on) { this.live.stop(); return; }
     this.voice.stop();
-    void this.live.start(this.mode()).then(() => { if (this.live.error()) this.toast.error(this.live.error()); });
+    void this.live.start(this.mode()).then(() => { if (this.live.error()) this.tell(this.live.error()); });
   }
 }

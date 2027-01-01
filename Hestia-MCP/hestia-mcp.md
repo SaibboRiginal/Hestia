@@ -201,3 +201,5 @@ The token just created is wrapped inside its card on the phone; its title is in 
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): the checks on a token no longer stop the other calls; a tool that answers `(ok, payload)` is unwrapped and a failure is marked `isError`; the days of an access have limits. The port answers to programs and to pages of home only (`web_origin`): a script of another site gets 403. a token with «All tools» unticked and none chosen is refused (it opened every tool); the result of a command never lands under another one. The standalone compose builds from the repository and starts without `app/.env`.
 
 **Port** (2026-12-24): published on `127.0.0.1` only. It answers to Hestia's containers and to the computer where it runs, never to the home network (`docs/ARCHITECTURE.md`, «Ports»).
+
+**2027-01-01** (dossier `docs/work/2027-01-01-usable-chat`): a caller of home that asks for it (`_meta` `hestia.display`) gets the `display` block of a tool apart from the data, in the answer's `_meta`: Oracle uses it for the steps and for the button under the answer. External AIs never get it.

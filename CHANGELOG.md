@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2027-01-01
 
+- The chat is new: one writing bar on every page with model and level in one button, dictation that writes while you speak and is then put in order, attach with previews, steps that open (three levels, also at the side), what she finds as a button under the answer, and «Talk» on the whole page with a light that follows the voice → `docs/work/2027-01-01-usable-chat/` [ext-chat]
 - On New Year's Eve and New Year's Day the home has fireworks instead of confetti, soft and glowing, on light and dark pages → `docs/work/2027-01-01-new-year-fireworks/` [ext-chat]
 - Exercises told afterwards («yesterday bench 4x8 with 60») are saved as a finished workout of that day, without a plan; the assistant is no longer told «already saved» about a thing it has not saved → `docs/work/2026-12-31-strata/` [ext-chat]
 - A model that gets stuck repeating the same words is stopped within seconds and the next one answers (a local one went on for 55 minutes); no answer lasts over ten minutes → `docs/work/2026-12-31-strata/` [ext-chat]

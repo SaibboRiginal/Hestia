@@ -64,7 +64,8 @@ const FIGURES: Record<string, [string, string]> = { 'builtin:woman': ['/voice/as
     canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
     .top { position: absolute; top: max(16px, env(safe-area-inset-top, 0px)); left: 20px; right: 12px; display: flex; align-items: center; gap: 10px; font-size: 15px; } .top b { font-weight: 600; }
     .state { margin-left: auto; color: #cfe0e5; } .top button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: inherit; } .top button:hover { background: #ffffff1a; }
-    .low { position: absolute; left: 0; right: 0; bottom: max(24px, env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: center; gap: 22px; max-height: 74%; justify-content: flex-end; }
+    .stage::after { content: ''; position: absolute; inset: 62% 0 0; background: linear-gradient(transparent, #050c12c4); pointer-events: none; }   /* words read on any light */
+    .low { z-index: 1; position: absolute; left: 0; right: 0; bottom: max(24px, env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: center; gap: 22px; max-height: 74%; justify-content: flex-end; }
     .cap { width: min(860px, calc(100% - 40px)); min-height: 2.6em; display: block; text-align: center; font-weight: 500; letter-spacing: -.012em; line-height: 1.3; font-size: clamp(21px, 2.5vw, 31px); text-wrap: balance; text-shadow: 0 2px 24px #050c12, 0 0 8px #050c12; }
     .cap.long { font-size: clamp(17px, 1.7vw, 22px); max-height: 9.1em; overflow-y: auto; display: flex; flex-wrap: wrap; gap: 0 .28em; justify-content: center; align-content: flex-end; }
     .cap i { font-style: normal; opacity: 0; filter: blur(5px); transition: opacity .45s, filter .45s; } .cap i.on { opacity: 1; filter: none; } .cap.his i { opacity: 1; filter: none; animation: word .4s; }
@@ -75,12 +76,12 @@ const FIGURES: Record<string, [string, string]> = { 'builtin:woman': ['/voice/as
     .ctl span { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: #ffffff17; box-shadow: inset 0 0 0 1px #ffffff1f; backdrop-filter: blur(14px); transition: background .2s; }
     .ctl button:hover span { background: #ffffff2b; } .ctl .red, .ctl button:hover .red { background: #e25f5f; color: #fff; } .ctl .off, .ctl button:hover .off { background: #eef6f8; color: #0b1d22; }
     .stage :focus-visible { outline: 2px solid #7fe3d6; outline-offset: 3px; }
-    .pill { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 950; display: flex; align-items: center; gap: 8px; width: min(520px, calc(100vw - 24px)); padding: 7px 9px 7px 7px;
+    .pill { position: fixed; left: 0; right: 0; top: 10px; margin: 0 auto; z-index: 950; display: flex; align-items: center; gap: 8px; width: min(520px, calc(100vw - 24px)); padding: 7px 9px 7px 7px;
             background: linear-gradient(var(--surface), var(--surface)), var(--bg); border: 1px solid var(--accent); border-radius: var(--radius-full); box-shadow: var(--shadow-3); }
     .open { display: flex; align-items: center; gap: 11px; flex: 1; min-width: 0; text-align: left; color: var(--text); }
     .ring { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--accent-soft); color: var(--accent); } .pill[data-state=hearing] .ring, .pill[data-state=speaking] .ring { animation: hx-pulse 1s infinite; }
     .txt { min-width: 0; } .txt b { display: block; font-size: 14px; font-weight: 600; } .txt small { display: block; font-size: 13px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    @media (max-width: 860px) { .pill { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); } }   /* above the bottom bar */
+    @media (max-width: 860px) { .pill { top: calc(66px + env(safe-area-inset-top, 0px)); } }   /* under the bar of the page; the bottom is where he writes */
     @media (prefers-reduced-motion: reduce) { .stage, .ring { animation: none !important; } .cap i { transition: none; animation: none !important; } }
   `],
 })

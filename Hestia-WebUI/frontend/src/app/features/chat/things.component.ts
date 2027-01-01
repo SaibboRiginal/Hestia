@@ -45,7 +45,7 @@ const pictures = (x: Shows): string[] => [...new Set([x.image, ...(x.images ?? [
           @else { <span class="ic"><hx-icon [name]="icon(x)" [size]="20" /></span> }
         }
         <span class="t"><b>{{ x.title }}</b><small>{{ x.subtitle || count(x) }}</small></span>
-        <span class="go">{{ "alt::Open" | tr }}</span>
+        <span class="go">{{ "Open" | tr }}</span>
       </button>
     }`,
   styles: [`

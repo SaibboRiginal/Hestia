@@ -59,6 +59,7 @@ export class World {
       const r = el.getBoundingClientRect();
       const inView = r.bottom > 0 && r.top < vh && r.right > 0 && r.left < this.width;
       if (!inView && r.height > 0 && r.width > 0) return;              // its children are out as well (clipped lists)
+      if (el.tagName === 'HX-CHAT-SIDE') { if (inView && r.width > 0) { zones.push(r); controls.push(r); } return; }   // read there, nobody in front
       if (el.tagName === 'TEXTAREA' || (el as HTMLElement).isContentEditable) { const z = this.writingBox(el, r); zones.push(z); controls.push(z); return; }
       if (inView && r.width > 0 && CONTROL.has(el.tagName)) controls.push(r);
       if (inView && r.width >= this.narrowest && r.height >= 14 && r.top > head && r.top < this.floor - 14

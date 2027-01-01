@@ -1093,3 +1093,16 @@ The step «rereading the conversation» shown while the assistant works is in th
 - A pull that stops says why (disk full, connection broken, file damaged) with «Try again» in its row; speed, size and time left in the
   same line for every download (`hxk` `downloadLine`).
 - A saved key goes to the page as its last four characters (`key_hint`); a refused one stays in its field.
+
+### Model and level of one conversation, steps with what was found, dictation (2027-01-01, dossier `docs/work/2027-01-01-usable-chat`)
+- **Model and level** (`core/services/thinking_levels.py`): `oracle.chat.model` (`service/model`) and `oracle.chat.thinking`, scope session.
+  The model picked goes FIRST in the list of that conversation only (uses `oracle.general`, `oracle.reasoning`, `oracle.code`), the
+  others stay behind it. `levels(provider, model)` holds only levels the model really has (told by Claude's program and by Ollama,
+  else from the documentation of the service); another model takes the nearest one; a level the service refuses is not sent again.
+  `GET /api/chat/models?session_id=&client=` = `{models, pick, automatic, now, level_labels}`.
+- **Steps** (`core/services/tool_steps.py`): the `thinking` frames of a tool carry in `metadata` what was `asked`, the `result` as the
+  model read it, `writes`, and `shows` = the module's `display` block (title, things, pictures, page to open). They reach the
+  client while she works, also with Claude's program as the agent, and are saved with the answer. The model never reads `display`.
+- **Dictation** (`core/services/dictation.py`, use `oracle.dictation`): `POST /api/chat/dictation {text, session_id}` →
+  `{text, changed, said}`: names, commas and repetitions put in order with the last messages beside. An answer too different, late
+  or missing leaves the owner's words.
