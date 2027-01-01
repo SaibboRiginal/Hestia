@@ -2,6 +2,10 @@
 
 One line per finished task (details in `docs/work/<task>/`).
 
+## 2027-01-01
+
+- In chat Hestia says which houses are among the favourites and when they are visited (it could mark them, not read them back); the tests of a model have twelve whole jobs over many messages, judged by what is really there at the end → `docs/work/2026-12-31-strata/` [ext-chat]
+
 ## 2026-12-31
 
 - A model downloaded from a page is told as downloaded: the check after it broke, so for every user of 1.2.0 each download ended as «failed» though the model was there → `docs/work/2026-12-31-faults-of-1-2-0/` [ext-chat]
