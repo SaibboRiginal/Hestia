@@ -32,7 +32,7 @@ original conversation. Entry point: `CLAUDE.md`. Each module's truth: `Hestia-<N
 | Aphrodite | 19023 | hestia_aphrodite | appearance: themes of holidays/seasons/special days, effects, characters (the assistant's figure, the pet; own ones drawn from a sentence or a drawing); clients read `/api/appearance/now` |
 | Lares | 19024 | hestia_lares | house on Home Assistant: websocket mirror, commands, scenes, quick actions, `home.present` |
 | Hera | 19025 | hestia_hera | important people: dates to the calendar, gift ideas, likes, contacts |
-| Demeter | 19026 | hestia_demeter | nutrition: diet, meals (kcal estimates), supplements; coach of the weekly plan |
+| Demeter | 19026 | hestia_demeter | nutrition: diet, meals (kcal estimates), supplements taken by group with their stock; coach of the weekly plan |
 | Calliope | 19027 | hestia_calliope | documents: HTML → PDF/Word/Excel, 3 themes, final check, blobs |
 | Kairos | 19028 | hestia_kairos | deadlines: recurrence, advice, calendar mirror, mail proposals, daily notices |
 | Psyche | 19029 | hestia_psyche | mood («Mood»): check-ins, Oracle's quiet capture from chat, trend, insights, signals |

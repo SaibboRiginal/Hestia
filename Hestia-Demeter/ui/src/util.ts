@@ -34,6 +34,8 @@ export const shift = (iso: string, n: number) => { const d = noon(iso); d.setDat
 export const weekday = (iso: string) => noon(iso).toLocaleDateString(locale(), { weekday: 'long' });
 export const dayName = (iso: string) => iso === localDay() ? tr('Today') : iso === shift(localDay(), -1) ? tr('Yesterday')
   : noon(iso).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
+export const dayShort = (iso: string) => noon(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
+export const hhmm = (at: string) => new Date(at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 export const num = (n: number) => Math.round(n).toLocaleString(locale());
 
 export const slotIcon = (slot: string) => html`<span class="k" style="--c:var(--cal-${LOOK[slot]?.[1] ?? 8})"><hxk-icon name=${LOOK[slot]?.[0] ?? 'leaf'} size="20"></hxk-icon></span>`;
@@ -54,9 +56,9 @@ export function foodSide(host: HestiaHost, here: string, count?: number) {
   if (count !== undefined) toTake = count;
   const item = (page: string, label: string, icon: string, n?: number): SideItem => ({ page, label, icon, count: n, active: here === page });
   host.side?.([
-    { items: [item('today', tr('Today'), 'leaf'), item('eat', tr('What did you eat?'), 'bowl'), item('week', tr('The week at the table'), 'calendar'), item('supplements', tr('Supplements'), 'droplet', toTake)] },
+    { items: [item('today', tr('Today'), 'leaf'), item('eat', tr('What did you eat?'), 'bowl'), item('week', tr('The week at the table'), 'calendar'), item('supplements', tr('Supplements'), 'pill', toTake)] },
     { label: tr('To understand'), items: [item('diet', tr('My diet'), 'target'), item('history', tr("How I'm eating"), 'chart')] }]);
-  if (toTake === undefined) { toTake = 0; void host.api('GET', `${API}/today`).then(r => { if (r.ok) foodSide(host, here, r.data.supplements.filter((s: any) => !s.taken).length); }); }
+  if (toTake === undefined) { toTake = 0; void host.api('GET', `${API}/today`).then(r => { if (r.ok) foodSide(host, here, r.data.groups.filter((g: any) => !g.done).length); }); }
 }
 
 export const foodStyles = css`

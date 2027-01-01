@@ -7,6 +7,7 @@ known keys are coerced, ids default to new UUIDs.
 from __future__ import annotations
 
 import math
+import re
 import uuid
 from datetime import date, timezone
 from typing import Any
@@ -22,6 +23,9 @@ PLAN_STATUS = ("planned", "skipped", "moved")
 PERIODS = ("day", "week", "month")
 MEASUREMENTS = {"bodyweight": "kg", "body_fat": "%", "waist": "cm", "chest": "cm", "arm": "cm", "thigh": "cm",
                 "hips": "cm", "neck": "cm", "calf": "cm", "forearm": "cm", "shoulders": "cm"}
+# Why an exercise was replaced; anything else he says stays as his words.
+REPLACED = {"pain": "It hurt", "limit": "One of my limits", "equipment": "Equipment not free", "choice": "I wanted another one"}
+LIMIT_LEVELS = {"avoid": "To avoid", "careful": "With care"}
 FEEDBACK_TAGS = ("too_heavy", "too_light", "pain", "great", "tired", "bored", "short_time", "technique")
 
 
@@ -107,6 +111,17 @@ def exercise(d: dict) -> dict:
             "favorite": bool(d.get("favorite"))}
 
 
+def _how(d: dict) -> dict:
+    """How a set is done, only what was said: each side on its own, the tempo («3-1-1-0» = down, pause, up, pause), seconds held."""
+    tempo = re.sub(r"[\s.:/,]+", "-", _str(d.get("tempo"), 20).lower()).strip("-")
+    if re.fullmatch(r"[\dx]{3,4}", tempo):
+        tempo = "-".join(tempo)
+    if tempo and not re.fullmatch(r"(\d{1,2}|x)(-(\d{1,2}|x)){1,3}", tempo):
+        raise Invalid(tr("tempo: seconds like 3-1-1-0"))
+    hold = _num(d.get("hold_s"), lo=0, hi=600, integer=True)
+    return {**({"per_side": True} if d.get("per_side") in (True, 1, "true") else {}), **({"tempo": tempo} if tempo else {}), **({"hold_s": hold} if hold else {})}
+
+
 def planned_set(d: dict) -> dict:
     t = d.get("type") or "normal"
     if t not in SET_TYPES:
@@ -119,7 +134,7 @@ def planned_set(d: dict) -> dict:
     target = _num(d.get("reps_target"), lo=0, hi=200, integer=True)
     return {"type": t, "reps_min": rmin, "reps_max": rmax, **({"reps_target": target} if target is not None else {}),
             "weight_kg": _num(d.get("weight_kg"), lo=-500, hi=1000), "rpe": _num(d.get("rpe"), lo=1, hi=10), "duration_s": _num(d.get("duration_s"), lo=0, hi=36000, integer=True),
-            "distance_m": _num(d.get("distance_m"), lo=0, hi=100000)}
+            "distance_m": _num(d.get("distance_m"), lo=0, hi=100000), **_how(d)}
 
 
 def template_item(d: dict) -> dict:
@@ -171,7 +186,8 @@ def session_exercise(d: dict) -> dict:
     return {"id": d.get("id") or new_id(), "exercise_id": str(d["exercise_id"]),
             "superset": _str(d.get("superset"), 10) or None, "notes": _str(d.get("notes")),
             "rest_seconds": _num(d.get("rest_seconds"), lo=0, hi=1800, integer=True),
-            "replaced_from": d.get("replaced_from") or None, "template_item_id": d.get("template_item_id") or None,
+            "replaced_from": d.get("replaced_from") or None, "replaced_reason": _str(d.get("replaced_reason"), 120) if d.get("replaced_from") else "",
+            "template_item_id": d.get("template_item_id") or None,
             "planned": [planned_set(s) for s in _rows(d.get("planned"))], "skipped": bool(d.get("skipped"))}
 
 
@@ -200,7 +216,7 @@ def logged_set(d: dict) -> dict:
     for k in ("session_id", "session_exercise_id", "exercise_id"):
         if not d.get(k):
             raise Invalid(tr("{0} missing", k))
-    return {**d, "session_id": str(d["session_id"]), "session_exercise_id": str(d["session_exercise_id"]),
+    return {**{k: v for k, v in d.items() if k not in ("per_side", "tempo", "hold_s")}, **_how(d), "session_id": str(d["session_id"]), "session_exercise_id": str(d["session_exercise_id"]),
             "exercise_id": str(d["exercise_id"]), "type": t,
             "position": _num(d.get("position"), lo=0, hi=200, integer=True) or 0,
             "weight_kg": _num(d.get("weight_kg"), lo=-500, hi=1000), "reps": _num(d.get("reps"), lo=0, hi=1000, integer=True),
@@ -260,6 +276,23 @@ def plan(d: dict) -> dict:
             "from_date": _str(d.get("from_date"), 10) or None, "note": _str(d.get("note"), 300)}
 
 
+def limit(d: dict) -> dict:
+    """Something his body cannot do, or only with care: a joint or a muscle, for always or for a period. Every suggestion minds it."""
+    from .adapt import muscle_key, resolve_areas
+    joints, muscles = resolve_areas([d.get("area")])
+    word = str(d.get("area") or "").strip()
+    area = next(iter(joints), None) or muscle_key(word) or next(iter(muscles), None)
+    if not area:
+        raise Invalid(tr("I don't know this part of the body: {0}", word or "?"))
+    level = d.get("level") or "careful"
+    if level not in LIMIT_LEVELS:
+        raise Invalid(tr("to avoid or with care?"))
+    start, end = (day(d[k]) if d.get(k) else None for k in ("from", "until"))
+    if start and end and end < start:
+        raise Invalid(tr("it ends before it starts"))
+    return {**d, "area": area, "level": level, "note": _str(d.get("note"), 300), "from": start, "until": end}
+
+
 def checkin(d: dict) -> dict:
     """How I feel today (energy 1–5, sleep 1–5, soreness/pain areas, minutes available)."""
     if not d.get("at"):
@@ -272,7 +305,7 @@ def checkin(d: dict) -> dict:
 
 
 NORMALIZERS = {"plan": plan, "checkin": checkin, "exercise": exercise, "template": template, "program": program, "session": session, "set": logged_set,
-               "measurement": measurement, "feedback": feedback, "goal": goal, "adaptation": lambda d: dict(d), "reminder": lambda d: dict(d),
+               "measurement": measurement, "feedback": feedback, "goal": goal, "limit": limit, "adaptation": lambda d: dict(d), "reminder": lambda d: dict(d),
                "activity_plan": lambda d: _activities().norm_plan(d), "activity": lambda d: _activities().norm_activity(d)}
 
 

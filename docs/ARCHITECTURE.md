@@ -484,7 +484,7 @@ insights are deterministic; reflection signals and weekly metrics feed Athena, w
 
 ### Hestia-Demeter 🥗
 Nutrition module «Nutrition» (port 19026, `food_*` tools): diet, meals (kcal estimate through Oracle
-`demeter.estimate`, owner's numbers win), supplements and intakes; planned dishes, ideas and the shopping list they make (`demeter.menu`); a coach of the weekly plan (supplements as slots,
+`demeter.estimate`, owner's numbers win), supplements taken by group; planned dishes, ideas and the shopping list they make (`demeter.menu`); a coach of the weekly plan (supplements as slots,
 next to the workout when asked). Rows in Archive `food-store`. Details: `Hestia-Demeter/hestia-demeter.md`.
 
 ### Hestia-Lares 💡
@@ -1012,3 +1012,5 @@ Hub's door for linked machines (`19031`). A new service follows the same rule (t
 **Atlas alone linked (2026-12-31)**: `Hestia-Atlas/link.py` runs the Hub relay beside Atlas without Docker (`19041` local, `19042` on the home network with the key), next to a whole Hestia or without one. Dossier `docs/work/2026-12-31-all-listing-data`.
 
 **2026-12-31** (dossier `docs/work/2026-12-31-all-listing-data`, v3.0): Hecate also owns the free map services (`/api/gateway/maps/around`, `/api/gateway/maps/find`: ways and nearest services from OpenStreetMap); Scout asks it through Hub, only when the owner agreed. An answer of a model that takes minutes is prepared beside the page: the module answers `thinking` and the page asks again.
+
+**Things bought (2027-01-01)** (dossier `docs/work/2027-01-01-day-food-training`): what a product or a supplement costs over time and where it is sold has one shape everywhere (`hestia_common.prices`, drawn by `bought()` of the SDK); what is finished, returned or stopped is never deleted, it stays with its period. Supplements are taken by group (`/api/food/supplements/groups/take`), the same groups for the coach, the path, the notices and Telegram.

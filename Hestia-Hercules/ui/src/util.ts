@@ -145,6 +145,16 @@ export function amount(count: number, p: any, kind?: string): string {
   return tr('sets::{0} of {1}', n, reps) + kilos;
 }
 
+/** Minutes per kilometre: «5:30». */
+export const pace = (min: number, km: number) => { const s = Math.round(min * 60 / km); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+/** How a set is done, when he said it: each side, the tempo, the seconds held. */
+export function how(p: any): string {
+  return [p?.per_side ? tr('each side') : '', p?.tempo ? tr('tempo {0}', p.tempo) : '', p?.hold_s ? tr('hold {0} s', p.hold_s) : ''].filter(Boolean).join(' · ');
+}
+/** Why an exercise was replaced; anything else is in his words. */
+export const REPLACED: Record<string, string> = { pain: tr('It hurt'), limit: tr('One of my limits'), equipment: tr('Equipment not free'), choice: tr('I wanted another one') };
+export const LIMIT_LEVEL: Record<string, string> = { careful: tr('With care'), avoid: tr('To avoid') };
+
 export function muscleText(e: any): string {
   return (e?.primary_muscles || []).map((m: string) => MUSCLES[m] || m).join(', ');
 }
