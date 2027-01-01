@@ -7,5 +7,5 @@
 - [x] Docs and Italian texts
 - [x] Looked at on the cloud bench, computer and phone
 - [x] One source with the page of a house (`host.chat` says what is open through the same signal)
-- [ ] PR merged
+- [x] PR merged (#261)
 - [ ] Owner's real run

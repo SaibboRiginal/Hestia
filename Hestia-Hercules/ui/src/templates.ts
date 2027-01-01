@@ -4,7 +4,7 @@
  */
 import { HestiaElement, html, css, nothing, plural, talkStyles, tr } from '@hestia/webui-sdk';
 import { API, Local, local, uuid } from './data';
-import { GROUPS, GROUP_LABEL, PROGRESSION, SET_TYPE_LABEL, WEEKDAYS, dur, herculesStyles, kg, minutes, muscleText, parseNum, plannedLabel, relDays, trainSide, usesTime, usesWeight } from './util';
+import { GROUPS, GROUP_LABEL, PROGRESSION, SET_TYPE_LABEL, WEEKDAYS, dur, herculesStyles, how, kg, minutes, muscleText, parseNum, plannedLabel, relDays, trainSide, usesTime, usesWeight } from './util';
 
 abstract class LocalPage extends HestiaElement {
   protected L!: Local;
@@ -202,6 +202,13 @@ export class HerculesTemplate extends LocalPage {
     [items[i], items[j]] = [items[j], items[i]];
     this.save({ items });
   }
+  /** The same way of doing it for every set of the exercise. */
+  private all(it: any, v: any) { this.item(it.id, { sets: it.sets.map((s: any) => ({ ...s, ...v })) }); }
+  /** One of his limits is on this exercise. */
+  private limit(ex: any) {
+    const x = this.L.limitOn(ex);
+    return x ? html`<div class="small" style="color:var(--warning)"><hxk-icon name="alert" size="13"></hxk-icon> ${x.level === 'avoid' ? tr('You said to avoid this') : tr('You said: with care')}${x.note ? `: ${x.note}` : ''}</div>` : nothing;
+  }
   private setRow(it: any, si: number, changes: any) {
     this.item(it.id, { sets: it.sets.map((s: any, k: number) => (k === si ? { ...s, ...changes } : s)) });
   }
@@ -256,7 +263,8 @@ export class HerculesTemplate extends LocalPage {
           <div class="ih">
             <div class="grow" @click=${() => (this.open = open ? '' : it.id)}>
               <div class="name truncate">${idx + 1}. ${ex?.name || '?'}</div>
-              <div class="small muted truncate">${it.sets.filter((s: any) => s.type !== 'warmup').length} ${tr("sets ·")} ${plannedLabel(it.sets.find((s: any) => s.type !== 'warmup') || {}, ex?.kind)} · ${muscleText(ex)}</div>
+              <div class="small muted">${it.sets.filter((s: any) => s.type !== 'warmup').length} ${tr("sets ·")} ${plannedLabel(it.sets.find((s: any) => s.type !== 'warmup') || {}, ex?.kind)}${how(it.sets[it.sets.length - 1]) ? ` · ${how(it.sets[it.sets.length - 1])}` : ''} · ${muscleText(ex)}</div>
+              ${this.limit(ex)}
               ${sug && sug.action !== 'plan' ? html`<div class="sug">${tr("Next time:")} ${sug.reason}</div>` : nothing}
             </div>
             <hxk-button size="sm" variant="ghost" ?disabled=${idx === 0} @click=${() => this.moveItem(it.id, -1)}>↑</hxk-button>
@@ -286,6 +294,9 @@ export class HerculesTemplate extends LocalPage {
               <label class="small row">${tr("Priority")}
                 <select class="in" .value=${String(it.priority || 2)} @change=${(e: any) => this.item(it.id, { priority: Number(e.target.value) })}>
                   <option value="1">${tr("High (not cut)")}</option><option value="2">${tr("Normal")}</option><option value="3">${tr("Low (cut first)")}</option></select></label>
+              <label class="small row"><input type="checkbox" .checked=${!!it.sets[0]?.per_side} @change=${(e: any) => this.all(it, { per_side: e.target.checked })}>${tr('Each side on its own')}</label>
+              <label class="small row">${tr('Tempo')}<input class="in" style="width:92px" placeholder="3-1-1-0" title=${tr('Seconds down, pause, up, pause')} .value=${it.sets[0]?.tempo || ''} @change=${(e: any) => this.all(it, { tempo: e.target.value.trim().replace(/[\s.:/,]+/g, '-') })}></label>
+              <label class="small row">${tr('Hold (seconds)')}<input class="in" style="width:64px" inputmode="numeric" .value=${String(it.sets[0]?.hold_s ?? '')} @change=${(e: any) => this.all(it, { hold_s: parseNum(e.target.value) })}></label>
             </div>
             <input class="in" placeholder=${tr("Notes (e.g. narrow grip, seat 4)")} .value=${it.notes || ''} @change=${(e: any) => this.item(it.id, { notes: e.target.value })}>
             <div class="row">

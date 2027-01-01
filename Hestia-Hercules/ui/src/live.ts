@@ -7,7 +7,7 @@ import { HestiaElement, css, html, locale, nothing, talkStyles, tr } from '@hest
 import { API, nowIso, uuid } from './data';
 import { rest, working } from './session';
 import { LocalPage } from './templates';
-import { FEEDBACK_TAGS, SET_TYPES, amount, dayLabel, dur, e1rm, herculesStyles, kg, minutes, muscleText, parseNum, plates, setLabel, usesTime, usesWeight, warmups } from './util';
+import { FEEDBACK_TAGS, REPLACED, SET_TYPES, amount, dayLabel, dur, e1rm, herculesStyles, how, kg, minutes, muscleText, parseNum, plates, setLabel, usesTime, usesWeight, warmups } from './util';
 
 export class HerculesLive extends LocalPage {
   static properties = {
@@ -217,10 +217,10 @@ export class HerculesLive extends LocalPage {
         const kept = all.filter((_, i) => done.some(s => (s.position ?? 0) === i)), left = all.filter(p => !kept.includes(p));
         const fresh = (left.length ? left : all.slice(-1)).map(p => ({ ...p, weight_kg: p.type === 'warmup' ? null : w }));
         this.clearDrafts(blk);                                   // the weight typed was for the other exercise
-        if (!done.length) this.updateBlock(sess, blk.id, { exercise_id: ex.id, replaced_from: blk.exercise_id, planned: fresh });
+        if (!done.length) this.updateBlock(sess, blk.id, { exercise_id: ex.id, replaced_from: blk.exercise_id, replaced_reason: '', planned: fresh });
         else {                                                   // the sets already done stay where they were done
           done.forEach((s, i) => { if ((s.position ?? 0) !== i) this.L.put('set', s.id, { ...s, position: i }); });
-          const next = { ...blk, id: uuid(), exercise_id: ex.id, replaced_from: blk.exercise_id, planned: fresh };
+          const next = { ...blk, id: uuid(), exercise_id: ex.id, replaced_from: blk.exercise_id, replaced_reason: '', planned: fresh };
           this.saveSession(sess, { exercises: (sess.exercises || []).flatMap((b: any) => (b.id === blk.id ? [{ ...b, planned: kept }, next] : [b])) });
           this.show(next.id);
         }
@@ -337,7 +337,8 @@ export class HerculesLive extends LocalPage {
     return html`<div class="card now">
       ${this.renderRest()}
       <div class="tt"><h2 @click=${() => this.host.navigate('exercises/' + b.exercise_id)}>${ex?.name || tr('Exercise')}</h2>
-        <hxk-button variant="ghost" title=${tr('More')} aria-expanded=${this.more} @click=${() => (this.more = !this.more)}>${tr('Adjust')}</hxk-button></div><p class="mu">${muscleText(ex)}</p>
+        <hxk-button variant="ghost" title=${tr('More')} aria-expanded=${this.more} @click=${() => (this.more = !this.more)}>${tr('Adjust')}</hxk-button></div><p class="mu">${[muscleText(ex), how(p)].filter(Boolean).join(' · ')}</p>
+      ${b.replaced_from ? this.instead(sess, b) : nothing}
       ${planned.length ? html`<div class="big">${time ? html`${type('duration_s', fmtDuration(this.value(sess, b, i, 'duration_s')), tr('Time'))}${weight ? html`<span>×</span>${type('weight_kg', w === null ? '' : kg(w), tr('Weight'))}<span>kg</span>` : nothing}`
         : html`${type('reps', String(reps ?? ''), tr('Reps'), 'numeric')}${weight ? html`<span>×</span>${type('weight_kg', w === null ? '' : kg(w), tr('Weight'))}<span>kg</span>` : html`<small>${tr('reps')}</small>`}`}
         <small>${p.type === 'warmup' ? tr('warm-up') : tr('set {0}', nth.toLocaleString(locale()))}${p.type === 'drop' || p.type === 'failure' ? ` ${SET_TYPES[p.type]}` : ''}</small></div>` : nothing}
@@ -352,6 +353,13 @@ export class HerculesLive extends LocalPage {
       ${this.less && !logged ? html`<div class="panel"><b>${tr('How many did you do?')}</b><div class="chips">${Array.from({ length: Math.min(10, Math.max(0, (reps || 1) - 1)) }, (_, k) => (reps || 1) - 1 - k).map(n => html`<button class="chip" @click=${() => { this.edit(sess, b, i, 'reps', String(n)); this.log(sess, b, i, ex); }}>${n}</button>`)}</div></div>` : nothing}
       ${this.more ? this.renderMore(sess, b, ex) : nothing}
       ${why ? html`<div class="why">${why}</div>` : nothing}</div>`;
+  }
+
+  /** It is here instead of another one: why, in one tap, so that the next time it is known. */
+  private instead(sess: any, b: any) {
+    const was = this.L.exercises().get(b.replaced_from)?.name || tr('another exercise');
+    if (b.replaced_reason) return html`<p class="mu">${tr('Instead of {0}', was)}: ${REPLACED[b.replaced_reason] || b.replaced_reason}</p>`;
+    return html`<div class="panel" style="margin:12px 0 18px"><b>${tr('Why not {0}?', was)}</b><div class="chips">${Object.entries(REPLACED).map(([k, l]) => html`<button class="chip" @click=${() => this.updateBlock(sess, b.id, { replaced_reason: k })}>${l}</button>`)}</div></div>`;
   }
 
   private renderMore(sess: any, b: any, ex: any) {

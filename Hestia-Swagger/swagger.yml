@@ -11400,6 +11400,50 @@ paths:
       responses:
         "200": {description: OK}
 
+  /api/hercules/limits:
+    get:
+      tags: [Hercules]
+      summary: "His physical limits: {area, level: avoid|careful, note, until}"
+      servers:
+        - url: http://localhost:19019
+      responses:
+        "200": {description: OK}
+    post:
+      tags: [Hercules]
+      summary: "Add a limit (the same area again updates it)"
+      servers:
+        - url: http://localhost:19019
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: OK}
+
+  /api/hercules/limits/{id}:
+    put:
+      tags: [Hercules]
+      summary: "Change a limit"
+      servers:
+        - url: http://localhost:19019
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: OK}
+    delete:
+      tags: [Hercules]
+      summary: "Remove a limit"
+      servers:
+        - url: http://localhost:19019
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
   /api/hercules/goals:
     get:
       tags: [Hercules]
@@ -13098,7 +13142,7 @@ paths:
         "200": {description: OK}
     post:
       tags: [Hygieia]
-      summary: "Add a product (only name required)"
+      summary: "Add a product (only name required); role main|spare, links [{url, shop}], prices [{date, price, currency, shop}], status also returned"
       servers:
         - url: http://localhost:19018
       responses:
@@ -17188,14 +17232,14 @@ paths:
       requestBody:
         content:
           application/json:
-            schema: {type: object}
+            schema: {type: object, properties: {kcal: {type: integer}, protein: {type: integer}, target_weight: {type: number}, intolerances: {type: array, items: {type: string}}, foods: {type: object, description: 'yes, careful, no: lists of foods'}, rules: {type: array, items: {type: string}}, notes: {type: string}}}
       responses:
         "200": {description: OK}
 
   /api/food/supplements:
     get:
       tags: [Demeter]
-      summary: "Supplements"
+      summary: "The supplements in use (all=true: also paused, spare, finished, removed), the rows of today and its groups"
       servers:
         - url: http://localhost:19026
       responses:
@@ -17208,14 +17252,82 @@ paths:
       requestBody:
         content:
           application/json:
+            schema: {type: object, properties: {name: {type: string}, brand: {type: string}, dose: {type: string}, moments: {type: array, items: {type: string, enum: [morning, midday, afternoon, evening, any]}}, group: {type: string}, as_needed: {type: boolean}, days: {type: array, items: {type: integer}}, training_days_only: {type: boolean}, with_food: {type: boolean}, size: {type: number}, unit: {type: string}, per_dose: {type: number}, left: {type: number}, expires_at: {type: string, format: date}, price: {type: number}, currency: {type: string}, shop: {type: string}, url: {type: string}, links: {type: array, items: {type: object}}, prices: {type: array, items: {type: object}}, status: {type: string, enum: [active, paused, spare, finished, removed]}, started_on: {type: string, format: date}, ended_on: {type: string, format: date}, periods: {type: array, items: {type: object}}, start_after: {type: string}, notes: {type: string}}}
+      responses:
+        "200": {description: OK}
+
+  /api/food/supplements/groups:
+    get:
+      tags: [Demeter]
+      summary: "The groups of a day, by moment or by the owner's own name: {key, title, moment, items, taken, done, at}"
+      servers:
+        - url: http://localhost:19026
+      parameters:
+        - {name: date, in: query, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/food/supplements/groups/take:
+    post:
+      tags: [Demeter]
+      summary: "One tap for the whole group: {group: key, name or moment (empty = the one that comes now), date, at, skip: [ids not taken]}; twice counts once"
+      servers:
+        - url: http://localhost:19026
+      requestBody:
+        content:
+          application/json:
             schema: {type: object}
+      responses:
+        "200": {description: OK}
+    delete:
+      tags: [Demeter]
+      summary: "The group was not taken after all"
+      servers:
+        - url: http://localhost:19026
+      parameters:
+        - {name: group, in: query, schema: {type: string}}
+        - {name: date, in: query, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/food/supplements/{sid}/photo:
+    get:
+      tags: [Demeter]
+      summary: "Its picture as {mime, data_b64}"
+      servers:
+        - url: http://localhost:19026
+      parameters:
+        - {name: sid, in: path, required: true, schema: {type: string}}
+        - {name: size, in: query, schema: {type: string, enum: [thumb, medium, original]}}
+      responses:
+        "200": {description: OK}
+    post:
+      tags: [Demeter]
+      summary: "Set its picture: {photo: {mime, data_b64}}"
+      servers:
+        - url: http://localhost:19026
+      parameters:
+        - {name: sid, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: OK}
+    delete:
+      tags: [Demeter]
+      summary: "Remove its picture"
+      servers:
+        - url: http://localhost:19026
+      parameters:
+        - {name: sid, in: path, required: true, schema: {type: string}}
       responses:
         "200": {description: OK}
 
   /api/food/supplements/{sid}:
     put:
       tags: [Demeter]
-      summary: "Update supplement"
+      summary: "Update a supplement (same fields; a new price goes into its history, a new state into its periods)"
       servers:
         - url: http://localhost:19026
       parameters:
@@ -17245,11 +17357,12 @@ paths:
       parameters:
         - {name: sid, in: path, required: true, schema: {type: string}}
         - {name: date, in: query, schema: {type: string}}
+        - {name: moment, in: query, schema: {type: string}}
       responses:
         "200": {description: OK}
     post:
       tags: [Demeter]
-      summary: "Take"
+      summary: "One supplement taken: {date, moment, at}; what is left goes down"
       servers:
         - url: http://localhost:19026
       parameters:

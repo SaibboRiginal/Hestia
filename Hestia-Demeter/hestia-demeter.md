@@ -9,9 +9,9 @@
 
 ## Responsibility
 
-- Archive `food-store`: `diet` (one row `current`: kcal and protein per day, rules in plain words, notes), `meal`
-  (date, slot colazione/pranzo/cena/spuntino, text, kcal, protein, `estimated`), `supplement` (dose, part of the
-  day, weekdays, only on training days, with food, active/paused), `intake` (one per supplement per day).
+- Archive `food-store`: `diet` (one row `current`: kcal and protein per day, target weight, intolerances, foods that are fine / with care / never, rules in plain words, notes), `meal`
+  (date, slot colazione/pranzo/cena/spuntino, text, kcal, protein, `estimated`), `supplement` (see below), `intake` (one per supplement,
+  day and moment), `intake_group` (the group was told with one tap).
 - A meal logged without numbers is estimated in the background by the assistant (Oracle use case `demeter.estimate`,
   answer JSON `{kcal, protein}`, marked `estimated`); the owner's numbers always win (`PUT` clears `estimated`).
   Oracle offline → the meal stays without numbers and the day says how many are missing.
@@ -20,7 +20,7 @@
   owner added, what was bought and until which day it covers). The shopping list is computed, never stored. Use case `demeter.menu`;
   without the model the pages still plan and count, they only have no ideas. `GET /today` asks Chronos whether there is a workout
   (unknown → every supplement shows).
-- **Coach** (Hub tag `coach`, `/api/coach/*`): every active supplement is a `slot` need per day in its part of the day;
+- **Coach** (Hub tag `coach`, `/api/coach/*`): every group of supplements is one `slot` need per day in its part of the day;
   «only on training days» → `with: {tag: workout, relation: same_day}` so the plan puts it next to the workout.
   Taking one reports `done` to the planner; any change of diet or supplements reports `changed`.
 - Hygieia keeps the products in the cabinet (stock, purchases); Demeter decides what is taken and when.
@@ -30,7 +30,7 @@
 ## API (`/api/food`)
 
 `GET /today?day=` · `GET/POST /meals` · `PUT/DELETE /meals/{id}` · `GET/PUT /diet` · `GET/POST /supplements` ·
-`PUT/DELETE /supplements/{id}` · `POST/DELETE /supplements/{id}/take` ·
+`PUT/DELETE /supplements/{id}` · `POST/DELETE /supplements/{id}/take` · `GET /supplements/groups` · `POST/DELETE /supplements/groups/take` · `GET/POST/DELETE /supplements/{id}/photo` ·
 `GET /week?start=` · `POST /week/ideas` `{start, wish}` · `POST /week/answer` `{start, yes}` · `PUT/DELETE /plan` · `POST /plan/eaten` ·
 `POST /ideas` `{date, slot, wish, again}` · `GET/POST /shopping` · `PUT/DELETE /shopping/{id}` · `GET /history?days=` · coach contract `/api/coach/needs|fit|placed|review`.
 
@@ -43,8 +43,19 @@
 
 ## WebUI plugin
 
-Pages `today`, `week`, `supplements`, `diet`, `history` (`ui/src/today.ts`, `week.ts`, `more.ts`), windows `demeter-meal` and `demeter-dish`
+Pages `today`, `week`, `supplements`, `diet`, `history` (`ui/src/today.ts`, `week.ts`, `supplements.ts`, `more.ts`), windows `demeter-meal` and `demeter-dish`
 (`windows.ts`), one side bar drawn by `foodSide` (`util.ts`); widget «Today's nutrition». Built from `ui/` in the image.
+
+## Supplements (2027-01-01, dossier `docs/work/2027-01-01-day-food-training`)
+
+`app/core/supplements.py`, the part of `Nutrition` about them.
+- **Groups**: by moment (`morning`, `midday`, `afternoon`, `evening`, `any`) or with the owner's own name (`group`). One call takes the whole group, `skip` leaves
+  some out, each one can be corrected later. The same groups are in the page of the day, on the path, on the home, in the notices and on Telegram.
+- **Fields**: brand, dose, one or more moments, `as_needed`, weekdays, only on training days, with food, `size` / `unit` / `per_dose` / `left` (goes down with every
+  intake; `days_left` is computed), `expires_at`, `price` and `prices` (history), `shop`, `url`, `links`, photo, `notes`.
+- **States** `active` · `paused` · `spare` · `finished` · `removed`, with `periods` (from/to) kept for ever: what was taken stays in the history. `start_after` =
+  it waits in the cabinet and starts by itself the day the other one is finished.
+- The moment is advice: a supplement can be marked at any hour and on any day.
 
 ## Tests
 

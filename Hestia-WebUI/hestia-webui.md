@@ -997,3 +997,5 @@ browser had saved is taken once.
 - `services/chat-door.service.ts` knows all of this. What is open on a page comes from `PluginsService.here` (SDK `host.here(about, hints)`,
   or `hxk-say` with `.hints` and `about`); a page that says nothing is attached with its title, address and parameters.
 - `ChatHub`: a `context` with `intent=ask` is told as «the owner is looking at this page», the others as «Create panel».
+
+**2027-01-01** (dossier `docs/work/2027-01-01-day-food-training`): icon `pill` in both icon sets; the SDK has `bought()` (shops and price history).
