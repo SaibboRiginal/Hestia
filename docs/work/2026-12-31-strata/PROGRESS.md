@@ -37,4 +37,5 @@
 - [x] Two changes of one turn on the same card wiped each other, both told as saved (every module)
 - [x] Muse repeated: 68 of 77 short, 7 of 12 long; the busy card tried for real (question, queued answer, use it anyway, background waits); «Stop» in 4 s
 - [x] Faults seen there: «4x8 60kg» saved as 4 kg, products used not readable, gauge at 100 % with the window not read, «Unavailable» left after the answer, stuck word seen late
-- [ ] Qwen, run by a script on the PC without anybody following it; then one comparison
+- [x] Qwen, run by a script on the PC without anybody following it: 72 of 77 short, 11 of 12 long, never stuck; 256k loads (tried up to 106k tokens); «Stop» in 1.5 s; comparison given to the owner
+- [x] Faults seen there: a queued message never answered when the card was busy only briefly, «do not disturb» told in UTC, «bench» saved as the bench dip
