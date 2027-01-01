@@ -1,6 +1,8 @@
 """Whole conversations with a real Hestia (a test copy: ``test_copy.py``), followed to the final answer.
 
-``python chats.py seed`` once, then ``python chats.py run NAME [--extra file.json] [--only area]`` for each model.
+``python chats.py seed`` once, then ``python chats.py run NAME [--set short|long|all] [--extra file.json] [--only area]`` for
+each model. ``short`` = one thing asked (``chats_it.json``); ``long`` = a whole job over many messages, with second
+thoughts and corrections, and at its end what must be really there (``chats_long_it.json``). Seed a clean copy for each.
 Every request goes through Oracle's own chat, so the choice of the area, the tools, the modules and the rules are the real
 ones. For each answer it checks: a right tool was used, a wrong one was not, the answer says what it must, the thing was
 really written (asked to the module), nothing technical is shown. The answers are saved whole, to be read.
@@ -13,13 +15,14 @@ import time
 import urllib.error
 import urllib.request
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from test_copy import OUT, TUNNEL, http
 
 ORACLE, MCP, HUB = "http://127.0.0.1:29004", "http://127.0.0.1:29013", "http://127.0.0.1:29001"
 DATA = json.loads(Path(__file__).with_name("chats_it.json").read_text(encoding="utf-8"))
+LONG = json.loads(Path(__file__).with_name("chats_long_it.json").read_text(encoding="utf-8"))["conversations"]
 SITE = "https://www.idealista.it/immobile/"     # external-name: the site's own address
 # Never in an answer: JSON, a tool's internal name, an address of the home network, another alphabet.
 TECHNICAL = [("JSON", r'\{\s*"|"\s*:\s*[\[{"]'), ("tool name", r"\b[a-z]+_[a-z]+(?:_[a-z]+)*\b(?=\W)"),
@@ -52,7 +55,11 @@ def seed() -> None:
             "location": {"query": town}, "pricing": {"price": price, "condo_fees_monthly_eur": fees}, "energy": {"energy_class": energy}}})
         print("OK " if ok else "KO ", title, "" if ok else str(out)[:300])
     for name, args in DATA["seed"]["calls"]:
-        ok, out = tool(name, args)
+        for _ in range(30):                              # just started: a module may still have to say its tools
+            ok, out = tool(name, args)
+            if ok or "Unknown tool" not in str(out):
+                break
+            time.sleep(2)
         print("OK " if ok else "KO ", name, args.get("name") or args.get("title") or args.get("merchant"), "" if ok else str(out)[:400])
 
 
@@ -105,18 +112,28 @@ def judge(turn: dict, got: dict) -> list[str]:
     bare = re.sub(r"https?://\S+", "", shown)
     wrong += [f"shows {label}: {m[0]}" for label, p in TECHNICAL if (m := re.search(p, bare if label == "tool name" else shown))]
     if turn.get("state"):
-        name, args, pattern = turn["state"]
+        wrong += not_there([turn["state"]])
+    return wrong
+
+
+def not_there(states: list) -> list[str]:
+    """What should be in the modules and is not (``!`` before the pattern = it must not be there)."""
+    wrong = []
+    for name, args, pattern in states:
         ok, out = tool(name, args)
-        there = re.search(pattern.lstrip("!"), json.dumps(out, ensure_ascii=False))
+        text = re.sub(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ",       # the patterns say the hour the person said
+                      lambda m: datetime.fromisoformat(m[0].replace("Z", "+00:00")).astimezone().isoformat(),
+                      json.dumps(out, ensure_ascii=False))
+        there = re.search(pattern.lstrip("!"), text)
         if not ok or bool(there) == pattern.startswith("!"):
-            wrong.append(f"not really done ({name})")
+            wrong.append(f"not really done ({name} {pattern})")
     return wrong
 
 
 def run(a) -> None:
-    talks = [*(json.loads(Path(a.extra).read_text(encoding="utf-8")) if a.extra else []), *DATA["conversations"]]
+    talks = [*(json.loads(Path(a.extra).read_text(encoding="utf-8")) if a.extra else []), *({"short": DATA["conversations"], "long": LONG}.get(a.set) or [*DATA["conversations"], *LONG])]
     talks = [t for t in talks if not a.only or t["area"] in a.only.split(",")]
-    rows, target = [], OUT / f"chats-{a.name}.json"
+    rows, jobs, target = [], {}, OUT / f"chats-{a.name}.json"
     for n, talk in enumerate(talks):
         session = f"try-{n}-{uuid.uuid4().hex[:6]}"
         for turn in talk["turns"]:
@@ -126,21 +143,32 @@ def run(a) -> None:
             print(f"{'KO' if got['wrong'] else 'OK'} {got['seconds']:>6}s [{got['area']}] {turn['m'][:60]} -> {[c['tool'] for c in got['calls']]} "
                   f"{'; '.join(got['wrong'])}", flush=True)
             target.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
+        if talk.get("end"):
+            left = not_there(talk["end"])
+            jobs[n] = not left
+            rows[-1]["goal"], rows[-1]["left"] = talk.get("goal", ""), left
+            print(f"   {'DONE' if not left else 'NOT DONE'}: {talk.get('goal', '')} {'; '.join(left)}", flush=True)
+            target.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
     good, times = sum(not r["wrong"] for r in rows), sorted(r["seconds"] for r in rows)
     whole = {r["conversation"] for r in rows} - {r["conversation"] for r in rows if r["wrong"]}
     print(f"SUMMARY {a.name}: answers {good}/{len(rows)}, conversations {len(whole)}/{len(talks)}, "
+          f"jobs finished {sum(jobs.values())}/{len(jobs)}, "
           f"median {statistics.median(times)}s, longest {times[-1]}s -> {target}")
     page = [f"# {a.name}: {good}/{len(rows)}", ""]
     for r in rows:
         page += [f"**{r['area']}** · {r['request']}", "", r["reply"] or r["error"], "",
                  f"_{r['seconds']} s · {', '.join(str(c['tool']) for c in r['calls']) or 'no tool'} · "
-                 f"{'; '.join(r['wrong']) or 'right'}_", "", "---", ""]
+                 f"{'; '.join(r['wrong']) or 'right'}_", ""]
+        if "left" in r:
+            page += [f"**{'Job finished' if not r['left'] else 'JOB NOT FINISHED'}**: {r['goal']} {'; '.join(r['left'])}", ""]
+        page += ["---", ""]
     target.with_suffix(".md").write_text("\n".join(page), encoding="utf-8")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("what", choices=["seed", "run"]); ap.add_argument("name", nargs="?", default="model")
+    ap.add_argument("--set", choices=["short", "long", "all"], default="all")
     ap.add_argument("--extra", default=""); ap.add_argument("--only", default="")
     a = ap.parse_args()
     seed() if a.what == "seed" else run(a)

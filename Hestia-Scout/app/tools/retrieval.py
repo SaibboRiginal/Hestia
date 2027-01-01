@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any, Optional
 
 import requests
@@ -47,6 +48,8 @@ class ScoutRetrievalService:
             "energy_class": energy.get("energy_class"),
             "condo_fees_monthly_eur": pricing.get("condo_fees_monthly_eur"),
             "listing_status": listing_status or "unknown",
+            "favorite": self._normalize_text(entity.get("user_flag")) == "favorite",
+            "visit_at": entity.get("visit_at"),
             "created_at": entity.get("created_at"),
             "updated_at": entity.get("updated_at"),
             "location": {
@@ -264,6 +267,15 @@ class ScoutRetrievalService:
         except (ValueError, TypeError):
             return ""
 
+    @staticmethod
+    def _fmt_visit(value) -> str:
+        """The day the owner goes and sees it («none» = visit taken away)."""
+        try:
+            when = datetime.fromisoformat(str(value or "").replace("Z", "+00:00"))
+        except ValueError:
+            return ""
+        return tr("visit on {0}", (when.astimezone() if when.tzinfo else when).strftime("%d/%m %H:%M"))
+
     def search(self, req: RealEstateSearchRequest) -> list[dict]:
         return self.search_all(req)[: req.limit]
 
@@ -329,7 +341,9 @@ class ScoutRetrievalService:
             energy = tr("energy class {0}", item["energy_class"]) if item.get("energy_class") else ""
             fees = tr("fees {0}/month", money(item["condo_fees_monthly_eur"])) if item.get("condo_fees_monthly_eur") else ""
             # what it has too: asked «which ones have a balcony», the answer must be able to say it
-            detail_parts = [p for p in [price, surface, rooms, energy, fees, address, *has_words(specs)] if p]
+            detail_parts = [p for p in [price, surface, rooms, energy, fees, address, *has_words(specs),
+                                         tr("among the favourites") if item.get("favorite") else "",
+                                         self._fmt_visit(item.get("visit_at"))] if p]
             detail = " · ".join(detail_parts) if detail_parts else ""
 
             if url:
