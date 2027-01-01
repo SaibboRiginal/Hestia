@@ -16,3 +16,4 @@
 - v3.5 — 2027-01-01 — hide with its word, closed sections that show the facts, chat in the listing with his note, places and houses open in Google Maps, a «No» is shown as no; a real Immobiliare.it listing read — his comments on the page and his trial on the real site — user via external chat
 - v3.6 — 2027-01-01 — garage and terrace told only in the rows of a listing count as there or not there everywhere — review of the pull request — ai
 - v3.7 — 2027-01-01 — one page for both sites, fewer buttons on top, map as tall as the list, hidden and vanished listings deleted — his comments on the pictures — user via external chat
+- v3.8 — 2027-01-01 — only 404 and 410 delete, words only hide; visits and notes keep a house on the page; a listing the owner finds gone is hidden first — review of the code: a live house could be deleted — user via external chat

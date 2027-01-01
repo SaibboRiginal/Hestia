@@ -1886,9 +1886,8 @@
  ],
  "scout.page.sold": [
   "property sold",
-  "no longer available",
-  "listing removed",
-  "this property is no longer"
+  "\\b(listing|property|ad)\\b[^.,;:]{0,30}\\bno longer (available|active|online)",
+  "listing removed"
  ],
  "scout.status.available": [
   "\\bimmediately\\s+available\\b",

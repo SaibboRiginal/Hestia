@@ -40,5 +40,6 @@ listing is an answer, no row is told twice, a row that says more than the field 
 Garage and terrace told only in the rows: the page, the comparison and the search agree on there, not there, not said.
 
 `tests/test_listing_data.py` (2027-01-01): old hidden houses are deleted and only their address stays, one put back meanwhile is not, what
-counts as gone (404, 410, words on a page without a house; never a block, an error or a description), the second look a day later,
-a site that says it of every listing is not believed, favourites stay, the owner who finds a listing gone.
+counts as gone (404 and 410 delete, words tied to the listing only hide; never a block, an error, maintenance, a changed page or a description), the second look a
+day later, its stop after three failures, a site that says it of every listing is not believed, favourites, visits and notes stay on the page, a listing the
+owner finds gone is hidden first and can be put back.

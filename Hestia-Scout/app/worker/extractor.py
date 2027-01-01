@@ -438,8 +438,9 @@ def enrich_payload_from_listing(payload: dict, timeout_seconds: int = 30, page: 
         logger.info("event=listing_unavailable_http_status Listing HTTP %s — marking inactive | url=%s",
                     _http, normalized_url)
         enriched["listing_status"] = "sold"
-        enriched["_unavailable_http_status"] = _http
-        enriched["gone_at"] = enriched.get("gone_at") or time.time()
+        before, enriched["_unavailable_http_status"] = enriched.get("_unavailable_http_status"), _http
+        if before not in GONE_HTTP or not enriched.get("gone_at"):       # the first time the site answers so
+            enriched["gone_at"] = time.time()
         return _set_pending_step(enriched, "listing_content_enrichment", False)
     if _http >= 500:
         logger.warning("event=listing_server_error HTTP %s — will retry later | url=%s",
@@ -452,6 +453,10 @@ def enrich_payload_from_listing(payload: dict, timeout_seconds: int = 30, page: 
         logger.warning("[🔄] event=listing_fetch_blocked url=%s next_try_hours=%d", normalized_url, REFUSED_SECONDS // 3600)
         return _set_pending_step(enriched, "listing_content_enrichment", True)
 
+    if _http != 200:
+        logger.warning("[🔄] event=listing_no_page http_status=%s url=%s", _http, normalized_url)
+        return _set_pending_step(enriched, "listing_content_enrichment", True)
+
     soup = BeautifulSoup(result.html, "html.parser")
     result_payload = _enrich_from_page(handler, soup, enriched)
 
@@ -461,16 +466,18 @@ def enrich_payload_from_listing(payload: dict, timeout_seconds: int = 30, page: 
     for tag in soup(["script", "style", "noscript", "head", "nav", "footer"]):
         tag.decompose()
     _text_lower = soup.get_text(" ", strip=True).lower()
-    _sold_signals = [s.lower() for s in words("scout.page.sold")]
-    gone = False
-    if any(s in _text_lower for s in _sold_signals):
-        logger.info("event=listing_sold_detected_in_content Marking as sold from page content | url=%s",
-                    normalized_url)
-        result_payload["listing_status"] = "sold"
-        # Words alone are not enough to delete a house: a description can hold them too. Gone = the page has no house any more.
-        alone = handler.enrich(BeautifulSoup(result.html, "html.parser"), {"url": normalized_url})
-        gone = not any(alone.get(k) for k in ("price", "specs", "additional_features", "characteristics"))
-    result_payload["gone_at"] = (enriched.get("gone_at") or time.time()) if gone else 0
+    # Is there a house on this page, without what was known before? A page it cannot read says nothing, neither gone nor alive.
+    alone = handler.enrich(BeautifulSoup(result.html, "html.parser"), {"url": normalized_url})
+    read = bool(alone.get("price") and alone.get("specs"))        # a price alone may be of a «similar homes» box
+    result_payload["_unavailable_http_status"] = 0
+    if read:
+        result_payload["house_read_at"] = time.time()
+        result_payload["gone_at"] = 0
+    if any(re.search(s, _text_lower) for s in words("scout.page.sold")):
+        logger.info("event=listing_sold_detected_in_content Marking as sold from page content | url=%s", normalized_url)
+        result_payload["listing_status"] = "sold"       # it leaves the page; only GONE_HTTP deletes a house, never words
+        if not read:        # no house on it: looked at again later
+            result_payload["gone_at"] = enriched.get("gone_at") or time.time()
 
     result_payload = _set_pending_step(
         result_payload, "listing_content_enrichment", False)

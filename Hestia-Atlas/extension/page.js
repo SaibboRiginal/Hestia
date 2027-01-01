@@ -14,6 +14,8 @@ const PARTS = {
     "p[class*='Heading_reference']", "p[class*='Manager_text']", "div[class*='Referent_referent'] p", "span[id='caratteristiche']",
     "div[class*='SurfaceElement_element']", "div[class*='FeaturesBadges_badges']", "div[class*='ReadAll_readAll']", "section[id='descrizione']"],
 };
+// The same marks of a check as Atlas (Hestia-Atlas/app/fetcher.py).
+const CHECK = /captcha-delivery|ddblock|datadome|why_captcha|\/captcha\//i;
 const NEVER = 'form, input, textarea, select, iframe, style, noscript, script:not([type="application/ld+json"])';
 const ATTRIBUTES = ['id', 'class', 'type', 'property', 'name', 'content', 'itemprop'];
 const HOUSE = ['id', 'title', 'price', 'properties', 'advertiser', 'reference', 'contract', 'typology'];
@@ -84,8 +86,10 @@ const opened = location.pathname;
 setTimeout(async () => {
   try {
     if (location.pathname !== opened || !LISTING.test(opened)) return;        // the site went to another page meanwhile
-    const status = performance.getEntriesByType('navigation')[0]?.responseStatus;
+    const answer = performance.getEntriesByType('navigation')[0];
+    const status = answer && new URL(answer.name).pathname === opened ? answer.responseStatus : 0;       // of this listing, not of the page before
     if (status === 404 || status === 410) {       // the site says that this listing is gone: nothing of the page is needed
+      if (CHECK.test(document.documentElement.outerHTML)) return;       // the site is asking the owner something: it says nothing of the listing
       await chrome.runtime.sendMessage({ url: location.origin + opened, status });
       return;
     }

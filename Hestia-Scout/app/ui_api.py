@@ -198,6 +198,7 @@ def to_view(record: dict) -> dict:
         "updated_at": record.get("updated_at"),
         "lat": _coord(loc.get("lat")), "lon": _coord(loc.get("lon")),
         "visit_at": visit if _ts(visit) else "",
+        "_noted": bool(owner_note(p)),          # the owner wrote of it: it stays in the list also when it is gone
         "was": _last_price(p, price),
         "page_read": (p.get("pending_steps") or {}).get("listing_content_enrichment") is False,
         "_auction": at_auction(title),
@@ -390,6 +391,10 @@ class ListingStore:
         record = self.find(key)
         if not record:
             raise HTTPException(status_code=404, detail=tr("listing not found"))
+        known = record.get("payload") or {}
+        if known.get("gone_at") and known.get("user_flag") == "discarded" and fields.get("user_flag", "discarded") != "discarded":
+            # Put back by the owner, who knows better: only a new answer of the site can take it away again.
+            fields = {"listing_status": "unknown", "gone_at": 0, "_unavailable_http_status": 0, "hidden_as_gone": False, **fields}
         ok = self.archive.upsert_entity({"entity_id": record["entity_id"], "domain": record.get("domain") or self.domain,
                                          "status": record.get("status") or "active", "payload": fields})
         if not ok:
@@ -441,7 +446,7 @@ def filter_views(views: list[dict], *, q: str = "", city: str = "", status: str 
             continue
         if flag == "to_complete" and (v["page_read"] or v["flag"] == "discarded" or v["status"] == "sold"):
             continue
-        gone = v["flag"] == "discarded" or v["status"] == "sold" and status != "sold"
+        gone = v["flag"] == "discarded" or v["status"] == "sold" and status != "sold" and not v.get("_noted")
         if flag in ("", "active") and (gone or not v.get("fits", True)):
             continue                                       # a sold favourite stays among the favourites only
         if flag == "outside" and (gone or v.get("fits", True)):

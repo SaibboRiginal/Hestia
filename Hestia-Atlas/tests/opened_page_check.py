@@ -51,4 +51,5 @@ if __name__ == "__main__":
     assert handed_over(PAGE, LISTING, then="/utente/messaggi/") == [] == handed_over(PAGE, LISTING, then="/annunci/2/")
     assert handed_over("<html><body><p>Are you a person?</p></body></html>", LISTING) == []
     assert handed_over(PAGE, LISTING, status=410) == [{"url": LISTING, "status": 410}]        # gone: nothing of the page leaves
+    assert handed_over("<html><body><script src='https://geo.captcha-delivery.com/c.js'></script></body></html>", LISTING, status=404) == []      # a check: it says nothing of the listing
     print("ok")

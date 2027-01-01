@@ -322,7 +322,8 @@ def scout_opened_page(req: OpenedPage):
             raise HTTPException(status_code=503, detail=tr("archive not reachable")) from exc
         ui_store.records(fresh=True)
         return {"status": "left_out", "why": "gone", "message": tr("This listing is gone: I deleted the house") if done == "deleted"
-                else tr("This listing is gone: I keep the house because you like it or you have a visit") if done == "kept" else tr("This listing is gone")}
+                else tr("This listing is gone: I hid the house, you find it among the hidden ones") if done == "hidden"
+                else tr("This listing is gone: I keep the house because you like it, or you have a visit or a note") if done == "kept" else tr("This listing is gone")}
     if len(req.html) < 100:
         raise HTTPException(status_code=422, detail="no page")
     page = FetchResult(html=req.html, url=url, final_url=url, fetch_method="opened_by_owner", content_length=len(req.html))

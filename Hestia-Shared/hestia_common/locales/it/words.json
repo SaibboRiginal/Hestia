@@ -2009,8 +2009,7 @@
  "scout.page.sold": [
   "annuncio rimosso",
   "immobile venduto",
-  "non più disponibile",
-  "non è più disponibile",
+  "\\b(annuncio|immobile|inserzione)\\b[^.,;:]{0,30}\\bnon (è )?più (disponibile|attivo|attiva|online|presente)",
   "annuncio scaduto"
  ],
  "scout.status.available": [

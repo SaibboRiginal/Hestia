@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 3.7 |
+| **Version** | 3.8 |
 | **Source** | user via external chat |
 | **Status** | Built; the owner looks at the real pictures of the house page before the release |
 
@@ -171,11 +171,14 @@ His comments on the pictures (2027-01-01).
   is beside «Open everything»; «Prepare the visit request» and the link to the site stay. None is lost.
 - **Map and list** have the same height; the list scrolls in its own box (on a phone one is under the other, as before).
 - **Hidden houses** are deleted after the days of the setting «Keep hidden houses» (30, 0 = never); the page says so.
-- **A listing that is gone** is deleted, hidden or not. Gone = the site answers 404 or 410, or its page says so and has no house in
-  it. It is asked twice, a day apart, and only while other listings of that site open. A block, an error or no answer never counts.
-  A favourite, and a house with a visit ahead, stay and say that the listing is gone.
+- **A listing that is gone** is deleted, hidden or not. Only the answers 404 and 410 delete, given twice, a day apart, while houses of
+  that site are really read (price and facts found on a page). Words («listing removed», tied to the listing, on a page answered with
+  200) only take the house off the page: it is looked at again every day for a month. A block, an error, no answer, a maintenance
+  page or a page that cannot be read changes nothing. A house read again is back. Three failures on a site stop the round.
+- **What is the owner's stays** on the page, marked as gone: favourites, houses with a visit (ahead or done) or with a note.
 - Hidden houses are looked at once a week, the others once a day, as before.
 - **Limit**: Immobiliare.it refuses Atlas. There it is known only when the owner opens the listing: the extension (1.1.0) tells the
-  site's answer, and the house is deleted at once. The block is not got round.
+  site's answer, unless the page is a check or the answer was of another address. The house goes among the hidden ones, with «Put it
+  back»; it is deleted when the same answer comes again a day or more later, or with the other hidden ones. The block is not got round.
 - **Deleted** = Archive replaces the whole record (`replace` of `POST /api/entities`) with the address and the date, status `forgotten`: without the
   address the next email would bring the house back. The database backups keep the old data until they expire.
