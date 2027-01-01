@@ -133,3 +133,9 @@ class TestHubUiApi:
     def test_manifest_and_bundle_served_directly(self, client, bundle):
         assert client.get("/api/ui/manifest").json()["kind"] == "core"
         assert client.get("/ui/webui/hub.js").status_code == 200
+
+
+def test_the_hub_says_it_is_well_through_its_own_route():
+    """Updating from 1.2.0: the Hub restarted, answered 404 here, and the whole update was undone."""
+    from src.modules import inside
+    assert inside.local_route("health", "GET", {}, lambda probe: {})[0] == 200

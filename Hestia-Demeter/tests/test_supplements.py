@@ -56,7 +56,10 @@ def test_as_needed_is_never_waited_for(nf):  # noqa: F811
     food, _, _ = nf
     s = food.save_supplement({"name": "Magnesium", "as_needed": True, "left": 10})
     assert food.supplement_groups() == [] and food.supplement_needs() == []
-    at = food.now().replace(hour=0, minute=1)
+    now = food.now()
+    if (now.hour, now.minute) == (0, 0):
+        pytest.skip("the first minute of the day has no earlier one: the two taps would be the same")
+    at = now.replace(hour=0, minute=0)
     food.take(s["id"], at=at.isoformat())
     food.take(s["id"])
     assert food.find_supplement(s["id"])["left"] == 8 and all(x["extra"] for x in food.supplements_today())

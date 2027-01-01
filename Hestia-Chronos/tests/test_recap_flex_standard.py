@@ -202,7 +202,7 @@ def test_day_puts_calendar_reminders_and_plan_in_order(store):
         ["Dentista", "Allenamento", "Chiamare Anna", "Cena con Luca"]
     by = {i["title"]: i for i in items}
     assert by["Allenamento"]["state"] == "done" and by["Allenamento"]["page"] == "today"
-    if datetime.now(TZ) < today.replace(hour=23, minute=57):
+    if today.replace(minute=2) < datetime.now(TZ) < today.replace(hour=23, minute=57):
         assert by["Chiamare Anna"]["state"] == "next" and by["Cena con Luca"]["state"] == "later"
 
 

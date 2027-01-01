@@ -207,13 +207,20 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: GitHub Release with notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VER: ${{ needs.plan.outputs.version }}
         run: |
           if [ "$BUILD" = true ]; then
-            gh release create "v$VER" --target "$TAG" --prerelease --generate-notes --title "Hestia $VER (intermediate build)"
+            gh release create "v$VER" --target "$TAG" --prerelease --generate-notes --title "Hestia $VER (intermediate build)" && exit 0
+            # GitHub refuses a tag on a commit whose workflows are no longer those of main: the next build holds this one.
+            if git fetch -q origin main && ! git diff --quiet "$TAG" origin/main -- .github/workflows; then
+              echo "::warning::main moved on with new workflows: v$VER comes out with the next build"; exit 0
+            fi
+            exit 1
           elif gh release view "$TAG" >/dev/null 2>&1; then
             echo "event=release_exists tag=$TAG"
           else
