@@ -81,6 +81,20 @@ export const open = (host: HestiaHost, page: string, params?: Record<string, str
   host.navigate(page, params);
 };
 
+/** «To wash» and «worn 2 of 3»: what the item needs, nothing while it is clean. */
+export function washing(p: any): string {
+  const w = p?.wash;
+  return w?.state === 'to_wash' ? tr('To wash') : w?.state === 'worn' ? tr('Worn {0} of {1} before washing', w.uses, w.limit) : '';
+}
+/** These items are clean again; «Undo» puts back what there was. */
+export async function washed(host: HestiaHost, ids: string[], after: () => void): Promise<void> {
+  const r = await call(host, 'POST', '/pieces/washed', { ids });
+  if (!r.ok) return;
+  host.toast(ids.length === 1 ? tr('Clean again') : tr('{0} items clean again', r.data.updated), 'success',
+    { label: tr('Undo'), run: async () => { await call(host, 'POST', '/pieces/washed', { undo: r.data.undo }); after(); } });
+  after();
+}
+
 /** Colour dots of a piece (primary first). */
 export function dots(colors: any[] | undefined, size = 12) {
   if (!colors?.length) return nothing;
@@ -135,6 +149,10 @@ export const wardrobeStyles = css`
   .tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(var(--tile, 160px), 1fr)); }
   .tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; cursor: pointer;
     display: flex; flex-direction: column; position: relative; transition: border-color var(--dur-fast) var(--ease); }
+  a.tile, a.li, a.need1 { color: inherit; text-decoration: none; }
+  .tile .br { font-weight: 700; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile .br + .nm { font-weight: 450; color: var(--text-2); font-size: 13px; }
+  .grow .br { font-weight: 700; margin-right: .35em; }
   .tile:hover { border-color: var(--border-strong); }
   .tile[data-sel=true] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
   .tile .ph { aspect-ratio: 1; background: var(--surface-2); display: grid; place-items: center; color: var(--text-3); overflow: hidden; }

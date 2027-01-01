@@ -330,6 +330,12 @@ def outfit_photo_remove(id: str, photo_id: str):
     return wardrobe.remove_photo("outfit", id, photo_id)
 
 
+@app.post(f"{API}/outfits/{{id}}/alternatives")
+def outfit_alternative(id: str, body: dict = Body(...)):
+    """``{for, piece_id, remove?}``: an item that can be worn in the place of one of the outfit."""
+    return wardrobe.alternative(id, str(body.get("for") or ""), str(body.get("piece_id") or ""), remove=bool(body.get("remove")))
+
+
 @app.post(f"{API}/outfits/{{id}}/worn")
 def outfit_worn(id: str, body: dict = Body(default={})):
     out = wardrobe.mark_worn({**(body or {}), "outfit_id": id})

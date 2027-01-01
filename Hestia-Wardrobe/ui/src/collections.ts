@@ -3,7 +3,7 @@
  * <wardrobe-collection>  — one list: tick items, add pieces / outfits / free lines, rename, delete.
  */
 import { css, html, nothing, tr } from '@hestia/webui-sdk';
-import { API, WardrobeElement, call, dayLabel, img, localDay, norm, vocabOptions, wardrobeStyles } from './util';
+import { API, WardrobeElement, call, dayLabel, img, localDay, norm, vocabOptions, wardrobeStyles, branded, named, open } from './util';
 import { listed } from './lists';
 
 export class WardrobeCollections extends WardrobeElement {
@@ -36,7 +36,7 @@ export class WardrobeCollections extends WardrobeElement {
   render() {
     const m = this.m, items = this.items, t = this.trip, c = this.creating;
     return html`<div class="page">
-      <hxk-page-head heading=${tr("Suitcases and lists")} ask=${tr("Suitcases and lists")}>
+      <hxk-page-head heading=${tr("Suitcases and lists")} sub=${tr("What to pack for a trip, item by item to tick, and lists of your own, such as what to buy.")} ask=${tr("Suitcases and lists")}>
         <hxk-button icon="plus" @click=${() => (this.creating = c ? null : { name: '', type: 'capsule' })}>${tr("New list")}</hxk-button>
         <hxk-button variant="primary" icon="calendar" @click=${() => (this.trip = t ? null : { place: '', from: localDay(), to: '', occasion: '', temp_c: '', rain: null })}>${tr("Pack a suitcase")}</hxk-button></hxk-page-head>
       ${t ? html`<div class="card col"><h2>${tr("Suitcase")}</h2><div class="form">
@@ -112,7 +112,7 @@ export class WardrobeCollection extends WardrobeElement {
     if (c === null) return html`<div class="page"><hxk-state kind="empty" text=${tr("List not found.")}></hxk-state></div>`;
     const checked = new Set(c.checked || []);
     let pcs = this.pieces || [];
-    if (this.q) { const w = norm(this.q); pcs = pcs.filter(p => norm(p.name).includes(w)); }
+    if (this.q) { const w = norm(this.q); pcs = pcs.filter(p => norm(named(p)).includes(w)); }
     return html`<div class="page">
       <div class="head"><hxk-button variant="ghost" size="sm" @click=${() => this.host.navigate('lists')}>${tr('‹ Lists')}</hxk-button><span class="grow"></span>
         <hxk-badge>${c.type_label}</hxk-badge><span class="small muted">${c.progress.checked}/${c.progress.total} ${tr("ready")}</span></div>
@@ -124,11 +124,11 @@ export class WardrobeCollection extends WardrobeElement {
         ${this.adding ? html`<input class="in" placeholder=${tr("Search…")} .value=${this.q} @input=${(e: any) => (this.q = e.target.value)}>
           ${this.pieces === undefined ? html`<hxk-state kind="loading"></hxk-state>` : html`<div class="tiles">${pcs.map(p => html`<div class="tile" data-sel=${(c.piece_ids || []).includes(p.id)} @click=${() => this.togglePiece(p.id)}>
             <div class="ph">${img(this.host, p.photos?.[0], p.name)}</div>${(c.piece_ids || []).includes(p.id) ? html`<span class="check"><hxk-icon name="check" size="14"></hxk-icon></span>` : nothing}
-            <div class="tx"><span class="nm">${p.name}</span></div></div>`)}</div>`}` : nothing}
+            <div class="tx">${branded(p)}</div></div>`)}</div>`}` : nothing}
         ${c.pieces.length ? html`<div class="list">${c.pieces.map((p: any) => html`<div class="li ${checked.has(p.id) ? 'done' : ''}">
             <input type="checkbox" .checked=${checked.has(p.id)} @change=${() => this.check(p.id)}>
             <span class="thumb">${img(this.host, p.photo, p.name)}</span>
-            <span class="grow truncate" @click=${() => this.host.navigate('items/' + p.id)}>${p.name}</span>
+            <a class="grow truncate li" style="padding:0;border:0" href=${this.host.link('items/' + p.id)} @click=${open(this.host, 'items/' + p.id)}><span class="grow truncate">${branded(p)}</span></a>
             <hxk-button size="sm" variant="ghost" icon="x" title=${tr("Remove")} @click=${() => this.togglePiece(p.id)}></hxk-button></div>`)}</div>`
           : this.adding ? nothing : html`<div class="empty">${tr("No items.")}</div>`}</div>
       <div class="card col"><h3>${tr("More to bring")}</h3>

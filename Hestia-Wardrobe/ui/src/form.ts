@@ -2,7 +2,7 @@
  * <wardrobe-piece-form> — add / edit one piece: from the link of a shop, or a photo (with «Recognise with AI»), the few fields that matter first,
  * the rest under «More details». Emits `save` (detail {data, photo, again}) and `cancel`.
  */
-import { HestiaElement, css, html, nothing, tr } from '@hestia/webui-sdk';
+import { HestiaElement, css, html, nothing, plural, tr } from '@hestia/webui-sdk';
 import type { HestiaHost, Upload } from '@hestia/webui-sdk';
 import { API, Meta, named, seasonIcon, vocabOptions, wardrobeStyles } from './util';
 
@@ -40,7 +40,7 @@ export class WardrobePieceForm extends HestiaElement {
         warmth: v.warmth || null, formality: v.formality || null, status: v.status || (this.kind === 'wishlist' ? 'wishlist' : 'active'),
         condition: v.condition || 'good', location: v.location || '', notes: v.notes || '', favorite: !!v.favorite,
         price: v.purchase?.price ?? null, date: v.purchase?.date || '', store: v.purchase?.store || '', gift: !!v.purchase?.gift,
-        rain_ok: v.weather?.rain_ok ?? null, wash_c: v.care?.wash_c ?? null, care_notes: v.care?.notes || '',
+        rain_ok: v.weather?.rain_ok ?? null, wash_c: v.care?.wash_c ?? null, care_notes: v.care?.notes || '', wash_after: v.wash_after ?? '',
       };
       if (!this.editing) this.more = false;
     }
@@ -102,7 +102,7 @@ export class WardrobePieceForm extends HestiaElement {
       occasions: d.occasions, pattern: d.pattern, fit: d.fit, status: d.status, condition: d.condition, location: d.location,
       notes: d.notes, favorite: d.favorite,
       materials: String(d.materials || '').split(',').map((s: string) => s.trim()).filter(Boolean),
-      measures: d.measures.filter((x: any) => x.name?.trim() && x.cm), replaces: d.replaces,
+      measures: d.measures.filter((x: any) => x.name?.trim() && x.cm), replaces: d.replaces, wash_after: d.wash_after === '' ? null : Number(d.wash_after),
       purchase: { price: d.price === '' ? null : d.price, date: d.date || null, store: d.store, gift: d.gift, link: d.link.trim() },
       weather: d.rain_ok === null ? weather : { ...weather, rain_ok: d.rain_ok },
       care: { ...care, ...(d.wash_c ? { wash_c: d.wash_c } : {}), ...(d.care_notes ? { notes: d.care_notes } : {}) },
@@ -127,7 +127,7 @@ export class WardrobePieceForm extends HestiaElement {
 
   /** Clears the form after «Save and add another» (keeps category, season and status: often the same). */
   reset() {
-    this.d = { ...this.d, name: '', colors: [], brand: '', size: '', model: '', notes: '', price: null, date: '', materials: '', measures: [], link: '', store: '', replaces: '', wash_c: null, care_notes: '', pattern: '', fit: '', warmth: null, formality: null };
+    this.d = { ...this.d, name: '', colors: [], brand: '', size: '', model: '', notes: '', price: null, date: '', materials: '', measures: [], link: '', store: '', replaces: '', wash_after: '', wash_c: null, care_notes: '', pattern: '', fit: '', warmth: null, formality: null };
     this.upload = []; this.aiMsg = ''; this.linkMsg = ''; this.read = null;
   }
 
@@ -160,6 +160,7 @@ export class WardrobePieceForm extends HestiaElement {
           ${this.aiMsg ? html`<span class="small muted" style="max-width:180px">${this.aiMsg}</span>` : nothing}
         </div>`}
         <div class="fields">
+          <label class="f">${tr("Brand")}<input class="in" .value=${d.brand} @input=${(e: any) => this.set('brand', e.target.value)}></label>
           <label class="f">${tr("Name")}<input class="in" placeholder=${tr("e.g. Light blue Oxford shirt")} .value=${d.name} @input=${(e: any) => this.set('name', e.target.value)}></label>
           <label class="f">${tr("Category")}<select class="in" @change=${(e: any) => this.set('category', e.target.value)}>
             <option value="" ?selected=${!d.category}>${tr("Choose…")}</option>
@@ -176,7 +177,6 @@ export class WardrobePieceForm extends HestiaElement {
         </div>
       </div>
       <div class="form">
-        <label class="f">${tr("Brand")}<input class="in" .value=${d.brand} @input=${(e: any) => this.set('brand', e.target.value)}></label>
         <label class="f">${tr("Model")}<input class="in" .value=${d.model} @input=${(e: any) => this.set('model', e.target.value)}></label>
         <label class="f">${tr("Size")}<input class="in" .value=${d.size} @input=${(e: any) => this.set('size', e.target.value)}></label>
         <label class="f">${tr("Price (")}${m.currency})<input class="in" inputmode="decimal" .value=${d.price ?? ''} @input=${(e: any) => this.set('price', e.target.value.trim() || null)}></label>
@@ -201,6 +201,8 @@ export class WardrobePieceForm extends HestiaElement {
           <label class="f">${tr("alt::Bought on")}<input class="in" type="date" .value=${d.date} @change=${(e: any) => this.set('date', e.target.value)}></label>
           <label class="f">${tr("Shop")}<input class="in" .value=${d.store} @input=${(e: any) => this.set('store', e.target.value)}></label>
           <label class="f">${tr("Wash °C")}<input class="in" inputmode="numeric" .value=${d.wash_c ?? ''} @input=${(e: any) => this.set('wash_c', e.target.value ? Number(e.target.value) : null)}></label>
+          <label class="f">${tr("To wash after")}<select class="in" @change=${(e: any) => this.set('wash_after', e.target.value)}><option value="" ?selected=${d.wash_after === ''}>${tr("as its category")}</option>
+            <option value="0" ?selected=${String(d.wash_after) === '0'}>${tr("never")}</option>${[1, 2, 3, 4, 5, 6, 8, 10].map(n => html`<option value=${n} ?selected=${Number(d.wash_after) === n}>${plural(n, 'time worn', 'times worn')}</option>`)}</select></label>
         </div>
         ${this.editing ? html`<label class="f">${tr("Link of the shop page")}<input class="in" type="url" placeholder="https://…" .value=${d.link} @input=${(e: any) => this.set('link', e.target.value)}></label>` : nothing}
         <div class="col" style="gap:4px"><span class="small muted">${tr("Measurements of the item, in cm")}</span>

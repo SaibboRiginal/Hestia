@@ -4,11 +4,14 @@
  * only puts first the outfits made for it: the others stay below, he may wear them all the same.
  */
 import { css, html, nothing, plural, talkStyles, tr } from '@hestia/webui-sdk';
-import { API, WardrobeElement, img, label, vocabOptions, wardrobeStyles } from './util';
+import { API, WardrobeElement, img, label, named, norm, vocabOptions, wardrobeStyles } from './util';
 import { collage, range } from './outfits';
 
 /** The groups of the picker: the slots worn on the upper body are one group. */
 const GROUPS: Array<[string, string[]]> = [['top', ['base', 'top', 'mid', 'onepiece']], ['bottom', ['bottom']], ['shoes', ['shoes']], ['outer', ['outer']], ['accessory', ['accessory']]];
+
+/** The item is in the outfit, or can be worn in the place of one of its items. */
+const goes = (o: any, p: any) => o.slots.some((s: any) => s.piece_id === p.id) || (o.alternatives || []).some((a: any) => a.piece_id === p.id);
 
 export class WardrobeStart extends WardrobeElement {
   static properties = { ...WardrobeElement.properties, pieces: { state: true }, outfits: { state: true } };
@@ -68,12 +71,15 @@ export class WardrobeStart extends WardrobeElement {
       <hxk-empty icon="shirt" example=${tr('I bought a blue linen shirt')}>${tr('«Add» and take a photo, it takes a few seconds.')}
         <hxk-button slot="action" variant="primary" icon="plus" @click=${() => this.host.navigate('pieces', { new: '1' })}>${tr('Add items')}</hxk-button></hxk-empty></div>`;
     const p = this.pieces.find(x => x.id === piece);
-    const found = this.outfits.filter(o => (!p || o.slots.some((s: any) => s.piece_id === p.id)) && (!season || o.seasons?.includes(season)));
+    const found = this.outfits.filter(o => (!p || goes(o, p)) && (!season || o.seasons?.includes(season)));
     const made = occasion ? found.filter(o => o.occasions?.includes(occasion)) : found;
     const also = occasion ? found.filter(o => !o.occasions?.includes(occasion)) : [];
+    const key = (x: any) => norm(`${x.brand || ''}|${x.model}`);
+    const twins = p?.model && !found.length ? this.pieces.filter(x => x.id !== p.id && x.model && key(x) === key(p)) : [];
+    const same = this.outfits.filter(o => twins.some(x => goes(o, x)) && (!season || o.seasons?.includes(season)));
     const count = plural(found.length, 'outfit', 'outfits');
     const heading = !this.outfits.length && this.host.missing?.() ? tr('Your outfits are not on this device yet.') : !this.outfits.length ? tr('No outfit saved yet.') : !p ? tr('Which item do you start from?')
-      : found.length ? tr('With «{0}» you have {1}.', p.name, count) : season ? tr('With «{0}» there is nothing for this season.', p.name) : tr('No outfit uses «{0}» yet.', p.name);
+      : found.length ? tr('With «{0}» you have {1}.', named(p), count) : season ? tr('With «{0}» there is nothing for this season.', named(p)) : tr('No outfit uses «{0}» yet.', named(p));
     const sub = occasion && found.length ? (made.length ? tr('{0} made for «{1}», the others you can wear all the same.', made.length, label(m, 'occasion', occasion)) : tr('None was made for «{0}», but you can wear them all the same.', label(m, 'occasion', occasion)))
       : p ? tr('Touch it again to see them all.') : tr('Touch it and I show you every outfit that uses it.');
     const bySlot = (slots: string[]) => this.pieces!.filter(x => slots.includes(x.kind === 'accessory' ? 'accessory' : x.kind === 'shoes' ? 'shoes' : x.slot));
@@ -82,8 +88,8 @@ export class WardrobeStart extends WardrobeElement {
         ${p && !found.length ? html`<hxk-button variant="primary" icon="plus" @click=${() => this.host.navigate('outfit', { con: p.id })}>${tr('Create one')}</hxk-button>` : nothing}</hxk-hero>
       <div class="split">
         <div class="card pick" role="group" aria-label=${tr('Items')}>${GROUPS.map(([key, slots]) => { const list = bySlot(slots); return list.length ? html`
-          <h2>${m?.slots[key]}</h2><div class="g">${list.map(x => html`<button class="p ${x.status === 'active' ? '' : 'off'}" aria-pressed=${x.id === piece} aria-label=${x.name}
-            title=${x.status === 'active' ? x.name : `${x.name} · ${x.status_label}`} @click=${() => this.choose('piece', x.id)}>${img(this.host, x.photos?.[0], '')}</button>`)}</div>` : nothing; })}</div>
+          <h2>${m?.slots[key]}</h2><div class="g">${list.map(x => html`<button class="p ${x.status === 'active' ? '' : 'off'}" aria-pressed=${x.id === piece} aria-label=${named(x)}
+            title=${x.status === 'active' ? named(x) : `${named(x)} · ${x.status_label}`} @click=${() => this.choose('piece', x.id)}>${img(this.host, x.photos?.[0], '')}</button>`)}</div>` : nothing; })}</div>
         <div>
           <div class="f"><span>${tr('Season')}</span>
             <button class="chip" aria-pressed=${!season} @click=${() => this.choose('season', '')}>${tr('All')}</button>
@@ -92,10 +98,11 @@ export class WardrobeStart extends WardrobeElement {
             <button class="chip" aria-pressed=${!occasion} @click=${() => this.choose('occasion', '')}>${tr('alt::Any')}</button>
             ${vocabOptions(m, 'occasion').filter(v => v.key === occasion || this.outfits!.some(o => o.occasions?.includes(v.key))).map(v => html`<button class="chip" aria-pressed=${occasion === v.key} @click=${() => this.choose('occasion', v.key)}>${v.label}</button>`)}</div>
           <div class="os">${made.map(o => this.card(o))}</div>
+          ${same.length ? html`<h2 class="also">${tr('The same model in another colour goes with these: put yours there too')}</h2><div class="os">${same.map(o => this.card(o))}</div>` : nothing}
           ${also.length ? html`<h2 class="also">${tr('Made for something else, but you can wear them all the same')}</h2><div class="os">${also.map(o => this.card(o))}</div>` : nothing}
         </div>
       </div>
-      <hxk-say placeholder=${tr('Tonight I eat out and it is 6 degrees…')} .hints=${{ ...(p ? { piece: p.name } : {}), ...(season ? { season } : {}), ...(occasion ? { occasion } : {}) }}></hxk-say>
+      <hxk-say placeholder=${tr('Tonight I eat out and it is 6 degrees…')} .hints=${{ ...(p ? { piece: named(p) } : {}), ...(season ? { season } : {}), ...(occasion ? { occasion } : {}) }}></hxk-say>
     </div>`;
   }
 }

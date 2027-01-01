@@ -515,6 +515,15 @@ class Wardrobe:
         self.store.upsert("outfit", oid, clean)
         return self.outfit_detail(oid)
 
+    def alternative(self, id: str, place: str, piece_id: str, *, remove: bool = False) -> dict:
+        """«Or this one»: an item that can be worn in the place of one of the outfit, added or taken away."""
+        o = self.get("outfit", id)
+        self.get("piece", piece_id)
+        rest = [a for a in o.get("alternatives") or [] if (a["for"], a["piece_id"]) != (place, piece_id)]
+        if not remove and (place not in [s["piece_id"] for s in o["slots"]] or piece_id in [s["piece_id"] for s in o["slots"]]):
+            raise Invalid(tr("this item can't take that place"))
+        return self.save_outfit({"alternatives": rest if remove else [*rest, {"for": place, "piece_id": piece_id}]}, id, partial=True)
+
     def delete_outfit(self, id: str, *, hard: bool = False) -> dict:
         o = self.get("outfit", id)
         if not hard:

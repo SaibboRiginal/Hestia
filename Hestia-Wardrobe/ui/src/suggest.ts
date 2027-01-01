@@ -4,7 +4,7 @@
  * Temperature and rain left empty = the day's forecast (shown above the ideas); typing one overrides it.
  */
 import { css, html, nothing, plural, tr } from '@hestia/webui-sdk';
-import { API, WardrobeElement, call, dots, img, localDay, vocabOptions, wardrobeStyles } from './util';
+import { API, WardrobeElement, call, dots, img, localDay, vocabOptions, wardrobeStyles, branded, named } from './util';
 
 export class WardrobeSuggest extends WardrobeElement {
   static properties = { ...WardrobeElement.properties, res: { state: true }, occasion: { state: true }, temp: { state: true }, rain: { state: true },
@@ -76,15 +76,15 @@ export class WardrobeSuggest extends WardrobeElement {
         <div class="grid" style="--min:300px">${res.items.map((s: any, i: number) => html`<div class="card sug">
           <div class="between"><h2 class="truncate">${s.saved ? s.name : tr("Idea {0}", i + 1)}</h2>${s.saved ? html`<hxk-badge tone="accent">${tr("saved")}</hxk-badge>` : nothing}</div>
           <div class="pcs">${s.pieces.map((p: any) => html`<div class="tile" @click=${() => this.host.navigate('items/' + p.id)}>
-            <div class="ph">${img(this.host, p.photo, p.name)}</div><div class="tx"><span class="lab">${m?.slots[p.slot] || p.slot}</span><span class="nm">${p.name}</span>${dots(p.colors, 9)}</div></div>`)}</div>
+            <div class="ph">${img(this.host, p.photo, p.name)}</div><div class="tx"><span class="lab">${m?.slots[p.slot] || p.slot}</span>${branded(p)}${dots(p.colors, 9)}</div></div>`)}</div>
           <div class="reasons">${s.reasons.map((r: string) => html`<span class="pill">${r}</span>`)}</div>
           <div class="row wrap">${this.day ? nothing : html`<hxk-button variant="primary" size="sm" icon="check" @click=${() => this.save(s, true)}>${tr('I\'m wearing this')}</hxk-button>`}
             ${s.saved ? html`<hxk-button size="sm" variant="ghost" @click=${() => this.host.navigate('outfit/' + s.outfit_id)}>${tr("Open")}</hxk-button>`
               : html`<hxk-button size="sm" icon="plus" @click=${() => this.save(s, false)}>${tr("Save outfit")}</hxk-button>`}
             <span class="grow"></span>
             <hxk-button size="sm" variant="ghost" icon="sparkle" title=${tr("Ask the assistant")} @click=${() => this.host.assistant({ label: tr('What should I wear'), hints: { pieces: s.pieces.map((p: any) => p.id).join(',') },
-              prompt: this.occasion ? tr("You propose this: {0}. Is it ok for {1}?", s.pieces.map((p: any) => p.name).join(', '), (vocabOptions(m, 'occasion').find(o => o.key === this.occasion)?.label || this.occasion).toLowerCase())
-                : tr("You propose this: {0}. Is it ok?", s.pieces.map((p: any) => p.name).join(', ')) })}></hxk-button></div>
+              prompt: this.occasion ? tr("You propose this: {0}. Is it ok for {1}?", s.pieces.map(named).join(', '), (vocabOptions(m, 'occasion').find(o => o.key === this.occasion)?.label || this.occasion).toLowerCase())
+                : tr("You propose this: {0}. Is it ok?", s.pieces.map(named).join(', ')) })}></hxk-button></div>
         </div>`)}</div>`}
     </div>`;
   }
