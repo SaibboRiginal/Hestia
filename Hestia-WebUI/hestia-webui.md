@@ -113,7 +113,10 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
   always both there: a sideways swipe or the two buttons on top go from one to the other at once (`?view=day` opens the second).
   - *Home* (`features/today/home-view`): the assistant with her sentence and the big button «What do I do today?», then the living cards and
     the small icons of the other pages. A card = `page(tile={source, rank})` of a module (`hestia_common.tiles`), drawn by the site alone.
-    Favourites and their order are `webui.look.home`; a long press (or right click) opens the quick actions, «Rearrange» drags or moves with the arrows.
+    Favourites are `webui.look.home`, their place and size `webui.look.boards`; a long press (or right click) opens the quick actions, «Arrange» moves and resizes them on `<hx-board>`.
+- **`<hx-board key="…">`** (`ui/board.ts`, cells in `ui/board-layout.ts`, test `tests/board.test.mjs`): the one grid for blocks, 4 columns on a phone, 8 on a tablet, 12 on a computer, rows of 48 px. Children carry `data-block` (name), `data-cells="w h pw ph"`
+  (computer, phone), `data-fixed`, `data-name`; while `editing` a block is dragged (on touch after a short hold, so the page still scrolls), pulled by the right or lower border or by the corner, moved with the arrows and resized with Shift + arrows; «Undo», «As it was at first», «Done».
+  Saved by width in `webui.look.boards`. A plain custom element: plugin pages use the tag as it is, with `arrange` for a button of its own.
   - The card «My day» of the home shows the first three things of the path, in its order; the next one with an hour is always among them.
   - Look of the path (2027-01-01): cards left and right, as wide as their words; the dots leave the side of a card and come down on the next one (`.dots`, pure CSS, no fixed heights); green = done.
   - *My day* (`day-view`): the path. Every step of the modules (`/api/module/day`) and the calendar on one line of time, one tap to do it,
@@ -124,7 +127,7 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
   - On a holiday `decor.component` hangs a garland and something on the cards (its glow is two strips faded by the graphics chip, never single pieces of a drawing), the greeting is the one of the day (Aphrodite `decor`, `greeting`).
 - **Widgets** (`/home`, listed under Home) = quick-action strip + dashboard grid; until edited it is composed from widgets
   marked `auto` of the domain modules. A ready-made *Sistema* dashboard (`/d/system`) takes the core modules' `auto`
-  widgets (hidden while there is none; deleting it leaves a `removed` marker in `webui.dashboards`). Other dashboards at `/d/:id` (listed in the Oggi panel). Edit mode: add, drag, size, configure,
+  widgets (hidden while there is none; deleting it leaves a `removed` marker in `webui.dashboards`). Other dashboards at `/d/:id` (listed in the Oggi panel). Edit mode: add, move and resize on `<hx-board>`, configure,
   remove; Oracle-created dashboards carry `created_by: oracle`. The Home header has no Talk / «Write here» button:
   the one door to the assistant is the bubble.
 - **Navigation** (2026-11-27, dossier `docs/work/2026-11-27-webui-rethink`): icon rail (Oggi, Chat, Agenda, Spazi, the

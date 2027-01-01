@@ -370,7 +370,7 @@ export class CharactersComponent {
    *  scroll was too much (Marko 2026-12-24); she flies only for an errand, or a few steps aside. */
   private moveUnseen(): void {
     const to = () => this.her.aside ?? this.her.home, box = this.herBox()?.nativeElement;
-    if (this.her.held || this.her.flying || Math.hypot(to().x - this.her.x, to().y - this.her.y) < 200) return;
+    if (this.her.held || this.her.flying && !this.onSeat || Math.hypot(to().x - this.her.x, to().y - this.her.y) < 200) return;
     if (this.still || !box) { this.her.appear(to().x, to().y); return; }
     box.classList.add('away');
     this.her.waits = true;
@@ -420,7 +420,13 @@ export class CharactersComponent {
   private senses: Senses | null = null;
 
   private moveAll(dt: number, now: number): void {
-    if (!this.placed) { this.placed = true; this.goHome(false); this.body.place(this.world.width * .6, Math.max(80, this.world.floor - 220)); }
+    if (!this.placed) {
+      this.placed = true;
+      const seat = this.her.aside;                                       // the page has one: she is there from the first moment, no flight
+      this.goHome(false);
+      if (seat) { this.her.aside = seat; this.her.appear(seat.x, seat.y); }
+      this.body.place(this.world.width * .6, Math.max(80, this.world.floor - 220));
+    }
     // The same body for every pet, whoever drew it; only at the sides of the window it counts how wide it is.
     const u = this.unit, { w, h } = PAGE.pet.hit, half = Math.max(w / 2, this.petSprite.half) * u;
     REACH.margin = Math.max(10, w * .4 * u);                           // the whole body on the block, not half of it in the air

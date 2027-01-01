@@ -10,5 +10,6 @@
 ## Parts 2 and 3
 - [x] Drafts to try with a finger, his choice (2027-01-01 22:28)
 - [x] One engine for everything that falls, snow as chosen, characters in it (phone bench, snow: 44 % at rest, no late frame; before 38 % and only for 11 s)
-- [ ] The shared grid: home, widgets page, module pages
+- [x] The shared grid (`<hx-board>`) on the home and the widgets page, `tools/webui_bench/board.js` ok (phone by touch, computer by mouse)
+- [ ] The shared grid on the module pages
 - [ ] Leaves and petals drawn better

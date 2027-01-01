@@ -34,7 +34,6 @@ export const CFG = {
   collapsed: 'webui.sidebar.collapsed',
 } as const;
 
-export const SIZE_SPAN: Record<WidgetSize, { c: number; r: number }> = { s: { c: 1, r: 1 }, m: { c: 2, r: 1 }, l: { c: 2, r: 2 }, xl: { c: 4, r: 2 } };
 
 type HostEvent = 'refresh' | 'theme' | 'visible' | 'hidden' | 'online' | 'offline' | 'read';
 const BASE = '/api/webui/plugins';

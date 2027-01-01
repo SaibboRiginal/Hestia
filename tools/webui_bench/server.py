@@ -60,7 +60,9 @@ def catalog() -> dict:
             "contributions": {"webui": {"page": [
                 {"id": f"{m}.{p}", "local_id": p, "module": m, "label": t, "icon": i, "online": True, "element": f"hestia-{m}-{p}", "order": n,
                  "parent": "", "detail": False, "place": "space", "tile": {"source": f"/api/{m}/tile", "rank": n + 1} if tile else None}
-                for n, (m, p, t, i, c, tile) in enumerate(SPACES)], "widget": [], "quick_action": [], "settings_panel": [], "connection": [],
+                for n, (m, p, t, i, c, tile) in enumerate(SPACES)], "widget": [
+                {"id": f"{m}.now", "local_id": "now", "module": m, "label": t, "icon": i, "online": True, "element": f"hestia-{m}-now", "sizes": ["s", "m", "l"],
+                 "size": "sml"[n % 3], "auto": True, "params": {}, "open_page": p} for n, (m, p, t, i, c, _) in enumerate(SPACES[:6])], "quick_action": [], "settings_panel": [], "connection": [],
                 "search": [], "bundle": []}}}
 
 

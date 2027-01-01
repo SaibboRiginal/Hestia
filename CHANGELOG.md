@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2027-01-01
 
+- Every block of the home and of the widgets page has the size the owner gives it: pulled by its border or by the corner, moved with a finger or the mouse, always aligned to the grid, kept for phone, tablet and computer, with «Undo»; empty widgets are not shown, and the assistant is in her place from the first moment → `docs/work/2027-01-01-blocks-effects-speed/` [ext-chat]
 - The snow is small, glittering and there all the time: it piles up on the edges of the cards, a finger or the mouse clears it, the pet walks in it and shakes it off; leaves, petals, hearts and confetti behave the same way, and on a computer the assistant no longer stands on her own buttons → `docs/work/2027-01-01-blocks-effects-speed/` [ext-chat]
 - The home is lighter on a phone: the holiday lights cost a third of before and the characters no longer make the site work after a tap; the pet and the assistant never stop in front of words or buttons; `tools/webui_bench` measures it without Docker → `docs/work/2027-01-01-blocks-effects-speed/` [ext-chat]
 - An answer that arrives later, when the graphics card is free, is drawn like the others (bold, tables) and not as raw text → `docs/work/2026-12-31-strata/` [ext-chat]

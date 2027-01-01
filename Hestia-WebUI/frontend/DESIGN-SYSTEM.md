@@ -88,6 +88,7 @@ scrollbars per component.
 | `<hx-menu [items] (select)>` + `[trigger]` slot | dropdown (`{id,label,icon,danger,divider}`), same place rules as the popover |
 | `<hx-diff [diff] [only] [truncated]>` | unified `git diff` viewer: per-file collapsible (big files start closed), *Unificato / Affiancato* (remembered), `parseDiff()` exported |
 | `<hx-markdown [text]>` | GitHub-flavoured markdown (tables, task lists) with theme styles, sanitized |
+| `<hx-board key [editing] [arrange] [removable] [configurable]>` with children `data-block data-cells="w h pw ph"` | the only grid for blocks the owner can move and resize (home, widgets, module pages): aligned cells, saved for each width |
 | `<hx-resize [(width)] edge [min] [max] [def] key [inline]>` + `savedWidth(key, def)` | drag handle for a side panel: drag, ←/→, double-click = default, clamped to 90vw, width per browser; `inline` for panels that scroll (sits in the flex row) |
 | `ToastService.show/success/error(text, tone, action?)` | snackbar (action = undo) |
 | `DialogService.confirm(title,msg,label,danger)` / `.choose(title,msg,options)` | awaitable dialogs |
