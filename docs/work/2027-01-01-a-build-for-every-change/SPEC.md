@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.1 |
+| **Version** | 1.2 |
 | **Source** | user via external chat |
 | **Status** | In progress |
 
@@ -31,7 +31,9 @@ After an official version: GitHub release, tag and images of the builds before i
 An image still called `latest` or with any other name stays.
 ### 3.4 The button is enough
 A module whose pages or libraries changed gets its new image, not only a restart: the page of 1.2.0 left the modules'
-pages old. Each module is compared with the version of the image it runs, so one left behind catches up. An update that brings new container settings or a new Hephaestus is applied by the page too; «Back» uses the images already
+pages old. Each module is compared with the version of the image it runs, so one left behind catches up. The button of 1.2.0
+does not know this: after its restart the new version sees what was left behind (images, container settings, new modules)
+and completes that same update by itself, once. An update that brings new container settings or a new Hephaestus is applied by the page too; «Back» uses the images already
 on the disk; after an update only the images in use and those of the previous version stay.
 ### 3.5 Texts
 No names of the programs underneath (Docker, Ollama) where the owner does not need them.

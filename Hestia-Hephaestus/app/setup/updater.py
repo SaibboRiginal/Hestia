@@ -234,11 +234,35 @@ class Updater:
             self._save(data)
         logger.info("event=update_step step=%s", text)
 
-    def _run(self, ref: str, back: bool) -> None:
-        before = self._git("rev-parse", "HEAD")
-        before_label = self.installed()["label"]
-        branch = self._git("rev-parse", "--abbrev-ref", "HEAD")
-        before_tag = self.installed()["tag"]
+    def finish_started(self) -> bool:
+        """After a start: the version before (1.2.0) moved the code but left the pages of the modules, new container
+        settings and new modules as they were. The rest of that same update is done now, once, with its way back."""
+        data = self._load()
+        last = (data.get("history") or [{}])[-1]
+        since, tag = data.get("previous") or "", self.installed()["tag"]
+        if (self.running() or not since or not tag or not last.get("ok") or last.get("back") or last.get("to") != tag[1:]
+                or data.get("completed") == tag or self.blocked()):
+            return False
+        self._patch(completed=tag)   # before starting: if it fails it is not tried for ever
+        since_tag = self._git("describe", "--tags", "--exact-match", "--match", "v*.*.*", since, check=False)
+        client = self._client()
+        running = self._running(client)
+        changed, new = self._compose_changes(since)
+        if not (parse(since_tag) and self._ready_made(client, "hephaestus")
+                and (self._in_image(client, running, since) or changed & running or set(new) - running - OPTIONAL)):
+            return False
+        logger.info("[🔄] event=update_completing version=%s since=%s", tag, since_tag)
+        self._patch(job={"state": "running", "step": tr("Preparing"), "target": tag, "started_at": time.time()})
+        self._thread = threading.Thread(target=self._run, args=(tag, False, since_tag), daemon=True, name="hestia-update")
+        self._thread.start()
+        return True
+
+    def _run(self, ref: str, back: bool, since: str = "") -> None:
+        """``since`` = the rest of an update whose code is already here: the version it started from."""
+        before = self._git("rev-list", "-n1", since) if since else self._git("rev-parse", "HEAD")
+        before_label = since[1:] or self.installed()["label"]
+        branch = "HEAD" if since else self._git("rev-parse", "--abbrev-ref", "HEAD")
+        before_tag = since or self.installed()["tag"]
         kept = (self._load().get("previous_images") or {}) if back else {}
         images: dict[str, str] = {}
         touched: list[str] = []
@@ -267,7 +291,7 @@ class Updater:
             else:
                 added, wanted = [], []
             rebuild = sorted(in_image - {"hephaestus", *wanted})
-            restart = [s for s in plan.restart if s in running and s not in wanted and s not in in_image]
+            restart = [s for s in plan.restart if s in running and s not in wanted and s not in in_image and not since]
             touched = rebuild + restart + wanted + added
             for svc in wanted + added + (["hephaestus"] if compose_self else []):
                 self._step(tr("Preparing the new version of {0}", svc))
@@ -288,7 +312,7 @@ class Updater:
             bad = self.unhealthy(touched) if touched else []
             if bad:
                 raise UpdateFailed(tr("not answering: {0}", ', '.join(bad)))
-            restart_self = plan.restart_self and "hephaestus" in running and not compose_self
+            restart_self = plan.restart_self and "hephaestus" in running and not compose_self and not since
             self._patch(previous_images=images)
             self._drop_old_images(client, {*images.values(), *kept.values(), f"{IMAGES}:hephaestus-{tag[1:]}"})
             self._finish(before, before_label, after_label, ok=True, back=back, detail=note)
@@ -415,6 +439,7 @@ class Updater:
             data["history"] = data["history"][-50:]
             if ok:
                 data["previous"] = before
+                data["completed"] = f"v{to}"
                 data["available"] = None
             self._save(data)
         logger.info("event=update_done ok=%s from=%s to=%s", ok, frm, to)
