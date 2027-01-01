@@ -5,6 +5,7 @@ import { AppearanceService } from '../services/appearance.service';
 import { ChatService } from '../services/chat.service';
 import { LiveVoiceService } from '../services/live-voice.service';
 import { SessionService } from '../services/session.service';
+import { PageChipComponent } from '../features/chat/page-chip.component';
 import { QuestionCardComponent } from '../features/chat/question-card.component';
 import { assistantName, tr, TrPipe } from '../core/i18n';
 import { Mood, VoiceLight } from './voice-light';
@@ -22,7 +23,7 @@ const FIGURES: Record<string, [string, string]> = { 'builtin:woman': ['/voice/as
  */
 @Component({
   selector: 'hx-voice-stage',
-  imports: [TrPipe, ButtonComponent, IconComponent, LogoComponent, QuestionCardComponent],
+  imports: [TrPipe, ButtonComponent, IconComponent, LogoComponent, PageChipComponent, QuestionCardComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (live.on && live.small()) {
@@ -46,6 +47,7 @@ const FIGURES: Record<string, [string, string]> = { 'builtin:woman': ['/voice/as
             @for (w of all(); track $index) { <i [class.on]="$index < shown()">{{ w }}</i>{{ ' ' }} }
           </div>
           @if (chat.pendingQuestion(); as q) { <div class="ask"><hx-question-card [question]="q" [compact]="true" (answered)="chat.answerQuestion(q.questionId, $event, session.sessionId() || '')" /></div> }
+          <hx-page-chip class="pg" />
           <div class="ctl">
             <button (click)="write()"><span><hx-icon name="keyboard" [size]="22" /></span>{{ "Write" | tr }}</button>
             <button (click)="photo.click()"><span><hx-icon name="camera" [size]="22" /></span>{{ "Show" | tr }}</button>
@@ -71,6 +73,7 @@ const FIGURES: Record<string, [string, string]> = { 'builtin:woman': ['/voice/as
     .cap i { font-style: normal; opacity: 0; filter: blur(5px); transition: opacity .45s, filter .45s; } .cap i.on { opacity: 1; filter: none; } .cap.his i { opacity: 1; filter: none; animation: word .4s; }
     @keyframes word { from { opacity: 0; filter: blur(5px); } }
     .ask { width: min(560px, calc(100% - 32px)); overflow: auto; }
+    .pg { --chip: #ffffff1f; --chip-icon: #bfe3ea; max-width: min(420px, calc(100% - 40px)); }
     .ctl { display: flex; justify-content: center; gap: clamp(14px, 4vw, 24px); }
     .ctl button { display: grid; justify-items: center; gap: 6px; min-width: 62px; font-size: 13px; color: #d6e4e8; }
     .ctl span { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: #ffffff17; box-shadow: inset 0 0 0 1px #ffffff1f; backdrop-filter: blur(14px); transition: background .2s; }

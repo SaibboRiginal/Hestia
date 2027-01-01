@@ -86,3 +86,5 @@ preview, given by `document_read` and `document_created_list`, found by the sear
 days before at 9). The very same file is not kept twice. Undo deletes it for good.
 
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute»; file sizes come from the SDK (`bytes`).
+
+- **What is open, for the assistant** (2027-01-01): the pages tell the site the document or the folder chosen (`hxk-say about`, `host.here`), so the chat opened by the assistant's button has it attached.

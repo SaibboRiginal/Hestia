@@ -31,7 +31,7 @@ export class IrisBox extends HestiaElement {
           ${this.items === undefined ? html`<hxk-state kind="loading"></hxk-state>` : items.length ? items.map(m => row(m, m.id === here, x => this.host.navigate(this.box, { id: x.id, ...(this.q ? { q: this.q } : {}) }))) : html`<hxk-state kind="empty" text=${tr('No email with these words')}></hxk-state>`}
           ${this.more ? html`<div style="text-align:center;margin-top:8px"><hxk-button variant="ghost" ?loading=${this.busy} @click=${() => { this.limit += 40; void this.load(); }}>${tr('Show more')}</hxk-button></div>` : nothing}</div>
         <div class="r">${here ? html`<iris-mail class="reader" .host=${this.host} .ctx=${this.ctx} mail=${here} @back=${() => this.host.navigate(this.box, this.q ? { q: this.q } : {})}></iris-mail>` : nothing}</div></div>`}
-      <hxk-say placeholder=${tr('Find me the email with the tickets…')} .hints=${{ page: sent ? 'sent emails' : 'all the emails', ...(here ? { email_id: here } : {}) }}></hxk-say>
+      <hxk-say about=${items.find(m => m.id === here)?.subject || ''} placeholder=${tr('Find me the email with the tickets…')} .hints=${{ page: sent ? 'sent emails' : 'all the emails', ...(here ? { email_id: here } : {}) }}></hxk-say>
     </div>`;
   }
 }

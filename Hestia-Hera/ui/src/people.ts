@@ -143,7 +143,7 @@ export class HeraPeople extends HestiaElement {
         : html`<hxk-hero kicker=${tr('People')} heading=${heading} sub=${sub}><hxk-button variant="primary" @click=${() => (this.open = 'new')}>${tr('Add')}</hxk-button></hxk-hero>`}
       ${this.items.length ? html`<div class="two ${this.single ? 'single' : ''}">${this.single ? nothing : this.list()}${p ? this.person(p) : nothing}</div>`
         : html`<div class="card"><h2>${tr('Begin with one person')}</h2><p class="muted">${tr('For example: «Anna is my sister, her birthday is on 27 December and she loves painting». I write everything in its place.')}</p></div>`}
-      <hxk-say placeholder=${tr('Luca likes jazz…')} .hints=${{ page: 'people', ...(p && (this.single || this.wide) ? { person_id: p.id, person: p.name } : {}) }}></hxk-say>
+      <hxk-say about=${p && (this.single || this.wide) ? p.name : ''} placeholder=${tr('Luca likes jazz…')} .hints=${{ page: 'people', ...(p && (this.single || this.wide) ? { person_id: p.id, person: p.name } : {}) }}></hxk-say>
       ${this.open === 'new' || this.open === 'edit' ? html`<hera-card .host=${this.host} .person=${this.open === 'edit' ? p : null} @done=${this.closed}></hera-card>` : this.open ? html`<hera-thing .host=${this.host} .person=${p} kind=${this.open} @done=${this.closed}></hera-thing>` : nothing}
       ${this.gift ? html`<hera-gift .host=${this.host} .person=${p} .gift=${this.gift} @done=${this.closed}></hera-gift>` : nothing}
     </div>`;

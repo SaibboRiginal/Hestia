@@ -63,7 +63,8 @@ event retry) · `hxk-list` (.items, event item-click) · `hxk-chart` (line|bar|d
 event change) · `hxk-limits` (how far a service may be used: .windows, event limit-change) · `hxk-chain` (the one editor of an ordered «provider + model» list: .steps, .providers, .choices
 {provider: options that fit}, .states, field model|voice; events steps-change, need-choices, retry) · `hxk-image-picker` (.host, photos) · `bought(p)` (shops and price history of a thing bought, `hestia_common.prices`) · `hxk-quicklog` (one-tap chips, Annulla, ⋯ other day, progress
 hint) · `hxk-hero` (kicker, heading, sub, slot = buttons: the assistant's figure and what this page says) · `hxk-say`
-(placeholder, .hints: a box to write to the assistant about this page, last thing of the page; both need `talkStyles` in the
+(placeholder, .hints, about = the name of the one thing open: a box to write to the assistant about this page, and what the
+chat opened by the assistant's button has attached; a page without the box says it with `host.here(about, hints)`; last thing of the page; both need `talkStyles` in the
 element's styles) · `hxk-page-head` (the one page header: heading, sub = one line of context, default slot = the page's ONE primary
 action, ask = label of the «Ask» button, .suggestions) · `hxk-empty` (the one empty state: icon, heading, text, slot
 action = start button, example = a sentence the owner can tap to say it in chat). Both send `hxk-ask` (`askEvent()`):

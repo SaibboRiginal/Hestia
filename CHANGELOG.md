@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2027-01-01
 
+- The assistant's button opens the chat at once with the page you are on already attached (that garment, that email, that day), on every page; taking it off starts a conversation from nothing, and «Talk» does the same → `docs/work/2027-01-01-chat-from-this-page/` [ext-chat]
 - A message put aside because the graphics card was busy is always answered when it is free; «do not disturb for two hours» says the right hour; «bench 60x8» is the bench press and not the dip → `docs/work/2026-12-31-strata/` [ext-chat]
 - Supplements are taken by group with one tap (morning, lunch, evening or a group of his own; open it to leave one out), and keep brand, pack, what is left, expiry, photo, links, prices and when they were taken; self care keeps prices, more shops, spare and returned products; the diet keeps the weight he wants, intolerances and how a food suits him; training knows his physical limits, each side, tempo, hold, why an exercise was replaced, heart rate and pace → `docs/work/2027-01-01-day-food-training/` [ext-chat]
 - Sets told as «4x8 60 kg» are saved with the right weight; the assistant can say which self-care products were used today; the chat no longer says it is full or unavailable when it is not; a stuck model is recognised sooner → `docs/work/2026-12-31-strata/` [ext-chat]

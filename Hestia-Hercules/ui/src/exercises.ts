@@ -100,6 +100,7 @@ export class HerculesExercise extends LocalPage {
     if (e) this.L.put('exercise', e.id, { ...e, ...changes });
   }
 
+  updated() { const e = this.L?.get('exercise', this.ctx.params.id) || this.detail?.exercise; if (e) this.host.here?.(e.name, { exercise_id: this.ctx.params.id }); }
   render() {
     const nr = this.notReady(); if (nr) return nr;
     const e = this.L.get('exercise', this.ctx.params.id) || this.detail?.exercise;

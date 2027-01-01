@@ -134,6 +134,7 @@ export class KairosDetail extends Base {
     const r = await call(this.host, 'DELETE', `/${this.did}`);
     if (r.ok) this.host.navigate('deadlines');
   }
+  updated() { if (this.d?.title) this.host.here?.(this.d.title, { deadline_id: this.d.id }); }
   render() {
     const d = this.d;
     if (d === undefined) return html`<hxk-state kind="loading"></hxk-state>`;
