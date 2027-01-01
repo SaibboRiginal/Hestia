@@ -102,11 +102,7 @@ export class WardrobeStart extends WardrobeElement {
           ${also.length ? html`<h2 class="also">${tr('Made for something else, but you can wear them all the same')}</h2><div class="os">${also.map(o => this.card(o))}</div>` : nothing}
         </div>
       </div>
-<<<<<<< HEAD
-      <hxk-say placeholder=${tr('Tonight I eat out and it is 6 degrees…')} .hints=${{ ...(p ? { piece: named(p) } : {}), ...(season ? { season } : {}), ...(occasion ? { occasion } : {}) }}></hxk-say>
-=======
-      <hxk-say about=${p?.name || ''} placeholder=${tr('Tonight I eat out and it is 6 degrees…')} .hints=${{ ...(p ? { piece: p.name } : {}), ...(season ? { season } : {}), ...(occasion ? { occasion } : {}) }}></hxk-say>
->>>>>>> 6bbdb30676b23fb9d877d0d6812d69c067663134
+      <hxk-say about=${p ? named(p) : ''} placeholder=${tr('Tonight I eat out and it is 6 degrees…')} .hints=${{ ...(p ? { piece: named(p) } : {}), ...(season ? { season } : {}), ...(occasion ? { occasion } : {}) }}></hxk-say>
     </div>`;
   }
 }

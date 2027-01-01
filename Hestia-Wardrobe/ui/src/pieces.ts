@@ -164,6 +164,7 @@ export class WardrobePiece extends WardrobeElement {
     if (!id) return;
     const r = await this.host.api('GET', `${API}/pieces/${id}`);
     this.p = r.ok ? r.data : r.status === 404 ? null : this.p ?? null;
+    if (this.p) this.host.here?.(named(this.p), { piece_id: this.p.id, piece: named(this.p) });
     if (this.p && !this.p.photos?.includes(this.cover)) this.cover = this.p.photos?.[0] || '';
   }
   private async patch(changes: any, msg = '') {
