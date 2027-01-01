@@ -19,8 +19,8 @@ from hestia_common.signals_client import iso_week, last_weeks, metric, signal
 from hestia_common import photos
 from hestia_common.search import named
 from hestia_common.long_job import LongJob
-from . import domain, shop, stats as stats_mod
-from .domain import Invalid
+from . import domain, shop, stats as stats_mod, wash
+from .domain import Invalid, called
 from .hub import Hub, HubError
 from .store import Store, now_iso
 from .suggest import Suggester, season_of
@@ -167,6 +167,16 @@ class Wardrobe:
     def _wears(self) -> list[dict]:
         return sorted(self.store.items("wear"), key=lambda w: (w.get("date") or "", w.get("created_at") or ""))
 
+    def _use(self, raw: list[dict], wears: list[dict]) -> dict[str, dict]:
+        """Per item: how often and when it was worn, and whether it is clean."""
+        use = stats_mod.usage(raw, wears)
+        for pid, state in self._washing(raw, wears).items():
+            use[pid]["wash"] = state
+        return use
+
+    def _washing(self, raw: list[dict], wears: list[dict] | None = None) -> dict[str, dict]:
+        return wash.states(raw, self._wears() if wears is None else wears, self.vocab_map("category"), self.today(), self._local_day)
+
     def get(self, kind: str, id: str) -> dict:
         row = self.store.data(kind, id)
         if not row:
@@ -181,7 +191,7 @@ class Wardrobe:
         price = (p.get("purchase") or {}).get("price")
         n = u.get("wear_count", 0)
         return {**{k: v for k, v in p.items() if k != "_slot"}, "wear_count": n, "last_worn": u.get("last_worn"),
-                "category_label": cat.get("label") or p.get("category"), "subcategory_label": sub.get("label") or "",
+                "wash": u.get("wash"), "category_label": cat.get("label") or p.get("category"), "subcategory_label": sub.get("label") or "",
                 "slot": p.get("_slot") or sub.get("slot") or cat.get("slot") or "top",
                 "cost_per_wear": round(price / n, 2) if price and n else None,
                 "status_label": domain.STATUSES.get(p.get("status") or "", p.get("status"))}
@@ -193,7 +203,7 @@ class Wardrobe:
                limit: int = 500, offset: int = 0) -> dict:
         cats = self.vocab_map("category")
         raw = self._pieces_raw()
-        use = stats_mod.usage(raw, self._wears())
+        use = self._use(raw, self._wears())
         items = []
         kinds = set(k for k in kind.split(",") if k)
         statuses = set(s for s in status.split(",") if s)
@@ -207,8 +217,8 @@ class Wardrobe:
             if kinds and p.get("kind") not in kinds:
                 continue
             st = p.get("status") or "active"
-            if statuses:
-                if st not in statuses:
+            if statuses:                              # «to wash» is not a status: it comes from the marks
+                if st not in statuses and not ("to_wash" in statuses and st == "active" and use[p["id"]]["wash"]["state"] == "to_wash"):
                     continue
             elif not include_archived and st in domain.GONE:
                 continue
@@ -236,7 +246,7 @@ class Wardrobe:
                 score = sum(3 if t in _norm(p["name"]) else 1 for t in terms)
             items.append((score, self._decorate(p, use, cats)))
         # secondary order first, then the search score (stable sort keeps the secondary inside equal scores)
-        orders = {"recent": (lambda p: p.get("created_at") or "", True), "name": (lambda p: _norm(p["name"]), False),
+        orders = {"recent": (lambda p: p.get("created_at") or "", True), "name": (lambda p: (not p.get("brand"), _norm(called(p))), False),
                   "worn": (lambda p: p["wear_count"] or 0, True),
                   "least_worn": (lambda p: (p["wear_count"] or 0, p["last_worn"] or ""), False),
                   "last_worn": (lambda p: p["last_worn"] or "", True)}
@@ -272,11 +282,18 @@ class Wardrobe:
         if id not in raw:
             raise NotFound(tr("item not found"))
         wears = self._wears()
-        use = stats_mod.usage(list(raw.values()), wears)
+        use = self._use(list(raw.values()), wears)
         out = self._decorate(raw[id], use, cats)
-        out["outfits"] = [{"id": o["id"], "name": o["name"], "favorite": o.get("favorite"), "photo": self._outfit_cover(o, raw)}
-                          for o in self.store.items("outfit") if o.get("status") != "archived"
-                          and id in [s["piece_id"] for s in o.get("slots") or []]]
+        outfits = [o for o in self.store.items("outfit") if o.get("status") != "archived"]
+        row = lambda o: {"id": o["id"], "name": o["name"], "favorite": o.get("favorite"), "photo": self._outfit_cover(o, raw)}  # noqa: E731
+        out["outfits"] = [{**row(o), "instead_of": next((called(raw.get(a["for"])) for a in o.get("alternatives") or []
+                                                         if a["piece_id"] == id), None)}
+                          for o in outfits if id in self._items_of(o)]
+        # The same model in another colour: where that one goes, this one goes too.
+        out["twins"] = [{"id": p["id"], "name": p["name"], "brand": p.get("brand") or "", "colors": p.get("colors") or [],
+                         "outfits": [row(o) for o in outfits if p["id"] in self._items_of(o) and id not in self._items_of(o)]}
+                        for p in raw.values() if p["id"] != id and out.get("model") and p.get("status") not in domain.GONE
+                        and (_norm(p.get("brand")), _norm(p.get("model"))) == (_norm(out.get("brand")), _norm(out["model"]))]
         brief = lambda p: {"id": p["id"], "name": p["name"], "brand": p.get("brand") or "", "photo": (p.get("photos") or [None])[0]}  # noqa: E731
         out["replaces_piece"] = brief(raw[out["replaces"]]) if out.get("replaces") in raw else None
         out["replaced_by"] = [brief(p) for p in raw.values() if p.get("replaces") == id]
@@ -290,7 +307,9 @@ class Wardrobe:
         if id and partial and not current:
             raise NotFound(tr("item not found"))
         data = self._tag_keys(data)
-        merged = {**(current or {}), **{k: v for k, v in data.items() if v is not None}} if partial else data
+        merged = {**(current or {}), **{k: v for k, v in data.items() if v is not None or k == "wash_after"}} if partial else data
+        if (current or {}).get("status") == "laundry" and domain.slug(merged.get("status")) == "active" and "washed_at" not in data:
+            merged["washed_at"] = now_iso()           # back from the laundry = washed
         if partial and data.get("category"):          # another category: its own type, and no subcategory of the old one
             for k in ("kind", "subcategory"):
                 if not data.get(k):
@@ -318,11 +337,11 @@ class Wardrobe:
         p = self.get("piece", id)
         if not hard:
             self.save_piece({"status": "archived"}, id, partial=True)
-            return {"id": id, "archived": True, "name": p["name"]}
+            return {"id": id, "archived": True, "name": called(p)}
         for ph in p.get("photos") or []:
             self._drop_photo(ph)
         self.store.delete("piece", id)
-        return {"id": id, "deleted": True, "name": p["name"]}
+        return {"id": id, "deleted": True, "name": called(p)}
 
     def bulk(self, ids: list[str], changes: dict) -> dict:
         allowed = {k: v for k, v in changes.items() if k in ("status", "location", "favorite", "condition")}
@@ -342,10 +361,36 @@ class Wardrobe:
         if self.store.get("piece", text):
             return self.store.data("piece", text)
         found = self.pieces(q=text, sort="recent", limit=5)["items"] or named(text, self.pieces()["items"])
-        exact = [p for p in found if _norm(p["name"]) == _norm(text)]
+        exact = [p for p in found if _norm(text) in (_norm(p["name"]), _norm(called(p)))]
         return (exact or found or [None])[0]
 
+    def washed(self, ids: list[str]) -> dict:
+        """These items are clean again (and back in the wardrobe). ``undo`` puts back what there was."""
+        undo = []
+        for pid in dict.fromkeys(ids):
+            p = self.store.data("piece", pid)
+            if p:
+                undo.append({"id": pid, "washed_at": p.get("washed_at") or "", "status": p.get("status") or "active"})
+                self.save_piece({"washed_at": now_iso(), **({"status": "active"} if p.get("status") == "laundry" else {})}, pid, partial=True)
+        return {"updated": len(undo), "ids": [u["id"] for u in undo], "undo": undo}
+
+    def unwashed(self, rows: list[dict]) -> dict:
+        done = [str(r.get("id")) for r in rows if isinstance(r, dict) and self.store.get("piece", str(r.get("id") or ""))]
+        for r in rows:
+            if isinstance(r, dict) and r.get("id") in done:
+                self.save_piece({"washed_at": str(r.get("washed_at") or ""), "status": r.get("status") or "active"}, r["id"], partial=True)
+        return {"updated": len(done), "ids": done}
+
+    def to_wash(self) -> list[dict]:
+        """The items of the house to wash or in the laundry, the most worn first."""
+        return sorted(self.pieces(status="to_wash,laundry", limit=2000)["items"], key=lambda p: (p["wash"]["state"] != "laundry", -p["wash"]["uses"]))
+
     # ── outfits ────────────────────────────────────────────────────────────
+    @staticmethod
+    def _items_of(o: dict) -> list[str]:
+        """Its items and the ones worn in their place."""
+        return [s["piece_id"] for s in o.get("slots") or []] + [a["piece_id"] for a in o.get("alternatives") or []]
+
     def _outfit_cover(self, o: dict, pieces: dict[str, dict]) -> str | None:
         if o.get("photos"):
             return o["photos"][0]
@@ -359,7 +404,12 @@ class Wardrobe:
                 return ph[0]
         return None
 
-    def _outfit_view(self, o: dict, pieces: dict[str, dict], last: dict[str, str], counts: dict[str, int]) -> dict:
+    def _outfit_view(self, o: dict, pieces: dict[str, dict], last: dict[str, str], counts: dict[str, int],
+                     washing: dict[str, dict] | None = None) -> dict:
+        washing = washing or {}
+        brief = lambda p: {"id": p["id"], "name": p["name"], "brand": p.get("brand") or "", "photo": (p.get("photos") or [None])[0],  # noqa: E731
+                           "colors": p.get("colors") or [], "status": p.get("status"), "available": p.get("status") == "active",
+                           "to_wash": (washing.get(p["id"]) or {}).get("state") == "to_wash"}
         slot_rows = []
         review = False
         for s in o.get("slots") or []:
@@ -369,9 +419,10 @@ class Wardrobe:
                 continue
             if p.get("status") in domain.GONE:
                 review = True
-            slot_rows.append({"slot": s["slot"], "slot_label": domain.SLOTS.get(s["slot"], s["slot"]), "id": p["id"],
-                              "name": p["name"], "photo": (p.get("photos") or [None])[0], "colors": p.get("colors") or [],
-                              "status": p.get("status"), "available": p.get("status") == "active"})
+            slot_rows.append({"slot": s["slot"], "slot_label": domain.SLOTS.get(s["slot"], s["slot"]), **brief(p),
+                              "alternatives": [brief(pieces[a["piece_id"]]) for a in o.get("alternatives") or []
+                                               if a["for"] == p["id"] and a["piece_id"] in pieces
+                                               and pieces[a["piece_id"]].get("status") not in domain.GONE]})
         return {**o, "pieces": slot_rows, "cover": self._outfit_cover(o, pieces), "last_worn": last.get(o["id"]),
                 "wear_count": counts.get(o["id"], 0), "complete": not review,
                 "available": all(r["available"] for r in slot_rows if r["slot"] != "accessory")}
@@ -380,13 +431,14 @@ class Wardrobe:
                 include_archived: bool = False, sort: str = "recent", limit: int = 300, offset: int = 0) -> dict:
         pieces = {p["id"]: p for p in self.store.items("piece")}
         last, counts = self._outfit_usage()
+        washing = self._washing(list(pieces.values()))
         terms = [t for t in _norm(q).split(" ") if t]
         style, occasion = ((self.vocab_keys(n, [v]) or [""])[0] if v else "" for n, v in (("style", style), ("occasion", occasion)))
         rows = []
         for o in self.store.items("outfit"):
             if not include_archived and o.get("status") == "archived":
                 continue
-            if piece and piece not in [s["piece_id"] for s in o.get("slots") or []]:
+            if piece and piece not in self._items_of(o):
                 continue
             if season and season not in (o.get("seasons") or []):
                 continue
@@ -398,10 +450,10 @@ class Wardrobe:
                 continue
             if terms:
                 hay = _norm(" ".join([o.get("name") or "", o.get("notes") or "", *self._words("occasion", o.get("occasions")), *self._words("style", o.get("styles")),
-                                      *[(pieces.get(s["piece_id"]) or {}).get("name", "") for s in o.get("slots") or []]]))
+                                      *[called(pieces[i]) for i in self._items_of(o) if i in pieces]]))
                 if not all(t in hay for t in terms):
                     continue
-            rows.append(self._outfit_view(o, pieces, last, counts))
+            rows.append(self._outfit_view(o, pieces, last, counts, washing))
         keys = {"recent": lambda o: o.get("created_at") or "", "name": lambda o: _norm(o["name"]),
                 "worn": lambda o: o["wear_count"], "least_recent": lambda o: o["last_worn"] or "",
                 "rating": lambda o: o.get("rating") or 0}
@@ -425,7 +477,7 @@ class Wardrobe:
         o = self.get("outfit", id)
         pieces = {p["id"]: p for p in self.store.items("piece")}
         last, counts = self._outfit_usage()
-        out = self._outfit_view(o, pieces, last, counts)
+        out = self._outfit_view(o, pieces, last, counts, self._washing(list(pieces.values())))
         out["wears"] = [{"id": w["id"], "date": w["date"]} for w in reversed(self._wears()) if w.get("outfit_id") == id][:20]
         out["near"] = self._near(o, pieces)
         return out
@@ -440,7 +492,7 @@ class Wardrobe:
             theirs = [s["piece_id"] for s in other.get("slots") or []]
             shared = len(mine & set(theirs))
             if shared >= 2:
-                changes = [pieces[p]["name"] for p in theirs if p not in mine and p in pieces]
+                changes = [called(pieces[p]) for p in theirs if p not in mine and p in pieces]
                 rows.append((len(changes), -shared, other["name"], {"id": other["id"], "name": other["name"],
                              "cover": self._outfit_cover(other, pieces), "changes": changes}))
         return [r[-1] for r in sorted(rows, key=lambda r: r[:3])[:limit]]
@@ -453,8 +505,8 @@ class Wardrobe:
         # an empty rating is the owner taking the stars away
         merged = {**(current or {}), **{k: v for k, v in data.items() if v is not None or k == "rating"}} if partial else data
         pieces = {p["id"]: p for p in self._pieces_raw()}
-        for s in (current or {}).get("slots") or []:     # an item deleted since: the outfit stays «to review», not locked
-            pieces.setdefault(s["piece_id"], {"id": s["piece_id"], "name": "?"})
+        for pid in self._items_of(current or {}):        # an item deleted since: the outfit stays «to review», not locked
+            pieces.setdefault(pid, {"id": pid, "name": "?"})
         clean = domain.outfit(merged, pieces)
         clean["photos"] = [p for p in clean["photos"] if self.store.get("photo", p)]
         oid = id or domain.new_id()
@@ -488,7 +540,7 @@ class Wardrobe:
         outfits = {o["id"]: o for o in self.store.items("outfit")}
         rows = [w for w in reversed(self._wears()) if (not date_from or w["date"] >= date_from) and (not date_to or w["date"] <= date_to)]
         return {"total": len(rows), "items": [{**w, "outfit_name": (outfits.get(w.get("outfit_id") or "") or {}).get("name"),
-                                               "pieces": [{"id": pid, "name": (pieces.get(pid) or {}).get("name", "?"),
+                                               "pieces": [{"id": pid, "name": (pieces.get(pid) or {}).get("name", "?"), "brand": (pieces.get(pid) or {}).get("brand") or "",
                                                            "photo": ((pieces.get(pid) or {}).get("photos") or [None])[0]}
                                                           for pid in w.get("piece_ids") or []]} for w in rows[:limit]]}
 
@@ -508,7 +560,7 @@ class Wardrobe:
 
     def _wear_label(self, w: dict, outfits: dict, pieces: dict) -> str:
         name = (outfits.get(w.get("outfit_id") or "") or {}).get("name") or \
-            " + ".join((pieces.get(p) or {}).get("name", "?") for p in (w.get("piece_ids") or [])[:3])
+            " + ".join(called(pieces.get(p)) for p in (w.get("piece_ids") or [])[:3])
         return tr("{0} worn", name) + ("" if w["date"] == self.today().isoformat() else tr(" on {0}", w['date']))
 
     def delete_wear(self, id: str) -> dict:
@@ -563,8 +615,10 @@ class Wardrobe:
 
     # ── suggestions ────────────────────────────────────────────────────────
     def suggester(self) -> Suggester:
-        return Suggester(self._pieces_raw(), self.store.items("outfit"), self._wears(), today=self.today(),
-                         forgotten_days=int(self.cfg("forgotten_days", 180)))
+        raw = self._pieces_raw()
+        return Suggester(raw, self.store.items("outfit"), self._wears(), today=self.today(),
+                         forgotten_days=int(self.cfg("forgotten_days", 180)),
+                         to_wash={pid for pid, s in self._washing(raw).items() if s["state"] == "to_wash"})
 
     def weather(self, d0: date, d1: date | None = None, place: str = "") -> dict | None:
         """Forecast for a day or a trip, read from Hecate through Hub: ``{source, place, temp_c, rain, …}``.
@@ -627,8 +681,11 @@ class Wardrobe:
         parts = [tr("{0} garments, {1} shoes, {2} accessories, {3} outfits", t['garments'], t['shoes'], t['accessories'], t['outfits'])]
         if styles:
             parts.append(tr("style ") + "/".join(tr((names.get(x["key"]) or {}).get("label") or x["key"].replace("_", " ")).lower() for x in styles))
+        dirty = [p for p in self.to_wash() if p["wash"]["state"] == "to_wash"]
         if laundry:
             parts.append(tr("in the laundry {0}", len(laundry)))
+        if dirty:
+            parts.append(tr("to wash {0}", len(dirty)))
         if s["forgotten"]:
             parts.append(tr("forgotten >{0}d: {1}", int(self.cfg('forgotten_days', 180)), len(s['forgotten'])))
         if last:
@@ -638,8 +695,9 @@ class Wardrobe:
             parts.append(tr("goal {0}", g['hint']))
         if t["wishlist"]:
             parts.append(tr('{0} wished', t["wishlist"]))
-        return {"text": " · ".join(parts), "totals": t, "laundry": [p["name"] for p in laundry][:10],
-                "forgotten": [f["name"] for f in s["forgotten"][:8]], "gaps": s["gaps"], "goal": g,
+        return {"text": " · ".join(parts), "totals": t, "laundry": [called(p) for p in laundry][:10],
+                "to_wash": [called(p) for p in dirty][:10],
+                "forgotten": [called(f) for f in s["forgotten"][:8]], "gaps": s["gaps"], "goal": g,
                 "favorite_outfits": [o["name"] for o in self.outfits(favorite=True, limit=8)["items"]]}
 
     def recap(self, day: date, nxt: date) -> dict:
@@ -651,7 +709,7 @@ class Wardrobe:
         done = []
         for w in worn:
             name = (outfits.get(w.get("outfit_id") or "") or {}).get("name") or \
-                " + ".join((pieces.get(p) or {}).get("name", "?") for p in (w.get("piece_ids") or [])[:3])
+                " + ".join(called(pieces.get(p)) for p in (w.get("piece_ids") or [])[:3])
             done.append({"text": tr("Worn: {0}", name)})
         laundry = sum(1 for p in pieces.values() if p.get("status") == "laundry")
         note = (tr("In the laundry: 1 item") if laundry == 1 else tr("In the laundry: {0} items", laundry)) if done and laundry else ""
@@ -727,10 +785,10 @@ class Wardrobe:
         elif topic == "laundry_backlog":
             items = f["laundry"]
             text = (tr("In the laundry for more than {0} days: {1}. ", self.LAUNDRY_DAYS, len(items))
-                    + ", ".join(tr("{0} since {1}", p['name'], str(p.get('updated_at') or '')[:10]) for p in items[:8]))
+                    + ", ".join(tr("{0} since {1}", called(p), str(p.get('updated_at') or '')[:10]) for p in items[:8]))
         else:
             items = f["repair"]
-            text = tr("To repair: {0}. ", len(items)) + ", ".join(p["name"] for p in items[:8])
+            text = tr("To repair: {0}. ", len(items)) + ", ".join(called(p) for p in items[:8])
         return text if len(text) <= budget else text[: max(0, budget - 1)] + "…"
 
     # ── quick actions (WebUI Home) ─────────────────────────────────────────
@@ -1029,7 +1087,7 @@ class Wardrobe:
         rows, read, why = self.links_to_read(), 0, []
         with self.links_job.run() as job:
             for n, p in enumerate(rows):
-                job.step(tr("I read the shop page of «{0}»", p["name"]), n, len(rows))
+                job.step(tr("I read the shop page of «{0}»", called(p)), n, len(rows))
                 try:
                     self.fill_from_link(p["id"])
                     read += 1
@@ -1074,7 +1132,7 @@ class Wardrobe:
         kind = created.get("subcategory_label") or created.get("category_label")
         bits = [b for b in (tr(kind) if kind else "", ", ".join(tr(n).lower() for n in color_names if n)) if b]
         logger.info("event=wardrobe_piece_from_chat_photo id=%s category=%s", created["id"], created.get("category"))
-        return {"handled": True, "piece_id": created["id"], "title": created["name"],
+        return {"handled": True, "piece_id": created["id"], "title": called(created),
                 "undo": {"method": "DELETE", "path": f"/api/wardrobe/pieces/{created['id']}", "query": {"hard": "true"}},
                 "text": tr("Added to the wardrobe: {0}", created['name']) + (f" ({'; '.join(bits)})" if bits else "")
                         + tr(". If something is off tell me and I'll fix it.")}
@@ -1097,7 +1155,7 @@ class Wardrobe:
         there = {*(p for p in c.get("piece_ids") or [] if p in pieces), *(o for o in c.get("outfit_ids") or [] if o in outfits),
                  *(i["id"] for i in c.get("items") or [])}            # what was deleted since is no longer to pack
         return {**c, "type_label": domain.COLLECTION_TYPES.get(c.get("type") or "", ""),
-                "pieces": [{"id": p, "name": pieces[p]["name"], "photo": (pieces[p].get("photos") or [None])[0],
+                "pieces": [{"id": p, "name": pieces[p]["name"], "brand": pieces[p].get("brand") or "", "photo": (pieces[p].get("photos") or [None])[0],
                             "checked": p in (c.get("checked") or [])} for p in c.get("piece_ids") or [] if p in pieces],
                 "outfits": [{"id": o, "name": outfits[o]["name"], "checked": o in (c.get("checked") or [])}
                             for o in c.get("outfit_ids") or [] if o in outfits],
@@ -1161,7 +1219,7 @@ class Wardrobe:
                                      "piece_ids": piece_ids, "outfit_ids": outfit_ids,
                                      "trip": {"from": d0.isoformat(), "to": d1.isoformat(), "place": place,
                                               **({"weather": weather} if weather else {})}})
-        names = {p["id"]: p["name"] for p in saved["pieces"]}
+        names = {p["id"]: called(p) for p in saved["pieces"]}
         return {**saved, "plan": [{"day": x["day"], "pieces": [names[i] for i in x["piece_ids"] if i in names]} for x in plan],
                 "days": (d1 - d0).days + 1}
 

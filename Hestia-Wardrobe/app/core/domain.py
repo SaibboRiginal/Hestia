@@ -259,6 +259,12 @@ def _prices(value: Any) -> list[dict]:
     return sorted(out, key=lambda x: x["date"])[-60:]
 
 
+def called(p: dict | None) -> str:
+    """«Felix Hardy Polo nero»: the brand is how the owner knows the clothes, so it comes first."""
+    brand, name = str((p or {}).get("brand") or "").strip(), str((p or {}).get("name") or "?")
+    return f"{brand} {name}" if brand and brand.lower() not in name.lower() else name
+
+
 # ── pieces ──────────────────────────────────────────────────────────────────
 def piece(data: dict, categories: dict[str, dict], color_vocab: dict[str, dict] | None = None) -> dict:
     """Normalise a piece (garment, shoes or accessory). Only ``name`` and ``category`` are required."""
@@ -308,6 +314,7 @@ def piece(data: dict, categories: dict[str, dict], color_vocab: dict[str, dict] 
                      "returned_at": iso_date(purchase.get("returned_at")) if status == "returned" else None},
         "prices": _prices(data.get("prices")), "link_read": _text(data.get("link_read"), 40),
         "replaces": _text(data.get("replaces"), 40),
+        "wash_after": _int(data.get("wash_after"), 0, 99), "washed_at": _text(data.get("washed_at"), 40),
         "photos": [str(p) for p in (data.get("photos") or []) if p][:12],
         "favorite": bool(data.get("favorite")), "tags": _keys(data.get("tags")),
         "notes": _text(data.get("notes"), 2000),
@@ -343,7 +350,14 @@ def outfit(data: dict, pieces: dict[str, dict]) -> dict:
         for s in slots:
             common &= set(pieces[s["piece_id"]].get("seasons") or SEASONS)
         seasons = [k for k in SEASONS if k in common] or list(SEASONS)
-    return {"name": name, "slots": slots, "styles": _keys(data.get("styles")), "occasions": _keys(data.get("occasions")),
+    used, alternatives = {s["piece_id"] for s in slots}, []          # «or»: an item worn in the place of one of the outfit
+    for a in data.get("alternatives") or []:
+        place, pid = str((a or {}).get("for") or ""), str((a or {}).get("piece_id") or "")
+        if pid not in pieces:
+            raise Invalid(tr("item {0} not found", pid))
+        if place in used and pid not in used and not any(x["for"] == place and x["piece_id"] == pid for x in alternatives):
+            alternatives.append({"for": place, "piece_id": pid})
+    return {"name": name, "slots": slots, "alternatives": alternatives[:40], "styles": _keys(data.get("styles")), "occasions": _keys(data.get("occasions")),
             "seasons": seasons, "weather": _weather(data.get("weather")), "look": _look(data.get("look")),
             "rating": _int(data.get("rating"), 1, 5), "favorite": bool(data.get("favorite")),
             "photos": [str(p) for p in (data.get("photos") or []) if p][:12],
@@ -432,6 +446,8 @@ def vocabulary(name: str, values: list[dict]) -> list[dict]:
             for k in ("warmth", "formality"):
                 if v.get(k):
                     item[k] = _int(v[k], 1, 5)
+            if v.get("wash_after") not in (None, ""):
+                item["wash_after"] = _int(v["wash_after"], 0, 99)
         if name == "color" and v.get("hex") and _HEX.match(str(v["hex"])):
             item["hex"] = str(v["hex"]).lower()
         out.append(item)

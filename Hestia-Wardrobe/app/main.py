@@ -184,6 +184,14 @@ def pieces_bulk(body: dict = Body(...)):
     return out
 
 
+@app.post(f"{API}/pieces/washed")
+def pieces_washed(body: dict = Body(...)):
+    """``{ids}`` are clean again, and back from the laundry; ``{undo}`` (what the answer gave) puts back what there was."""
+    out = wardrobe.unwashed(body["undo"]) if isinstance(body.get("undo"), list) else wardrobe.washed([str(i) for i in body.get("ids") or []])
+    signals.changed()
+    return out
+
+
 # ── the page of a shop (docs/work/2027-01-01-wardrobe-items-and-links §3.2) ──
 @app.exception_handler(PageUnread)
 async def _page_unread(_: Request, exc: PageUnread):
@@ -581,8 +589,8 @@ def review_run():
         return {"send": False, "why": "disabled"}
     _refresh()
     s = wardrobe.stats()
-    repair = [p["name"] for p in wardrobe.pieces(status="to_repair")["items"]]
-    laundry = [p["name"] for p in wardrobe.pieces(status="laundry")["items"]
+    repair = [domain.called(p) for p in wardrobe.pieces(status="to_repair")["items"]]
+    laundry = [domain.called(p) for p in wardrobe.pieces(status="laundry")["items"]
                if str(p.get("updated_at") or "")[:10] < (wardrobe.today().isoformat()[:8] + "01")]
     review = [o["name"] for o in wardrobe.outfits(limit=500)["items"] if not o["complete"]]
     lines = []
@@ -643,7 +651,7 @@ ui.webui(
             each_of(f"{API}/outfits?limit=1000&sort=favorites", f"{API}/outfits/{{id}}", pictures=[f"{API}/files/{{photos}}?size=medium"]),
             each_of(f"{API}/collections", f"{API}/collections/{{id}}")], hide=["price", "cost_per_wear", "budget"], writes=[
             f"POST {API}/outfits/*/worn", f"DELETE {API}/outfits/*/worn/today", f"POST {API}/wears",
-            f"DELETE {API}/wears/*", f"POST {API}/quick/*", f"DELETE {API}/quick/*",
+            f"DELETE {API}/wears/*", f"POST {API}/pieces/washed", f"POST {API}/quick/*", f"DELETE {API}/quick/*",
             f"POST {API}/collections/*/check"]),
     entry="wardrobe.js", api_prefix=f"{API}/",
     searches=[search("clothes", "Clothes", f"{API}/search/clothes", icon="shirt", order=70)],
@@ -662,14 +670,14 @@ ui.webui(
            page("stats", "Statistics", element="wardrobe-stats", icon="chart", order=55, parent="start"),
            page("lists", "Suitcases and lists", element="wardrobe-collections", icon="list", order=56, parent="start"),
            page("lists/:id", "alt::List", element="wardrobe-collection", detail=True, parent="lists"),
-           page("vocabularies", "Vocabularies", element="wardrobe-vocab", icon="settings", order=57, parent="start")],
+           page("vocabularies", "Categories, colours and more", element="wardrobe-vocab", detail=True, parent="pieces")],
     widgets=[widget("today", "Wearing today", element="wardrobe-today-widget", sizes=["m", "l"], auto=True,
                     open_page="outfit", icon="shirt",
                     params={"occasion": {"type": "string", "label": "Occasion (e.g. office)"}}),
              widget("suggested", "Today's outfit", element="wardrobe-suggest-widget", sizes=["m", "l"],
                     open_page="what-to-wear", icon="sparkle",
                     params={"occasion": {"type": "string", "label": "Occasion"}}),
-             widget("laundry", "In the laundry", element="wardrobe-laundry-widget", sizes=["s", "m"], open_page="pieces",
+             widget("laundry", "To wash", element="wardrobe-laundry-widget", sizes=["s", "m"], open_page="pieces",
                     icon="refresh"),
              widget("forgotten", "Forgotten clothes", element="wardrobe-forgotten-widget", sizes=["m", "l"], auto=True,
                     open_page="stats", icon="clock"),
@@ -695,7 +703,7 @@ transfer = Transfer("wardrobe", hub, sections=[
     StoreSection("worn", "alt::Worn", store, ["wear"], icon="history",
                  title=lambda r: tr("Worn on {0}", r['data'].get('date')), depends_on=["pieces", "outfit"]),
     StoreSection("lists", "Lists", store, ["collection"], icon="list", depends_on=["pieces", "outfit"]),
-    StoreSection("vocabularies", "Vocabularies", store, ["taxonomy"], icon="tag", title=lambda r: r["id"]),
+    StoreSection("vocabularies", "Categories, colours and more", store, ["taxonomy"], icon="tag", title=lambda r: r["id"]),
     StoreSection("photos", "Photo", store, ["photo"], icon="camera", file_fields=["original", "medium", "thumb"],
                  title=lambda r: r["data"].get("name") or tr("Photo"), subtitle=lambda r: r["data"].get("owner") or ""),
 ])
@@ -716,7 +724,8 @@ def _t(fn):
 def _brief_piece(p: dict) -> dict:
     return {"id": p["id"], "brand": p.get("brand") or None, "name": p["name"], "kind": p["kind"], "category": p.get("subcategory_label") or p.get("category_label"),
             "colors": [c["name"] for c in p.get("colors") or []], "seasons": p.get("seasons"), "styles": p.get("styles"),
-            "status": p.get("status_label"), "last_worn": p.get("last_worn"), "favorite": p.get("favorite") or None}
+            "status": p.get("status_label"), "clean": {"to_wash": "to wash", "worn": f"worn {p['wash']['uses']} of {p['wash']['limit']} times before a wash"}
+            .get(p["wash"]["state"]) if p.get("wash") else None, "last_worn": p.get("last_worn"), "favorite": p.get("favorite") or None}
 
 
 # ── display blocks: how Telegram shows a result without the model (hestia_common.display) ──
@@ -724,9 +733,11 @@ def summary_display(s: dict) -> dict:
     lines = [x for x in str(s.get("text") or "").split(" · ") if x]
     if s.get("laundry"):
         lines.append(tr("In the laundry: ") + ", ".join(s["laundry"][:5]))
+    if s.get("to_wash"):
+        lines.append(tr("To wash: ") + ", ".join(s["to_wash"][:5]))
     if s.get("forgotten"):
         lines.append(tr("To pick up: ") + ", ".join(s["forgotten"][:4]))
-    return display(tr("Wardrobe"), lines=[x for x in lines if not x.startswith(tr("in the laundry {0}", "").strip() + " ")],
+    return display(tr("Wardrobe"), lines=[x for x in lines if not x.startswith((tr("in the laundry {0}", "").strip() + " ", tr("to wash {0}", "").strip() + " "))],
                    actions=[action(tr("What should I wear"), "wardrobe_suggest", style="primary"), action(tr("Search"), "wardrobe_search"),
                             action(tr("Add item"), "wardrobe_add")])
 
@@ -762,8 +773,9 @@ try:
         return {**_brief_piece(d), "model": d.get("model") or None, "size": d.get("size"), "materials": d.get("materials"),
                 "measures": d.get("measures") or None, "care": d.get("care") or None, "purchase": d.get("purchase"),
                 "shop_prices": d.get("prices") or None, "replaces": (d.get("replaces_piece") or {}).get("name"),
-                "replaced_by": [x["name"] for x in d["replaced_by"]] or None, "wear_count": d.get("wear_count"), "cost_per_wear": d.get("cost_per_wear"),
-                "outfits": [o["name"] for o in d["outfits"]], "notes": d.get("notes")}
+                "replaced_by": [domain.called(x) for x in d["replaced_by"]] or None, "wear_count": d.get("wear_count"), "cost_per_wear": d.get("cost_per_wear"),
+                "outfits": [o["name"] for o in d["outfits"]],
+                "same_model_outfits": [o["name"] for t in d["twins"] for o in t["outfits"]] if not d["outfits"] else None, "notes": d.get("notes")}
 
     def _add(name: str = "", category: str = "", colors: list | None = None, brand: str = "", size: str = "",
              seasons: list | None = None, styles: list | None = None, materials: list | None = None, price: float | None = None,
@@ -820,7 +832,7 @@ try:
         if piece and not start:
             return {"error": tr("item '{0}' not found", piece)}
         r = wardrobe.outfits(q=query, piece=(start or {}).get("id", ""), season=season, occasion=occasion, favorite=favorite, limit=max(1, min(int(limit), 40)))
-        return {"total": r["total"], "items": [{"id": o["id"], "name": o["name"], "pieces": [x["name"] for x in o["pieces"]],
+        return {"total": r["total"], "items": [{"id": o["id"], "name": o["name"], "pieces": [" / ".join(domain.called(y) for y in (x, *x["alternatives"])) for x in o["pieces"]],
                                                 "occasions": o.get("occasions"), "seasons": o.get("seasons"),
                                                 "favorite": o.get("favorite") or None, "last_worn": o.get("last_worn"),
                                                 "weather": o.get("weather") or None, "look": o.get("look") or None,
@@ -836,7 +848,7 @@ try:
             return {"error": tr("items not found: {0}", ', '.join(map(str, missing)))}
         o = wardrobe.save_outfit({"name": name, "piece_ids": ids, "occasions": occasions, "styles": styles,
                                   "favorite": favorite, "source": "assistant"})
-        return {"saved": True, "id": o["id"], "name": o["name"], "pieces": [x["name"] for x in o["pieces"]]}
+        return {"saved": True, "id": o["id"], "name": o["name"], "pieces": [domain.called(x) for x in o["pieces"]]}
 
     def _suggest(occasion: str = "", temp_c: float | None = None, rain: bool | None = None, date: str = "",
                  styles: list | None = None, count: int | None = None, place: str = "") -> dict:
@@ -844,7 +856,7 @@ try:
                              place=place)
         out = {"date": r["date"], "season": r["season"], "hint": r.get("hint"), "weather": r.get("weather"),
                "items": [{"outfit_id": i.get("outfit_id"), "saved": i["saved"], "name": i["name"],
-                          "pieces": [f"{x['name']} ({domain.SLOTS[x['slot']].lower()})" for x in i["pieces"]],
+                          "pieces": [f"{domain.called(x)} ({domain.SLOTS[x['slot']].lower()})" for x in i["pieces"]],
                           "piece_ids": [x["id"] for x in i["pieces"]], "why": i["reasons"]} for i in r["items"]]}
         return {**out, "display": suggest_display(out)}
 
@@ -867,10 +879,24 @@ try:
         signals.changed()
         return {"saved": True, "date": w["date"], "label": w["label"], "goal": wardrobe.goal_progress()}
 
+    def _washed(pieces: list | None = None, all: bool = False) -> dict:
+        ids = [p["id"] for p in wardrobe.to_wash()] if all else []
+        for text in pieces or []:
+            p = wardrobe.find_piece(str(text))
+            if not p:
+                return {"error": tr("item '{0}' not found", text)}
+            ids.append(p["id"])
+        if not ids:
+            return {"saved": False, "to_wash": [domain.called(p) for p in wardrobe.to_wash()],
+                    "tell": "Nothing was marked: ask which items, or there is nothing to wash."}
+        done = wardrobe.washed(ids)["ids"]
+        signals.changed()
+        return {"saved": True, "clean_again": [domain.called(wardrobe.get("piece", i)) for i in done]}
+
     def _stats() -> dict:
         s = wardrobe.stats()
         return {"totals": s["totals"], "by_category": s["by_category"][:10], "by_color": s["by_color"][:8],
-                "by_season": s["by_season"], "forgotten": [f["name"] for f in s["forgotten"][:15]], "gaps": s["gaps"],
+                "by_season": s["by_season"], "forgotten": [domain.called(f) for f in s["forgotten"][:15]], "gaps": s["gaps"],
                 "usage": {k: s["usage"][k] for k in ("has_marks", "most_worn", "never_marked", "cost_per_wear")}}
 
     def _summary() -> dict:
@@ -880,7 +906,7 @@ try:
     def _packing(place: str = "", date_from: str = "", date_to: str = "", occasion: str = "", temp_c: float | None = None,
                  rain: bool | None = None) -> dict:
         c = wardrobe.packing(place=place, date_from=date_from, date_to=date_to, occasion=occasion, temp_c=temp_c, rain=rain)
-        out = {"saved": True, "id": c["id"], "name": c["name"], "days": c["days"], "pieces": [p["name"] for p in c["pieces"]],
+        out = {"saved": True, "id": c["id"], "name": c["name"], "days": c["days"], "pieces": [domain.called(p) for p in c["pieces"]],
                "outfit_per_day": c["plan"], "weather": (c.get("trip") or {}).get("weather")}
         if len(c["plan"]) < min(7, c["days"]):     # said, not guessed: the model filled the missing days by itself
             out["note"] = f"The wardrobe gives outfits for {len(c['plan'])} days only: say it, do not invent the others."
@@ -923,7 +949,7 @@ try:
                 telegram={"section": "Items", "summary": True}),
         MCPTool(name="wardrobe_search", description=("Search the garments, shoes and accessories the user owns (free text: name, color, material, "
                                                      "brand; filters kind garment|shoes|accessory, season spring|summer|autumn|winter, status "
-                                                     "active|laundry|lent|to_repair|to_donate|wishlist, not_worn_days)."),
+                                                     "active|laundry|to_wash (worn to its limit)|lent|to_repair|to_donate|wishlist, not_worn_days)."),
                 parameters={"type": "object", "properties": {"query": S, "kind": S, "category": S, "season": S, "status": S,
                                                              "color": S, "not_worn_days": I, "limit": I}},
                 handler=_t(_search), title="Search the wardrobe", clients=["telegram", "ui"], telegram_group="wardrobe",
@@ -975,6 +1001,11 @@ try:
                 parameters={"type": "object", "properties": {"outfit": S, "pieces": L, "date": S, "note": S}},
                 handler=_t(_worn), title="Worn", method="POST", clients=["telegram", "ui"], telegram_group="wardrobe",
                 telegram={"section": "Outfit", "primary": 2}),
+        MCPTool(name="wardrobe_washed", description=("The user washed some garments, or took them out of the laundry: they are clean again. pieces = names; "
+                                                     "all = everything that was to wash or in the laundry."),
+                parameters={"type": "object", "properties": {"pieces": L, "all": B}},
+                handler=_t(_washed), title="Washed", method="POST", clients=["telegram", "ui"], telegram_group="wardrobe",
+                telegram={"section": "Items"}),
         MCPTool(name="wardrobe_stats", description=("Statistics: composition by category/color/season, value, forgotten garments, gaps; use (most "
                                                     "worn, cost per wear) only as an indication."),
                 parameters={"type": "object", "properties": {}}, handler=_t(_stats), title="Wardrobe statistics",
