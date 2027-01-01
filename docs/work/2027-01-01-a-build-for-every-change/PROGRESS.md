@@ -8,3 +8,5 @@
 - [x] Found by that workflow: the Hub answered 404 to its own `/health` through the route, so every update that restarted it was undone; the new Hub answers
 - [ ] Workflow «Update button» green from v1.2.0 on ARM
 - [x] 3.5 other texts; the names stay where the owner chooses the program itself (models page, technical settings)
+- [x] A version is offered only when its images are out; a failed update says why in plain words
+- [x] The waiting circle cannot be squeezed

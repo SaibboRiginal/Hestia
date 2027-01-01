@@ -268,3 +268,48 @@ def test_an_update_left_half_done_by_the_old_page_is_completed_once(repos, tmp_p
     st = u.status()
     assert moved == [("hub", "v1.2.1")] and st["job"]["state"] == "done" and st["previous"] == since
     assert dock.boxes["hestia_hub"].restarts == 0 and u.finish_started() is False
+
+
+class _Missing(Exception):
+    status_code = 404
+
+
+def test_a_version_waits_until_its_images_are_out(repos, tmp_path):
+    """1.3.0 was offered while its images were still being made: a raw 404 and back to 1.2.0 (2027-01-02)."""
+    origin, install = repos
+    line = "  {0}:\n    image: ${{HESTIA_IMAGES:-x}}:{0}-${{HESTIA_VERSION:-latest}}\n"
+    commit(origin, {up.COMPOSE_READY: "services:\n" + "".join(line.format(n) for n in ("hub", "webui", "hephaestus", "metis"))},
+           "three", "v1.2.0")
+    dock = FakeDocker(["hub", "webui", "hephaestus"])
+    for name in ("hub", "webui", "hephaestus"):
+        dock.boxes[f"hestia_{name}"].attrs["Config"]["Image"] = f"{up.IMAGES}:{name}-1.0.0"
+    missing, asked = {"webui"}, []
+
+    class Images:
+        def get_registry_data(self, image):
+            asked.append(image)
+            if any(f":{n}-" in image for n in missing):
+                raise _Missing("404 Client Error for http+docker://localhost")
+    dock.images = Images()
+    u = make(install, tmp_path, docker=dock)
+    data = u.check()
+    assert data["available"] is None and "1.2.0" in data["check_error"] and "404" not in data["check_error"]
+    assert not any("metis" in i for i in asked)                 # not started here: not waited for
+    u.apply("v1.2.0")
+    u._thread.join(10)
+    job = u.status()["job"]
+    assert job["state"] == "error" and "404" not in job["detail"] and u.installed()["label"] == "1.0.0"
+    assert all(b.restarts == 0 for b in dock.boxes.values())
+    missing.clear()
+    assert u.check()["available"]["label"] == "1.2.0" and not u.status()["check_error"]
+
+
+def test_a_raw_error_never_reaches_the_owner(repos, tmp_path, monkeypatch):
+    _, install = repos
+    u = make(install, tmp_path, docker=FakeDocker(["oracle"]))
+    u.check()
+    monkeypatch.setattr(u, "_restart", lambda *a: (_ for _ in ()).throw(RuntimeError("500 http+docker://localhost")))
+    u.apply()
+    u._thread.join(10)
+    detail = u.status()["job"]["detail"]
+    assert "http" not in detail and "1.0.0" in detail

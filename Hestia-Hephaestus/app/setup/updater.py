@@ -7,6 +7,8 @@ running containers, with an automatic way back.
   ``stable`` = the newest tag · ``news`` = ``origin/main``.
 - Check: ``git fetch`` + compare; what's new = the root ``CHANGELOG.md`` lines added between the two versions.
   Daily agenda job; a newer version → Hermes asks «Shall I install?» (the answer comes back to ``/api/setup/update/answer``).
+- A version is offered (and started) only when the images of every module of it can be downloaded: the tag comes out
+  first, the images some minutes later. An error the owner reads is a sentence of ours; the raw one stays in the log.
 - Apply (background thread, state in ``data/update.json``): refuse when the repo has local changes or commits
   (Forge work is never overwritten), ``git checkout`` the target, then per service touched by the diff
   (``forge.deployer.plan``): code-only → restart (the code is mounted); something inside the image (pages, libraries,
@@ -25,6 +27,7 @@ import logging
 import re
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable
 
@@ -152,6 +155,10 @@ class Updater:
             if newest and parse(newest) > mine and not inside:
                 available = {"ref": newest, "label": newest[1:],
                              "major": bool(current["tag"]) and parse(newest)[0] > mine[0]}
+        if available and not self._downloadable(available["ref"]):
+            logger.info("event=update_checked channel=%s current=%s coming=%s", channel, current["label"], available["label"])
+            return self._patch(checked_at=time.time(), available=None, check_error=tr(
+                "Hestia {0} is coming out and is not ready to download yet: check again in a few minutes.", available["label"]))
         if available:
             diff = self._git("diff", "HEAD", available["ref"], "--", "CHANGELOG.md", check=False)
             notes = changelog_notes(diff)[:NOTES_MAX]
@@ -168,6 +175,38 @@ class Updater:
             self._ask(current, available)
             self._patch(notified=available["label"])
         return data
+
+    def _downloadable(self, ref: str) -> bool:
+        """Every ready-made image this home needs for ``ref`` is out. Only a clear «it does not exist» counts as no:
+        with the registry out of reach the download itself will tell."""
+        if not parse(ref):
+            return True
+        try:
+            client = self._client()
+            running = self._running(client)
+            if not self._ready_made(client, "hephaestus"):
+                return True                                   # built from the code: nothing to download
+            listed = re.findall(r"image:.*:([a-z0-9_]+)-\$\{HESTIA_VERSION", self._git("show", f"{ref}:{COMPOSE_READY}", check=False))
+            needed = [svc for svc in listed if svc in running or svc not in OPTIONAL]
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                out = list(pool.map(lambda svc: self._image_out(client, f"{IMAGES}:{svc}-{ref[1:]}"), needed))
+        except Exception as exc:
+            logger.warning("[🔄] event=update_images_unknown ref=%s error=%s fallback=offered", ref, str(exc)[:200])
+            return True
+        missing = [svc for svc, ok in zip(needed, out) if not ok]
+        if missing:
+            logger.info("event=update_images_not_out ref=%s missing=%s", ref, ",".join(missing))
+        return not missing
+
+    @staticmethod
+    def _image_out(client, image: str) -> bool:
+        try:
+            client.images.get_registry_data(image)
+        except Exception as exc:
+            if _not_found(exc):
+                return False
+            logger.warning("[🔄] event=update_image_unknown image=%s error=%s fallback=assumed_out", image, str(exc)[:120])
+        return True
 
     def _for_owner(self, notes: list[str]) -> list[str]:
         """The CHANGELOG is written in English: the brain rewrites the lines in the owner's language (same count, same
@@ -269,6 +308,10 @@ class Updater:
         composed: list[str] = []
         added: list[str] = []
         restart_self = compose_self = False
+        if not back and not since and not self._downloadable(ref):   # nothing has been touched yet
+            self._finish(before, before_label, before_label, ok=False, back=False, detail=tr(
+                "Hestia {0} is not ready to download yet: try again in a few minutes. I have not changed anything.", ref[1:]))
+            return
         try:
             self._step(tr("Downloading the new code"))
             self._checkout(ref)
@@ -317,11 +360,13 @@ class Updater:
             self._drop_old_images(client, {*images.values(), *kept.values(), f"{IMAGES}:hephaestus-{tag[1:]}"})
             self._finish(before, before_label, after_label, ok=True, back=back, detail=note)
         except Exception as exc:
-            logger.warning("[🔄] event=update_failed target=%s error=%s — back to %s", ref, str(exc)[:300], before[:8])
+            logger.warning("[🔄] event=update_failed target=%s error=%s cause=%s — back to %s", ref, str(exc)[:300],
+                           str(exc.__cause__ or "-")[:300], before[:8])
+            reason = str(exc) if isinstance(exc, UpdateFailed) else tr("a step of the installation stopped")
             compose_self = False
             self._undo(before, branch, images, touched, composed, added, before_tag)
             self._finish(before, before_label, before_label, ok=False, back=back,
-                         detail=tr("It didn't work ({0}): I went back to {1}.", str(exc)[:160], before_label))
+                         detail=tr("It didn't work ({0}): I went back to {1}.", reason, before_label))
         if compose_self:
             try:
                 self._compose_up(self._client(), ["hephaestus"], tag[1:], wait=False)
@@ -403,7 +448,8 @@ class Updater:
         except Exception as exc:
             said = getattr(exc, "stderr", b"") or b""
             said = said.decode("utf-8", "replace") if isinstance(said, bytes) else str(said)
-            raise UpdateFailed((said.strip().splitlines() or [str(exc)])[-1][:200]) from exc
+            logger.warning("event=update_compose_failed services=%s error=%s", ",".join(services), (said.strip() or str(exc))[-400:])
+            raise UpdateFailed(tr("these parts did not start: {0}", ", ".join(services))) from exc
 
     def _undo(self, before: str, branch: str, images: dict[str, str], touched: list[str],
               composed: list[str], added: list[str], before_tag: str) -> None:
@@ -501,7 +547,8 @@ class Updater:
         except Exception as exc:
             if not kept:
                 logger.warning("[🔄] event=update_image_not_found image=%s error=%s", image, str(exc)[:200])
-                raise UpdateFailed(tr("the new version of {0} did not download", svc)) from exc
+                raise UpdateFailed(tr("the new version is not ready to download yet, try again in a few minutes") if _not_found(exc)
+                                   else tr("the new version of {0} did not download", svc)) from exc
             logger.warning("[🔄] event=update_image_not_found image=%s error=%s fallback=kept", image, str(exc)[:120])
             client.images.get(kept).tag(IMAGES, f"{svc}-{version}")
         return image
@@ -522,7 +569,8 @@ class Updater:
             client.images.build(path=str(self.repo / build[0]), dockerfile=build[1], tag=image, rm=True)
         ok, detail = secrets.recreate_with_env(svc, {}, client=client, image=image)
         if not ok:
-            raise UpdateFailed(f"{svc}: {detail}")
+            logger.warning("event=update_recreate_failed service=%s error=%s", svc, str(detail)[:300])
+            raise UpdateFailed(tr("these parts did not start: {0}", svc))
         return old
 
     @staticmethod
@@ -540,6 +588,10 @@ class Updater:
                 logger.info("event=update_old_image_deleted image=%s", names[0])
         except Exception as exc:
             logger.warning("[🔄] event=update_old_images_kept error=%s", str(exc)[:200])
+
+
+def _not_found(exc: Exception) -> bool:
+    return getattr(exc, "status_code", None) == 404
 
 
 def _compose_build(repo: Path, svc: str) -> tuple[str, str] | None:

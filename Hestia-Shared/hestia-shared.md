@@ -849,7 +849,7 @@ safe address. That file is a Windows program: `SecureController.Say` takes the c
 
 **2027-01-01** (same dossier): `locales/<lang>/installer.tsv` also holds the texts of the page of the installation (`installer/page.html`), which reads it
 before anything else exists; the cards of the phone that says when its owner is at home have their Italian in `messages.json`.
-**2027-01-01** (dossier `docs/work/2027-01-01-a-build-for-every-change`): the note of the «Updates» page speaks of the other computers, without Docker and Ollama.
+**2027-01-01** (dossier `docs/work/2027-01-01-a-build-for-every-change`): the note of the «Updates» page speaks of the other computers, without Docker and Ollama. 2027-01-02: Italian texts of an update that is not ready or fails.
 
 **2027-01-01** (dossier `docs/work/2027-01-01-a-build-for-every-change`): messages say what happened without naming Docker or Ollama; the name of the program stays only where the owner chooses it.
 
