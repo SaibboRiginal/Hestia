@@ -646,3 +646,5 @@ The recap piece no longer lists what was skipped (only what a job of the assista
 `GET /api/agenda/day` gives plan items their `need_id`, so that the step of the module takes their hour on the path of the day.
 
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute»: agenda, planned things, routines and the owner's calendar.
+
+- **What is open, for the assistant** (2027-01-01): the pages tell the site the day or the appointment open (calendar) and the thing chosen (agenda) (`hxk-say about`, `host.here`), so the chat opened by the assistant's button has it attached.

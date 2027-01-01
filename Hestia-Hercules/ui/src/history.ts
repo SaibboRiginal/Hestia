@@ -136,6 +136,7 @@ export class HerculesSession extends LocalPage {
     this.host.toast(tr('Noted: {0}', FEEDBACK_TAGS[tag]), 'success');
   }
 
+  updated() { if (this.s?.name) this.host.here?.(this.s.name, { session_id: this.s.id }); }
   render() {
     const nr = this.notReady(); if (nr) return nr;
     const s = this.s;

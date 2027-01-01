@@ -313,7 +313,7 @@ export class CalliopeDocs extends HestiaElement {
         ${chosen && !this.icons ? this.preview(chosen) : nothing}</div>
       ${this.menu ? html`<div class="menu" popover="auto" role="menu" @toggle=${(e: any) => { if (e.newState === 'closed') this.menu = null; }} @contextmenu=${(e: Event) => e.preventDefault()}>${this.menuView()}</div>` : nothing}
       <dialog @close=${() => (this.open = null)} @click=${(e: Event) => { if (e.target === e.currentTarget) this.open = null; }}>${this.open ? this.viewer(this.open) : nothing}</dialog>
-      <hxk-say placeholder=${folder && here ? tr('Put the three quotes together in one sheet…') : tr('Write me a letter to cancel the gym…')} .hints=${{ ...(here ? { folder: here.path } : {}), ...(chosen ? { document: chosen.id, title: chosen.title } : {}) }}></hxk-say>
+      <hxk-say about=${chosen?.title || (folder ? here?.name : '') || ''} placeholder=${folder && here ? tr('Put the three quotes together in one sheet…') : tr('Write me a letter to cancel the gym…')} .hints=${{ ...(here ? { folder: here.path } : {}), ...(chosen ? { document: chosen.id, title: chosen.title } : {}) }}></hxk-say>
     </div>`;
   }
 }

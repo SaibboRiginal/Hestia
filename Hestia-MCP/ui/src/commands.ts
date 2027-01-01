@@ -111,6 +111,7 @@ export class McpCommands extends HestiaElement {
   updated(changed: Map<string, unknown>) {
     super.updated?.(changed);
     if (changed.has('ctx')) this.fromQuery();
+    if (changed.has('sel')) this.host?.here?.(this.sel?.title || this.sel?.command || '', this.sel ? { command: this.sel.command, service: this.sel.service } : {});
   }
 
   private groups() {

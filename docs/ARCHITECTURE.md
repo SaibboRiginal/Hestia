@@ -236,6 +236,8 @@ Telegram client: chat with Oracle and **every assistant function** (SPEC `docs/w
 
 ### Hestia-WebUI 🌐
 Web client (.NET 9 backend + Angular frontend, port 19015).
+- The assistant's button opens the chat with the page on screen attached (to take off): pages say what is open with the SDK
+  `host.here(about, hints)` or `hxk-say`, one way for all; the context of a turn goes to Oracle as client instructions.
 - Shell + own pages: Home, Chat (SignalR streaming of Oracle NDJSON), Settings, "Crea con Hestia" drawer. Everything
   else is a module plugin page: Agenda (Chronos, Google-like calendar; ICS feed stays a WebUI path), Sviluppo (Hephaestus), Notifiche (Hermes),
   Comandi & MCP + Accessi AI (Hestia-MCP), Documenti and Memoria (Oracle) and the core inside views; old routes redirect.

@@ -273,7 +273,7 @@ export class WardrobeOutfit extends WardrobeElement {
               : html`<hxk-button size="sm" variant="ghost" @click=${() => this.drop(false)}>${tr("f::Archive")}</hxk-button>`}
             <hxk-button size="sm" variant="danger" icon="trash" @click=${() => this.drop(true)}>${tr("Delete")}</hxk-button></div>
         </div></details>
-      <hxk-say placeholder=${tr('What if I change the shoes…')} .hints=${{ outfit_id: o.id, outfit: o.name }}></hxk-say>
+      <hxk-say about=${o.name} placeholder=${tr('What if I change the shoes…')} .hints=${{ outfit_id: o.id, outfit: o.name }}></hxk-say>
     </div>`;
   }
 }
