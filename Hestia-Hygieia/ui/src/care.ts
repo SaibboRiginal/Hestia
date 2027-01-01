@@ -34,6 +34,7 @@ export function lasting(p: any): { text: string; soon: boolean } {
   const e = p.finish_estimate, x = p.expires_in;
   if (p.status === 'finished') return { text: p.days_open ? tr('it lasted {0}', howLong(p.days_open)) : tr('finished'), soon: false };
   if (p.status === 'discarded') return { text: tr('thrown away'), soon: false };
+  if (p.status === 'returned') return { text: tr('returned'), soon: false };
   if (p.status === 'paused') return { text: tr('f::on pause'), soon: false };
   if (x !== null && x !== undefined && x < 0) return { text: tr('alt::expired {0} d ago', -x), soon: true };
   if (x !== null && x !== undefined && x <= 120 && (e?.days_left == null || x < e.days_left)) return { text: x > 45 ? tr('expires in {0}', monthName(p.expiry)) : expiresIn(x), soon: x <= 45 };

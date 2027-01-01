@@ -990,3 +990,5 @@ browser had saved is taken once.
   Without WebGL a plain background; with reduced motion nothing moves by itself.
 - The figure is the drawing of `tools/mascot_art/drawings/woman.webp` at twice the size, enlarged once with Real-ESRGAN (anime 6B);
   the site holds only the result, nothing is installed.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-day-food-training`): icon `pill` in both icon sets; the SDK has `bought()` (shops and price history).

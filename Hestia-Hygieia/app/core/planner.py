@@ -19,7 +19,7 @@ import calendar
 from datetime import date, datetime, timedelta
 from typing import Any, Callable
 
-from .catalog import CONFLICTS, families
+from .catalog import CONFLICTS, OVER, families
 from hestia_common.display import number
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -299,8 +299,8 @@ class Day:
             p = self.products.get(s.get("product_id") or "") or None
             ev = evaluated.get(s["id"]) or {"include": True, "state": "always", "reason": "", "goal": None}
             warnings = []
-            if p and p.get("status") in ("finished", "discarded"):
-                warnings.append(tr("{0} is finished", p.get('name')))
+            if p and p.get("status") in OVER:
+                warnings.append(tr("{0} is not here any more", p.get('name')) if p["status"] == "returned" else tr("{0} is finished", p.get('name')))
             if s.get("product_id") and not p:
                 warnings.append(tr("product not found"))
             if ev["include"] and not s.get("cadence"):

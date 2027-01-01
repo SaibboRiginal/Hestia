@@ -61,7 +61,7 @@ Types: `src/types.ts`. Context (`el.ctx`): module, surface, id, route/widget par
 (heading, subtitle, clickable, slot actions) · `hxk-stat` (.items KPI; a tile that counts things gets `list` — shown in a panel — or `open`) · `hxk-state` (loading|empty|error|offline,
 event retry) · `hxk-list` (.items, event item-click) · `hxk-chart` (line|bar|donut) · `hxk-field` (Themis types plus `password` and `email`,
 event change) · `hxk-limits` (how far a service may be used: .windows, event limit-change) · `hxk-chain` (the one editor of an ordered «provider + model» list: .steps, .providers, .choices
-{provider: options that fit}, .states, field model|voice; events steps-change, need-choices, retry) · `hxk-image-picker` (.host, photos) · `hxk-quicklog` (one-tap chips, Annulla, ⋯ other day, progress
+{provider: options that fit}, .states, field model|voice; events steps-change, need-choices, retry) · `hxk-image-picker` (.host, photos) · `bought(p)` (shops and price history of a thing bought, `hestia_common.prices`) · `hxk-quicklog` (one-tap chips, Annulla, ⋯ other day, progress
 hint) · `hxk-hero` (kicker, heading, sub, slot = buttons: the assistant's figure and what this page says) · `hxk-say`
 (placeholder, .hints: a box to write to the assistant about this page, last thing of the page; both need `talkStyles` in the
 element's styles) · `hxk-page-head` (the one page header: heading, sub = one line of context, default slot = the page's ONE primary

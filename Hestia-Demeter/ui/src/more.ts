@@ -1,15 +1,21 @@
-/** The other pages of the space: the supplements, the diet, how the owner is eating; and the widget of Home. */
+/** The other pages of the space: the diet, how the owner is eating; and the widget of Home. */
 import { HestiaElement, css, html, nothing, talkStyles, tr } from '@hestia/webui-sdk';
-import { TIMES, WEEK, call, dayName, foodSide, foodStyles, localDay, num } from './util';
+import { call, dayName, foodSide, foodStyles, localDay, num } from './util';
+
+const SUITS: [string, string, string, string][] = [['yes', tr('food::Fine'), 'check-circle', 'success'], ['careful', tr('With care'), 'alert', 'warning'], ['no', tr('food::Never'), 'x', 'danger']];
 
 export class DemeterDiet extends HestiaElement {
-  static properties = { ...HestiaElement.properties, d: { state: true } };
-  declare d: any;
-  static styles = [...HestiaElement.styles, talkStyles, foodStyles];
-  constructor() { super(); this.d = undefined; }
+  static properties = { ...HestiaElement.properties, d: { state: true }, food: { state: true } };
+  declare d: any; declare food: string;
+  static styles = [...HestiaElement.styles, talkStyles, foodStyles, css`.fl { display: grid; gap: 7px; } .fl b { display: flex; gap: 8px; align-items: center; } .chip hxk-icon { vertical-align: -2px; margin-left: 5px; }`];
+  constructor() { super(); this.d = undefined; this.food = ''; }
   connectedCallback() { super.connectedCallback(); foodSide(this.host, 'diet'); void this.load(); this.onHost('refresh', () => this.load()); }
-  private async load() { const r = await call(this.host, 'GET', '/diet'); this.d = r.ok ? { ...r.data, rules: (r.data.rules || []).join('\n') } : null; }
+  private async load() { const r = await call(this.host, 'GET', '/diet'); this.d = r.ok ? { ...r.data, rules: (r.data.rules || []).join('\n'), intolerances: (r.data.intolerances || []).join(', ') } : null; }
   private async save() { const r = await call(this.host, 'PUT', '/diet', this.d); if (r.ok) { this.host.toast(tr('Saved'), 'success'); void this.load(); } }
+  private suits(k: string) {
+    const x = this.food.trim(), foods = Object.fromEntries(SUITS.map(([j]) => [j, [...(this.d.foods?.[j] || []).filter((y: string) => y.toLowerCase() !== x.toLowerCase()), ...(j === k ? [x] : [])]]));
+    this.d = { ...this.d, foods }; this.food = '';
+  }
   render() {
     const d = this.d;
     if (d === undefined) return html`<div class="page"><hxk-state kind="loading"></hxk-state></div>`;
@@ -19,51 +25,15 @@ export class DemeterDiet extends HestiaElement {
       <hxk-hero kicker=${tr('Nutrition')} heading=${d.kcal ? tr('Your goal is {0} calories a day.', num(d.kcal)) : tr('How much would you like to eat?')} sub=${tr('I follow it when I count what is left and when I give you ideas.')}></hxk-hero>
       <div class="card form" style="max-width:720px"><div class="pair"><hxk-field label=${tr('Calories per day')} type="int" .value=${d.kcal ?? ''} @change=${set('kcal')}></hxk-field>
           <hxk-field label=${tr('Protein per day')} type="int" unit="g" .value=${d.protein ?? ''} @change=${set('protein')}></hxk-field></div>
+        <hxk-field label=${tr('The weight I want')} type="float" unit="kg" .value=${d.target_weight ?? ''} @change=${set('target_weight')}></hxk-field>
+        <hxk-field label=${tr('Intolerances and allergies')} placeholder=${tr('E.g. lactose, peanuts')} .value=${d.intolerances} @change=${set('intolerances')}></hxk-field>
+        <div class="fl"><hxk-field label=${tr('How a food suits you')} placeholder=${tr('Write a food, then choose')} .value=${this.food} @change=${(e: any) => (this.food = e.detail)}></hxk-field>
+          ${SUITS.map(([k, label, icon, tone]) => html`<div><button class="chip" ?disabled=${!this.food.trim()} @click=${() => this.suits(k)}><hxk-icon name=${icon} size="15" tone=${tone} style="margin:0 5px 0 0"></hxk-icon>${label}</button>
+            <span class="chips" style="display:inline-flex;margin-left:6px">${(d.foods?.[k] || []).map((x: string) => html`<button class="chip" title=${tr('Remove')} @click=${() => { this.d = { ...this.d, foods: { ...this.d.foods, [k]: this.d.foods[k].filter((y: string) => y !== x) } }; }}>${x}<hxk-icon name="x" size="12"></hxk-icon></button>`)}</span></div>`)}</div>
         <hxk-field label=${tr('Rules (one per line)')} type="textarea" placeholder=${tr('E.g. no sugar in the evening')} .value=${d.rules} @change=${set('rules')}></hxk-field>
         <hxk-field label=${tr('What you like and what you never want')} type="textarea" .value=${d.notes || ''} @change=${set('notes')}></hxk-field>
         <div><hxk-button variant="primary" @click=${() => this.save()}>${tr('Save')}</hxk-button></div></div>
       <hxk-say placeholder=${tr("I don't like fennel and I want to eat less meat…")} .hints=${{ page: 'food_diet' }}></hxk-say></div>`;
-  }
-}
-
-export class DemeterSupplements extends HestiaElement {
-  static properties = { ...HestiaElement.properties, items: { state: true }, draft: { state: true } };
-  declare items: any[] | null | undefined; declare draft: any;
-  static styles = [...HestiaElement.styles, talkStyles, foodStyles, css`.sp { display: flex; gap: 10px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; } .sp:last-child { border: 0; } .sp .w { flex: 1; min-width: 170px; } .sp small { display: block; color: var(--text-2); } .off .w { opacity: .55; }`];
-  constructor() { super(); this.items = undefined; this.draft = null; }
-  connectedCallback() { super.connectedCallback(); foodSide(this.host, 'supplements'); void this.load(); this.onHost('refresh', () => this.load()); }
-  private async load() { const r = await call(this.host, 'GET', '/supplements', undefined, { all: true }); this.items = r.ok ? r.data.items : null; }
-  private async save() {
-    const d = this.draft, r = d.id ? await call(this.host, 'PUT', `/supplements/${d.id}`, d) : await call(this.host, 'POST', '/supplements', d);
-    if (r.ok) { this.draft = null; this.host.toast(tr("Saved: it's in the week plan"), 'success'); void this.load(); }
-  }
-  private async erase(s: any) { if (await this.host.confirm(tr('Delete?'), s.name, { label: tr('Delete'), danger: true })) { await call(this.host, 'DELETE', `/supplements/${s.id}`); void this.load(); } }
-  private editor() {
-    const d = this.draft, set = (k: string, v: any) => { this.draft = { ...this.draft, [k]: v }; }, days: number[] = d.days || [];
-    return html`<hxk-dialog open heading=${d.id ? d.name : tr('New supplement')} @close=${() => (this.draft = null)}><div class="form">
-      <div class="pair"><hxk-field label=${tr('Name')} .value=${d.name || ''} @change=${(e: any) => set('name', e.detail)}></hxk-field>
-        <hxk-field label=${tr('Dose')} placeholder=${tr('E.g. 1 tablet')} .value=${d.dose || ''} @change=${(e: any) => set('dose', e.detail)}></hxk-field></div>
-      <div class="chips">${Object.entries(TIMES).map(([k, v]) => html`<button class="chip" aria-pressed=${(d.time_of_day || 'morning') === k} @click=${() => set('time_of_day', k)}>${v}</button>`)}</div>
-      <span class="small muted">${tr('Days (none = every day)')}</span>
-      <div class="chips">${WEEK.map((w, i) => html`<button class="chip" aria-pressed=${days.includes(i)} @click=${() => set('days', days.includes(i) ? days.filter(x => x !== i) : [...days, i])}>${w}</button>`)}</div>
-      <div class="chips"><button class="chip" aria-pressed=${!!d.training_days_only} @click=${() => set('training_days_only', !d.training_days_only)}>${tr('Only on workout days')}</button>
-        <button class="chip" aria-pressed=${!!d.with_food} @click=${() => set('with_food', !d.with_food)}>${tr('With food')}</button></div></div>
-      <div slot="footer" class="acts" style="margin:0">${d.id ? html`<hxk-button variant="ghost" @click=${() => { this.draft = null; void this.erase(d); }}>${tr('Delete')}</hxk-button>` : nothing}
-        <hxk-button variant="primary" ?disabled=${!d.name?.trim()} @click=${() => this.save()}>${tr('Save')}</hxk-button></div></hxk-dialog>`;
-  }
-  render() {
-    const all = this.items;
-    if (all === undefined) return html`<div class="page"><hxk-state kind="loading"></hxk-state></div>`;
-    if (all === null) return html`<div class="page"><hxk-state kind="offline" @retry=${() => this.load()}></hxk-state></div>`;
-    const on = all.filter(s => s.status === 'active').length;
-    return html`<div class="page">
-      <hxk-hero kicker=${tr('Supplements')} heading=${!on ? tr('You take no supplement now.') : on === 1 ? tr('You take one supplement.') : tr('You take {0} supplements.', on)} sub=${tr('Tell me what and when: I remind you at the right moment of the day.')}>
-        <hxk-button variant="primary" @click=${() => { this.draft = { time_of_day: 'morning', days: [] }; }}>${tr('Add')}</hxk-button></hxk-hero>
-      ${all.length ? html`<div class="card">${all.map(s => html`<div class="sp ${s.status === 'paused' ? 'off' : ''}"><div class="w"><b>${s.name}</b>
-          <small>${[s.dose, TIMES[s.time_of_day].toLowerCase(), s.days?.length ? s.days.map((i: number) => WEEK[i]).join(' ') : s.training_days_only ? '' : tr('every day'), s.training_days_only ? tr('on workout days') : '', s.with_food ? tr('with food') : '', s.status === 'paused' ? tr('paused') : ''].filter(Boolean).join(', ')}</small></div>
-          <hxk-button size="sm" @click=${() => { this.draft = { ...s }; }}>${tr('Change')}</hxk-button>
-          <hxk-button size="sm" variant="ghost" @click=${async () => { await call(this.host, 'PUT', `/supplements/${s.id}`, { status: s.status === 'paused' ? 'active' : 'paused' }); void this.load(); }}>${s.status === 'paused' ? tr('Resume') : tr('Pause')}</hxk-button></div>`)}</div>` : nothing}
-      <hxk-say placeholder=${tr('I take vitamin D every morning')} .hints=${{ page: 'food_supplements' }}></hxk-say>${this.draft ? this.editor() : nothing}</div>`;
   }
 }
 
@@ -106,7 +76,7 @@ export class DemeterWidget extends HestiaElement {
     const s = this.s;
     if (s === undefined) return html`<hxk-state kind="loading"></hxk-state>`;
     if (s === null) return html`<hxk-state kind="offline" @retry=${() => this.load()}></hxk-state>`;
-    const next = s.planned.find((p: any) => p.slot === s.slot && !p.out), todo = s.supplements.filter((x: any) => !x.taken).map((x: any) => x.name).join(', ');
+    const next = s.planned.find((p: any) => p.slot === s.slot && !p.out), todo = s.groups.filter((g: any) => !g.done).map((g: any) => g.title).join(', ');
     return html`<button @click=${() => this.host.navigate('today')}><b>${num(s.left === null ? s.kcal : Math.abs(s.left))} <small>${s.left === null ? tr('calories eaten') : s.left < 0 ? tr('calories over') : tr('calories left')}</small></b>
       ${s.kcal_target ? html`<span class="l"><i style="width:${Math.min(100, 100 * s.kcal / s.kcal_target)}%"></i></span>` : nothing}
       ${this.ctx?.size === 's' ? nothing : html`${next ? html`<span class="small">${next.text}</span>` : nothing}${todo ? html`<span class="small muted">${tr('To take: {0}', todo)}</span>` : nothing}`}</button>`;

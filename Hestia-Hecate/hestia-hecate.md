@@ -515,3 +515,5 @@ answer. Only positions leave the home, never a name; the caller asks only when t
   Google Cloud project has its button to the page that switches it on (`services_off`, read again by the card until it works).
 - Every refusal of the mail carries `problem` (`not_linked` · `scope` · `api_off` · `offline`) and `fix_url`.
 - Errors say their cause in words (`hestia_common.failures`), never «try again in a minute» (weather, Garmin).
+
+**2027-01-01** (dossier `docs/work/2027-01-01-day-food-training`): an activity of the watch also carries its highest heart rate (`max_hr`).
