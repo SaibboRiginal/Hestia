@@ -26,11 +26,10 @@ export class IrisEmail extends HestiaElement {
     .q { display: none; } @media (hover: hover) { .m:hover .q, .m:focus-within .q { display: flex; } .m:hover time { display: none; } }
     .pin .o, .slim .o { flex-wrap: wrap; column-gap: 8px; row-gap: 0; } .pin .o b { flex: 1 1 0; min-width: 0; } .pin .o .s { order: 3; flex: 1 0 100%; } .pin .o .s i { display: none; }
     .over { --bar-end: 34px; position: absolute; top: 12px; right: 16px; bottom: 16px; width: min(900px, 64%); z-index: 4; box-shadow: var(--shadow-3); background: linear-gradient(var(--surface), var(--surface)), var(--bg); animation: in .18s var(--ease, ease-out); } .over.wide { width: calc(100% - 32px); }
-    @keyframes in { from { transform: translateX(30px); opacity: 0; } } @keyframes up { from { transform: translateY(100%); } }
-    dialog { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: linear-gradient(var(--surface), var(--surface)), var(--bg); } dialog[open] { display: flex; flex-direction: column; animation: up .24s var(--ease, ease-out); } dialog::backdrop { background: none; }
+    @keyframes in { from { transform: translateX(30px); opacity: 0; } }
     iris-mail { flex: 1; min-height: 0; }
     @media (max-width: 860px) { .o { flex-wrap: wrap; column-gap: 8px; row-gap: 0; } .o b { flex: 1 1 0; min-width: 0; } .o .s { order: 3; flex: 1 0 100%; } .o .s i { display: none; } .m { padding: 0 8px 0 6px; } .tb .desk { display: none; } }
-    @media (prefers-reduced-motion: reduce) { .over, dialog[open] { animation: none; } }`];
+    @media (prefers-reduced-motion: reduce) {   .over { animation: none; } }`];
   constructor() { super(); this.d = undefined; this.items = undefined; this.problem = ''; this.fix = ''; this.group = ''; this.picked = new Set(); this.q = ''; this.limit = 50; this.more = false; this.busy = false; this.pinned = false; this.wide = false; this.writing = false; }
   private get box() { const id = this.ctx?.id || ''; return id in TITLES ? id : 'email'; }
   private get open() { return String(this.ctx?.query?.id ?? ''); }
@@ -46,7 +45,7 @@ export class IrisEmail extends HestiaElement {
     const old = ch.get('ctx') as this['ctx'] | undefined;
     if (old && old.id !== this.ctx?.id) { this.items = undefined; this.group = ''; this.picked = new Set(); this.q = ''; this.limit = 50; mailSide(this.host, this.box); void this.load(); }
   }
-  updated() { const d = this.renderRoot.querySelector('dialog'); if (d && !d.open) d.showModal(); }
+  updated() { const m = this.items?.find(x => x.id === this.open); this.host.here?.(m?.subject || '', m ? { email_id: m.id, from: m.who, subject: m.subject } : { page: this.box === 'email' ? 'email' : `emails: ${this.box}` }); }
 
   private async load() {
     const turn = ++this.turn, box = this.box;
@@ -132,7 +131,7 @@ export class IrisEmail extends HestiaElement {
     const id = this.open;
     if (!id) return this.pinned && !phone ? html`<div class="pane mail" data-perch="read"><hxk-empty icon="mail" heading=${tr('Choose an email')}>${tr('It opens here and stays beside the list.')}</hxk-empty></div>` : nothing;
     const mail = html`<iris-mail .host=${this.host} .ctx=${this.ctx} mail=${id} box=${this.box} ?pinned=${this.pinned} ?wide=${this.wide} @close=${() => this.show('')} @pin=${() => this.pin()} @wide=${() => (this.wide = !this.wide)} @changed=${(e: CustomEvent) => this.did(e.detail)}></iris-mail>`;
-    return phone ? html`<dialog aria-label=${tr('The email')} @cancel=${(e: Event) => { e.preventDefault(); this.show(''); }}>${mail}</dialog>`
+    return phone ? html`<hxk-dialog open size="screen" heading=${tr('The email')} @close=${(e: Event) => { e.stopPropagation(); this.show(''); }}>${mail}</hxk-dialog>`
       : html`<section class="pane mail ${this.pinned ? '' : `over ${this.wide ? 'wide' : ''}`}" data-perch="read" aria-label=${tr('The email')}>${mail}</section>`;
   }
   render() {

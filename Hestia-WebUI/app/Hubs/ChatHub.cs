@@ -169,17 +169,23 @@ public class ChatHub : Hub
         };
 
         var pageContext = message.Context?.Trim() ?? "";
-        if (pageContext.Length == 0)
+        // The conversation of the Chat page, written there or in the small chat (which comes with the page attached); the
+        // create panel and the chat inside a page have their own.
+        if (pageContext.Length == 0 || sessionId == _sessionManager.GetSession())
         {
-            _sessionManager.SetLastMessage(userMessage);   // "Regenerate" belongs to the Chat page only
+            _sessionManager.SetLastMessage(userMessage);
             _sessionManager.SelectSession(sessionId);
         }
         var clientInstructions = _sessionManager.BuildClientInstructions();
         if (pageContext.Length > 0)
         {
-            // "Create with the assistant": the user opened the assistant from a page; act on it with tools.
             if (pageContext.Length > 2000) pageContext = pageContext[..2000];
-            clientInstructions += "\nCreate panel. Page context: " + pageContext +
+            // Asked from a page: what is open there comes attached. Otherwise "Create with the assistant".
+            if (pageContext.Contains("intent=ask"))
+                clientInstructions += "\nThe owner is looking at this page now: " + pageContext +
+                    "\n«This», «here», «it» mean what is open there: read it with the tools before answering about it." +
+                    "\nA message about something else: answer it, ignore the page.";
+            else clientInstructions += "\nCreate panel. Page context: " + pageContext +
                 "\nAct with tools (agenda_assistant_*, commands). Confirm briefly what you created/changed." +
                 "\nIf no tool can do it: propose a development (forge_develop) and ask to confirm.";
             _logger.LogInformation("event=assistant_drawer_turn connection={Conn} context_len={Len}",

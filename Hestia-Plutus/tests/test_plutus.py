@@ -553,7 +553,7 @@ def test_recap_spent_today_by_category_and_budget(pl):
     pl.set_budget("total", "500")
     today = pl.today()
     facts = pl.recap(today, today + timedelta(days=1))
-    assert facts["done"][0]["text"].startswith("Spesi 42,50 ")
+    assert facts["done"][0]["text"].startswith("Oggi spesi 42,50 ")
     assert "Spesa" in facts["done"][0]["text"] and "su 500" in facts["note"]
 
 
@@ -784,6 +784,14 @@ def test_a_monthly_payment_comes_back_on_the_same_day(pl):
     from app.core.service import _next
     assert _next(date(2026, 1, 31), "monthly") == date(2026, 2, 28) and _next(date(2026, 2, 1), "monthly") == date(2026, 3, 1)
     assert _next(date(2028, 2, 29), "yearly") == date(2029, 2, 28)
+
+
+def test_the_line_of_the_expenses_says_which_day_it_is_about(pl):
+    today, before = pl.today(), pl.today() - timedelta(days=1)
+    for d in (today, before):
+        pl.add_tx({"amount": 80, "merchant": "Bar", "date": d.isoformat()})
+    now, past = (pl.recap(d, d + timedelta(days=1))["done"][0]["text"] for d in (today, before))
+    assert now != past and "80" in now and "80" in past
 
 
 # ── 2026-12-24-nothing-lost: other currencies apart, the balance column of a statement ──

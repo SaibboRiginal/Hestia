@@ -132,7 +132,7 @@ export class NotesPageComponent {}
 - **Destructive actions**: `DialogService.confirm(..., danger=true)` and, when possible, a toast with "Annulla".
 - **Loading**: `<hx-spinner>` inline; never block the whole page.
 - **Keyboard**: page-level shortcuts via `@HostListener('document:keydown')`, ignore when focus is in inputs.
-  Global: **Ctrl/⌘+J** = "Crea con Hestia" (shell).
+  Global: **Ctrl/⌘+J** = the small chat, with this page attached (shell).
 - **"Crea con Hestia" entry point**: any page that creates or changes things offers a ghost button with the
   `sparkle` icon (accent color) labelled *Chiedi a Hestia* / *Crea con Hestia…* that calls
   `AssistantService.open({page, intent, label, hints, suggestions, prompt})`. `label` is the chip the user sees
@@ -154,13 +154,16 @@ export class NotesPageComponent {}
   back; no tab strips. `inside` = the label of the top page in that list. A `detail` page is reached from its parent only.
 - **Her balloon** goes under the figure when she stands at the top of the page (`.high`), or it would cover the sentence.
 - **Limits of a service** (models, listening, voice): always the SDK `<hxk-limits>`; a service that has finished its day is grey, never a warning.
-- **One window**: `<hxk-dialog ?open heading @close>` (buttons in the slot «footer»), whole screen on the phone. No module draws its own.
+- **One window**: `<hxk-dialog ?open heading @close>` (buttons in the slot «footer»), on the phone it comes up from below, covers the whole screen and closes with a pull down or Back (an area with its own drag says `data-drag`). No module draws its own.
 - **She speaks first**: a page of a space opens with `<hxk-hero kicker heading sub>` (the assistant's figure and a sentence that
   says what you are looking at, buttons in the slot) and ends with `<hxk-say placeholder>` (write to her about this page).
 - **Two good views are two modes** of one page (a switch, last one remembered), not two pages.
 - **Writing to her**: always `<hx-write-bar>` (`features/chat/write-bar.component.ts`), on every page; never another box. No
   instruction line under it; the hints live in the placeholder and the tooltips. Mic (tap dictates, hold = voice message) and
   «Talk» sit together in the box. What she found or made is a button with preview under the answer (`hx-answer-things`).
+- **The page attached** (2027-01-01): the assistant's button opens the chat with the page on screen attached (`<hx-page-chip>`), and its
+  X takes it off. A page never gets a «Let's talk about it» button of its own for this: it says what is open on it, with
+  `<hxk-say .hints about=${name}>` or, without a box, `this.host.here?.(name, hints)` in `updated()`. `about` = the name the owner reads.
 - **Voice**: soft light in gradients, never bars or thin lines; the figure only when her character is on the site.
 - **Random ids**: `uid()` from `core/uid.ts` (`crypto.randomUUID` is missing on plain-http LAN addresses).
 
@@ -216,7 +219,7 @@ Module UI is **not** written in this Angular app. A module ships Web Components 
   page-head, empty, list, chart, field, image-picker, quicklog). It reads the same CSS tokens, so plugins follow the theme. `hx-*` stays
   the Angular kit.
 - A chat about the thing on the page: `host.chat?.(element, { session, hints, placeholder, answered })` mounts the site's chat in
-  the slot `chat` and returns how to close it; never write a second chat or write box. While it is open, `AssistantService.here()` says what the page
+  the slot `chat` and returns how to close it; never write a second chat or write box. While it is open, `PluginsService.here` (see «The page attached») says what the page
   is about (label, hints, its conversation): the assistant's button starts from there. `hints.title` is the name shown.
 - Call only your module: `this.host.api('GET', '/api/ui/...')`. Navigate with `host.navigate(page, params)`;
   feedback with `host.toast`, `host.confirm`; keep offline data in `host.store(name)`; react to `host.on('refresh'|'online'|…)`.

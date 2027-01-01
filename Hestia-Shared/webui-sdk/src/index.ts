@@ -18,7 +18,7 @@ export { HestiaElement, definePlugin, fillPath, plural } from './base';
 export { HxkIcon, HxkButton, HxkBadge, HxkCard, HxkStat, HxkState, HxkList } from './kit/basics';
 export { HxkPageHead, HxkEmpty, HxkHero, HxkSay, askEvent } from './kit/page';
 export { HxkDialog } from './kit/dialog';
-export { HxkMail, HxkPath } from './kit/mail';
+export { HxkMail, HxkPath, fromMail } from './kit/mail';
 export type { MailLook, Step } from './kit/mail';
 export { HxkChart } from './kit/chart';
 export type { ChartSeries } from './kit/chart';

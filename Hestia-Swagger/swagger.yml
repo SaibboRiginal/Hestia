@@ -11005,9 +11005,11 @@ paths:
   /api/hercules/next:
     get:
       tags: [Hercules]
-      summary: "Next workout (plan override → program → least recent favourite) with estimated minutes"
+      summary: "Next workout (plan override → program → advice from the last days: reason, rest_day, choices[{id,name,why,ok}]) with estimated minutes"
       servers:
         - url: http://localhost:19019
+      parameters:
+        - {name: wish, in: query, schema: {type: string}, description: "Muscles he wants today («legs»): the advice alone answers"}
       responses:
         "200": {description: OK}
 
@@ -11728,14 +11730,59 @@ paths:
   /api/wardrobe/pieces:
     get:
       tags: [Wardrobe]
-      summary: "Pieces with filters kind (comma list), category, status, season, style, occasion, color, q, favorite, not_worn_days, sort recent|name|worn|least_worn|last_worn"
+      summary: "Pieces with filters kind (comma list), category, status (also `to_wash`), season, style, occasion, color, q, favorite, not_worn_days, sort recent|name|worn|least_worn|last_worn"
       servers:
         - url: http://localhost:19017
       responses:
         "200": {description: OK}
     post:
       tags: [Wardrobe]
-      summary: "Create a piece (only name and category required); optional photo {name, mime, data_b64} becomes the cover"
+      summary: "Create a piece (only name and category required; also brand, materials [{name, percent}], measures [{name, cm}], replaces, purchase {price, date, store, link, returned_at}); optional photo {name, mime, data_b64} becomes the cover"
+      servers:
+        - url: http://localhost:19017
+      responses:
+        "200": {description: OK}
+
+  /api/wardrobe/from-link:
+    post:
+      tags: [Wardrobe]
+      summary: "{link} of a shop page → {ok, link, fields, price, pictures, message, later?} for the form of a new item; saves nothing"
+      servers:
+        - url: http://localhost:19017
+      responses:
+        "200": {description: OK}
+
+  /api/wardrobe/links:
+    get:
+      tags: [Wardrobe]
+      summary: "State of «Read the shop pages» and how many pages wait (waiting)"
+      servers:
+        - url: http://localhost:19017
+      responses:
+        "200": {description: OK}
+
+  /api/wardrobe/links/read:
+    post:
+      tags: [Wardrobe]
+      summary: "Reads the shop pages not read yet, behind (agenda job wardrobe.links) → {started, waiting}"
+      servers:
+        - url: http://localhost:19017
+      responses:
+        "200": {description: OK}
+
+  /api/wardrobe/pieces/{id}/read-link:
+    post:
+      tags: [Wardrobe]
+      summary: "Reads the shop page of an item ({link?} = a new one) and fills only what is empty"
+      servers:
+        - url: http://localhost:19017
+      responses:
+        "200": {description: OK}
+
+  /api/wardrobe/pieces/washed:
+    post:
+      tags: [Wardrobe]
+      summary: "{ids} are clean again, from now (out of the laundry too); the answer carries `undo`, and {undo} sent back takes it back"
       servers:
         - url: http://localhost:19017
       responses:
@@ -11753,7 +11800,7 @@ paths:
   /api/wardrobe/pieces/{id}:
     get:
       tags: [Wardrobe]
-      summary: "Piece with usage (wear_count, last_worn, cost_per_wear), outfits and marks"
+      summary: "Piece with usage (wear_count, last_worn, cost_per_wear), wash {state, uses, limit}, outfits (`instead_of` = it goes there in the place of another), twins (same model in another colour, with outfits) and marks"
       servers:
         - url: http://localhost:19017
       responses:
@@ -11855,6 +11902,15 @@ paths:
     delete:
       tags: [Wardrobe]
       summary: "Archive (default) or delete with hard=true"
+      servers:
+        - url: http://localhost:19017
+      responses:
+        "200": {description: OK}
+
+  /api/wardrobe/outfits/{id}/alternatives:
+    post:
+      tags: [Wardrobe]
+      summary: "{for, piece_id, remove?}: an item that can take the place of item `for` in this outfit"
       servers:
         - url: http://localhost:19017
       responses:
@@ -17191,6 +17247,18 @@ paths:
             schema: {type: object}
       responses:
         "200": {description: OK}
+
+  /api/food/meals/{mid}/normal:
+    post:
+      tags: [Demeter]
+      summary: "Accept the usual values of a meal whose written calories look odd (its hint)"
+      servers:
+        - url: http://localhost:19026
+      parameters:
+        - {name: mid, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "The meal"}
+        "404": {description: Unknown meal}
 
   /api/food/meals/{mid}:
     put:

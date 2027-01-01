@@ -231,5 +231,9 @@ The recap no longer says what was not done or skipped.
 
 **2027-01-01** (dossier `docs/work/2027-01-01-usable-chat`): what the module answers in chat says the page of the site where it lives (`display` `open`), opened by the button under the answer.
 
+- **What is open, for the assistant** (2027-01-01): the pages tell the site the product or the routine open (`hxk-say about`, `host.here`), so the chat opened by the assistant's button has it attached.
+
 **2027-01-01** (dossier `docs/work/2027-01-01-day-food-training`): a product keeps every price (`prices`), more shops (`links`), its `role` (`main` / `spare`: the spare one is never
 taken before the main one) and the state `returned`, which like `finished` stays in the history.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-day-food-training`): the evening face step has a rank of +200 minutes in its part of the day, so it comes after dinner on the path.

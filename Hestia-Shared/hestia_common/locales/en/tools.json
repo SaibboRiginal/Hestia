@@ -520,7 +520,7 @@
   "summary": "Logs sets in the current workout from text: 'bench 80x8, 80x8, 77.5x7; pull-ups 8, 7, 6'."
  },
  "fitness_next_workout": {
-  "summary": "The next workout with exercises, suggested weights and the reason."
+  "summary": "What to train next: the plan, or advice from the last days (reason, rest or go, other workouts). `wish` = muscles he wants."
  },
  "fitness_plan_activity": {
   "summary": "Outdoor activity intention: kind run|bike|walk|swim|other, times, place, minutes, week."
@@ -1193,6 +1193,9 @@
  },
  "wardrobe_summary": {
   "summary": "Wardrobe at a glance: how many items/outfits, style, in the laundry, forgotten, last outfit worn, goal."
+ },
+ "wardrobe_washed": {
+  "summary": "Marks one or more items as washed, or everything that is to wash."
  },
  "wardrobe_update": {
   "summary": "Changes an item: status, favorite, location or other fields in changes."

@@ -517,7 +517,7 @@
   "summary": "Registra serie nell'allenamento in corso dal testo: 'panca 80x8, 80x8, 77.5x7; trazioni 8, 7, 6'."
  },
  "fitness_next_workout": {
-  "summary": "Il prossimo allenamento con esercizi e pesi suggeriti e il motivo."
+  "summary": "Cosa allenare: la scheda prevista, oppure un consiglio dagli ultimi giorni, con il motivo."
  },
  "fitness_plan_activity": {
   "summary": "Programma un'attività all'aperto: trovo i momenti migliori della settimana."
@@ -1190,6 +1190,9 @@
  },
  "wardrobe_summary": {
   "summary": "Guardaroba a colpo d'occhio: quanti capi/outfit, stile, in lavanderia, dimenticati, ultimo outfit indossato, obiettivo."
+ },
+ "wardrobe_washed": {
+  "summary": "Segna come lavati uno o più capi, oppure tutti quelli da lavare"
  },
  "wardrobe_update": {
   "summary": "Modifica un capo: status, favorite, location o altri campi in changes."

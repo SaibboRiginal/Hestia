@@ -1961,6 +1961,151 @@
   "connect",
   "get me connected"
  ],
+ "wardrobe.material.cotton": [
+  "cotton"
+ ],
+ "wardrobe.material.merino": [
+  "merino wool",
+  "merino"
+ ],
+ "wardrobe.material.wool": [
+  "wool",
+  "virgin wool"
+ ],
+ "wardrobe.material.cashmere": [
+  "cashmere"
+ ],
+ "wardrobe.material.linen": [
+  "linen",
+  "flax"
+ ],
+ "wardrobe.material.silk": [
+  "silk"
+ ],
+ "wardrobe.material.hemp": [
+  "hemp"
+ ],
+ "wardrobe.material.viscose": [
+  "viscose",
+  "rayon"
+ ],
+ "wardrobe.material.lyocell": [
+  "lyocell",
+  "tencel"
+ ],
+ "wardrobe.material.modal": [
+  "modal"
+ ],
+ "wardrobe.material.cupro": [
+  "cupro"
+ ],
+ "wardrobe.material.polyester": [
+  "polyester"
+ ],
+ "wardrobe.material.polyamide": [
+  "polyamide",
+  "nylon"
+ ],
+ "wardrobe.material.elastane": [
+  "elastane",
+  "spandex",
+  "lycra"
+ ],
+ "wardrobe.material.acrylic": [
+  "acrylic"
+ ],
+ "wardrobe.material.acetate": [
+  "acetate",
+  "triacetate"
+ ],
+ "wardrobe.material.polyurethane": [
+  "polyurethane"
+ ],
+ "wardrobe.material.mohair": [
+  "mohair"
+ ],
+ "wardrobe.material.alpaca": [
+  "alpaca"
+ ],
+ "wardrobe.material.leather": [
+  "leather"
+ ],
+ "wardrobe.material.suede": [
+  "suede"
+ ],
+ "wardrobe.material.rubber": [
+  "rubber"
+ ],
+ "wardrobe.material.down": [
+  "down"
+ ],
+ "wardrobe.care.wash": [
+  "wash at",
+  "machine wash",
+  "max",
+  "washable at"
+ ],
+ "wardrobe.care.hand": [
+  "hand wash"
+ ],
+ "wardrobe.care.dry": [
+  "dry clean only",
+  "dry clean"
+ ],
+ "wardrobe.care.tumble": [
+  "do not tumble dry"
+ ],
+ "wardrobe.also.tshirt": [
+  "tee"
+ ],
+ "wardrobe.also.longsleeve": [
+  "long sleeve"
+ ],
+ "wardrobe.also.sweater": [
+  "pullover",
+  "jumper",
+  "turtleneck"
+ ],
+ "wardrobe.also.hoodie": [
+  "sweatshirt"
+ ],
+ "wardrobe.also.trousers": [
+  "pants"
+ ],
+ "wardrobe.also.shorts": [
+  "bermuda"
+ ],
+ "wardrobe.also.swimwear": [
+  "swim shorts",
+  "swimsuit"
+ ],
+ "wardrobe.also.puffer": [
+  "down jacket"
+ ],
+ "wardrobe.also.raincoat": [
+  "trench coat"
+ ],
+ "wardrobe.also.jacket": [
+  "bomber"
+ ],
+ "wardrobe.also.blazer": [
+  "suit jacket"
+ ],
+ "wardrobe.also.vest": [
+  "gilet"
+ ],
+ "wardrobe.also.sneakers": [
+  "sneaker"
+ ],
+ "wardrobe.also.boots": [
+  "ankle boots"
+ ],
+ "wardrobe.also.beanie": [
+  "knitted cap"
+ ],
+ "wardrobe.also.belt": [
+  "belt"
+ ],
  "scout.kind.rental": [
   "for rent",
   "to rent",
@@ -1995,6 +2140,16 @@
  ],
  "scout.label.to_renovate": [
   "to renovate"
+ ],
+ "wardrobe.care.degrees": [
+  "degrees"
+ ],
+ "wardrobe.care.not": [
+  "do not",
+  "don't",
+  "not",
+  "never",
+  "no"
  ],
  "plutus.paypal.not_item": [
   "postage",

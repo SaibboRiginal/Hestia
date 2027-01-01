@@ -233,7 +233,7 @@ export class ScoutListings extends HestiaElement {
         <select aria-label=${tr('Sort')} @change=${(e: any) => { this.sort = e.target.value; void this.host.config.set('sort', this.sort); void this.load(); }}>${SORTS.map(([v, l]) => html`<option value=${v} ?selected=${v === this.sort}>${l}</option>`)}</select>` : nothing}
         ${hidden ? html`<hxk-button class="away" size="sm" variant="ghost" icon="eye-off" @click=${() => this.host.navigate('houses', { flag: 'discarded' })}>${tr('Hidden houses ({0})', hidden)}</hxk-button>` : nothing}</div>` : nothing}
       ${this.body()}
-      <hxk-say placeholder=${tr('Show me only the ones with a garage…')} .hints=${{ page: 'houses', ...(this.flag ? { list: this.flag } : {}), ...(this.picked && this.map ? { house: this.items.find(l => l.id === this.picked)?.url ?? '' } : {}) }}></hxk-say>
+      <hxk-say about=${this.picked && this.map ? this.items.find(l => l.id === this.picked)?.title ?? '' : ''} placeholder=${tr('Show me only the ones with a garage…')} .hints=${{ page: 'houses', ...(this.flag ? { list: this.flag } : {}), ...(this.picked && this.map ? { house: this.items.find(l => l.id === this.picked)?.url ?? '' } : {}) }}></hxk-say>
       <scout-pins .host=${this.host} .pins=${this.o.places ?? []} .icons=${this.o.pin_icons ?? []} .open=${this.pinning} .spot=${this.spot} @close=${() => (this.pinning = false)}
         @touch-map=${() => { this.pinning = false; this.placing = true; }} @saved=${(e: CustomEvent<Pin[]>) => { this.o = { ...this.o!, places: e.detail }; }}></scout-pins>
       <scout-wish .host=${this.host} .wish=${this.o.wish} .open=${this.wishing} @close=${() => (this.wishing = false)}

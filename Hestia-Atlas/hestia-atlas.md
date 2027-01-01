@@ -44,9 +44,14 @@ Port **19030** (`FETCH_PORT`; `SERVICE_BASE_URL` must name the same one). Only `
   "timeout_seconds": 30,
   "wait_ms": 3000,
   "strategy": "edge_cdp",
-  "cdp_endpoint": null
+  "cdp_endpoint": null,
+  "pictures": 0
 }
 ```
+
+`pictures` (0-4): how many of the pictures the page declares as its own (product, article) come back as bytes,
+`pictures: [{url, mime, data_b64}]`, taken by the same browser; only from public addresses, also through redirects. Who reads the page
+with `hestia_common.product_page` (name, brand, price, materials of a shop page) does not open the shop a second time.
 
 Response body:
 

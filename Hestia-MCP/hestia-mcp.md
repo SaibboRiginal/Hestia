@@ -203,3 +203,5 @@ The token just created is wrapped inside its card on the phone; its title is in 
 **Port** (2026-12-24): published on `127.0.0.1` only. It answers to Hestia's containers and to the computer where it runs, never to the home network (`docs/ARCHITECTURE.md`, «Ports»).
 
 **2027-01-01** (dossier `docs/work/2027-01-01-usable-chat`): a caller of home that asks for it (`_meta` `hestia.display`) gets the `display` block of a tool apart from the data, in the answer's `_meta`: Oracle uses it for the steps and for the button under the answer. External AIs never get it.
+
+- **What is open, for the assistant** (2027-01-01): the pages tell the site the command chosen (`hxk-say about`, `host.here`), so the chat opened by the assistant's button has it attached.

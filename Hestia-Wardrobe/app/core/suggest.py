@@ -10,7 +10,7 @@ import itertools
 from datetime import date, timedelta
 from typing import Any
 
-from .domain import NEUTRAL_COLORS, SEASONS, SLOT_ORDER
+from .domain import NEUTRAL_COLORS, SEASONS, SLOT_ORDER, called
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 OCCASION_FORMALITY = {"work": (3, 4), "office": (3, 4), "business": (4, 5), "ceremony": (4, 5), "evening": (3, 4),
@@ -37,10 +37,11 @@ class Suggester:
     """Built per request from the current wardrobe (mirror) and the "Worn" marks."""
 
     def __init__(self, pieces: list[dict], outfits: list[dict], wears: list[dict], *, today: date,
-                 forgotten_days: int = 180):
+                 forgotten_days: int = 180, to_wash: set[str] | None = None):
         self.today = today
         self.pieces = {p["id"]: p for p in pieces}
         self.outfits = outfits
+        self.to_wash = to_wash or set()                # worn to their limit: last, but never hidden
         self.last_worn: dict[str, str] = {}
         self.outfit_last: dict[str, str] = {}
         for w in wears:
@@ -128,11 +129,15 @@ class Suggester:
         # recency, rotation, favourites
         recent = [p for p in ps if (d := self._days_since(p["id"])) is not None and d < recent_days and p.get("kind") != "accessory"]
         score -= 9 * len(recent)
+        dirty = [p for p in ps if p["id"] in self.to_wash]
+        score -= 20 * len(dirty)
         forgotten = [p for p in ps if self.last_worn.get(p["id"], "") < self.forgotten_before and p.get("kind") != "accessory"
                      and self.last_worn.get(p["id"])]
         if forgotten:
             score += 4 * len(forgotten)
-            reasons.append(tr("brings back {0}", forgotten[0]['name']))
+            reasons.append(tr("brings back {0}", called(forgotten[0])))
+        if dirty:
+            reasons.insert(0, tr("{0} is to wash", called(dirty[0])))
         if saved:
             if saved.get("favorite"):
                 score += 8
@@ -204,6 +209,7 @@ class Suggester:
                     r -= 0 if lo <= f <= hi else min(abs(f - lo), abs(f - hi))
                 d = self._days_since(p["id"])
                 r -= 2 if d is not None and d < kw["recent_days"] else 0
+                r -= 4 if p["id"] in self.to_wash else 0
                 return r + (0.5 if p.get("favorite") else 0)
             return sorted(items, key=rank, reverse=True)[:n]
 
@@ -228,11 +234,12 @@ class Suggester:
                     seen.add(key)
                     slots = sorted(({"slot": s, "piece_id": p["id"]} for s, p in combo), key=lambda x: SLOT_ORDER.index(x["slot"]))
                     sc, why = self.score(slots, **kw)
-                    out.append({"outfit_id": None, "name": " + ".join(p["name"] for _, p in combo[:3]), "slots": slots,
+                    out.append({"outfit_id": None, "name": " + ".join(called(p) for _, p in combo[:3]), "slots": slots,
                                 "score": sc, "reasons": why, "saved": False})
         return out
 
     def _view(self, c: dict) -> dict[str, Any]:
         return {**c, "pieces": [{"slot": s["slot"], "id": s["piece_id"], "name": self.pieces[s["piece_id"]]["name"],
+                                 "brand": self.pieces[s["piece_id"]].get("brand") or "", "to_wash": s["piece_id"] in self.to_wash,
                                  "photo": (self.pieces[s["piece_id"]].get("photos") or [None])[0],
                                  "colors": self.pieces[s["piece_id"]].get("colors") or []} for s in c["slots"]]}

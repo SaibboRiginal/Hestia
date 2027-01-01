@@ -602,6 +602,7 @@ modules by it). A failure, or a finished download over 200 MB, goes to Notifiche
 
 ## Wave 1 helpers (dossier `docs/work/2026-10-24-whole-cindy-brainstorm`)
 - `hestia_common.file_kinds`: `mime_of(name, declared)` = the type to treat a file as (the extension decides when the declared one says too little), `readable(mime)` = the assistant can read it. One list for chat, Documents page and Telegram.
+- `hestia_common.product_page`: `read(html, url)` = what the page of a shop declares (name, brand, colour, material, price, pictures, visible text), `is_public(url)` = an address of the internet, never of the home network. Used by Atlas and Wardrobe.
 - `hestia_common.prices`: what a thing cost over time (`clean_prices`, `add_price`: it grows only when price or shop change) and where it is sold (`clean_links`,
   `is_link`), the same rows in every module that keeps things bought; the pages draw them with `bought()` of the SDK.
 - `hestia_common.typed_numbers.typed_number(text)`: a number as a person writes it («82,5», «350.000 €», «1.250,50») → float, `None`
@@ -712,7 +713,7 @@ The names of the ready-made characters are in `locales/it/messages.json` (woman 
 ### One menu, pages that speak (2026-12-22, dossier `docs/work/2026-12-22-pages-redesign`)
 
 `plugin_client.page(..., inside="")`: the page's label in the side bar of its own space. SDK: `hxk-hero`, `hxk-say`, `talkStyles`, `host.side(sections)` (entries of
-the page in the side bar; an entry may be a tick with `checked`, `color`, `run`, a section a small `month`), `host.say`, `host.seat`, `host.box`. `i18n.localize` never translates `brand` and `store`. Token `--surface-float`: opaque surface for what floats. `recap.item(why=, page=)`: the reason and the page of what the assistant did, for its diary. A seat's `data-zoom` makes the figure bigger.
+the page in the side bar; an entry may be a tick with `checked`, `color`, `run`, a section a small `month`), `host.say`, `host.seat`, `host.box`, `host.here(about, hints)` (what is open on the page: attached to the chat opened there; `hxk-say` says it by itself). `i18n.localize` never translates `brand` and `store`. Token `--surface-float`: opaque surface for what floats. `recap.item(why=, page=)`: the reason and the page of what the assistant did, for its diary. A seat's `data-zoom` makes the figure bigger.
 
 `SettingsClient.first_load` is True while `on_change` tells the values read at start, not a change of the owner. SDK: `<hxk-dialog ?open heading @close>` with the slot «footer» is the one window over a page (Chronos' `chronos-dialog` is the same element).
 
@@ -827,6 +828,8 @@ And of `fitness_fix_set` (correct a set).
 **2027-01-01** (dossier `docs/work/2027-01-01-usable-chat`): `display.page(page_id, params, module)` + `open=` on `display()` and `item()`: the page of the site where a thing lives, opened by the button under an answer of the chat; `item(image=)` its picture. `mcp_client.call(..., with_display=True)` keeps the block for a caller that shows it to a person. Icons `sidebar-right`, `image`, `keyboard` in the SDK.
 
 **2027-01-01** (dossier `docs/work/2027-01-01-what-i-am-doing`): SDK: `<hxk-doing base job .live>` draws what was asked and answered in one background job, with the three levels of detail of the chat; the controller `DoingNow` reads what runs now. Used by the page «What I am doing» and by the Diary. Italian texts of both.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-day-food-training`): `day_steps`: `rank` = minutes after the start of the part of the day, so a step without an hour has its place among those with one. SDK icons `pizza`, `fish`, `meat`, `sandwich`, `egg`, `cake`, `glass` for the dishes.
 
 **2027-01-01 (short names of the exercises)**: `locales/*/words.json`, `hercules.exercise.<slug>`, has the names people use
 alone («bench», «row», «curl», «rematore»), each on one exercise only.

@@ -114,6 +114,8 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
   - *Home* (`features/today/home-view`): the assistant with her sentence and the big button «What do I do today?», then the living cards and
     the small icons of the other pages. A card = `page(tile={source, rank})` of a module (`hestia_common.tiles`), drawn by the site alone.
     Favourites and their order are `webui.look.home`; a long press (or right click) opens the quick actions, «Rearrange» drags or moves with the arrows.
+  - The card «My day» of the home shows the first three things of the path, in its order; the next one with an hour is always among them.
+  - Look of the path (2027-01-01): cards left and right, as wide as their words; the dots leave the side of a card and come down on the next one (`.dots`, pure CSS, no fixed heights); green = done.
   - *My day* (`day-view`): the path. Every step of the modules (`/api/module/day`) and the calendar on one line of time, one tap to do it,
     take it back or say «Not today»; a step that needs a choice opens its page. The past shows only what was really done.
     Without network a tap goes to the module's own call, which waits on the device (`TodayService.act`).
@@ -180,14 +182,13 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
   through the Aphrodite plugin door at start, when the catalog shows the module and when the tab comes back after
   30 min. The profile accents (`accent`, `accent2`) go over the user's own theme (`ThemeService.setPalette`:
   `--accent`, `--accent-hover`, `--accent-soft`, `--accent-2`); the light effect (snow, leaves, petals, confetti,
-  hearts, stars, pumpkins, fireworks, sun) is a fixed layer with no pointer events, off with *riduci movimento*. What falls is
+  hearts, stars, pumpkins, fireworks, sun) is a fixed layer with no pointer events, **behind** the page (`z-index: -1`: the backdrop is painted on `html` alone, never over a card or a word), off with *riduci movimento*. What falls is
   `<hx-falling>` (`layout/falling.component.ts`) over `layout/falling.ts`: shapes, own colours, three depths, one compositor
   animation per piece; a new effect = one entry in its `EFFECTS` and in Aphrodite's. New Year is
   `<hx-fireworks>` (`layout/fireworks.component.ts`, one canvas) over `layout/fireworks.ts` (the programme and the way of the sparks). After about 11 s an effect fades out and its
   elements leave the page. Who lives on
   the site is in «Characters» below. A click on the assistant opens the **mini chat** next to it
-  (`layout/mascot-chat.component.ts`: the conversation in course, or the last one loaded without leaving the page;
-  same conversation as the Chat page; «Apri nella chat», «Parla», Esc closes); on the Chat page a click only makes it wave.
+  (`layout/mascot-chat.component.ts`, with the page attached: see «The assistant's button» at the end; «Open in chat», Esc closes); on the Chat page a click only makes it wave.
   Holding it (550 ms) starts or stops «Parla». While it is on screen the bottom-right bubble is hidden (one door).
   **Reactions** (`services/mascot.service.ts`, piece 4 of `docs/work/2026-11-27-webui-rethink`): plugin pages call
   `host.event(kind, data)`; fixed rules turn it into `{kind: cheer|proud|comfort|nudge, text?, action?}` (15 s quiet time),
@@ -451,8 +452,7 @@ Codex / Claude Code style page for Forge, Hestia's self-development engine:
 
 ### "Crea con Hestia" drawer (2026-10-04, `features/assistant/`, `services/assistant.service.ts`)
 
-- Right-side assistant panel (full screen ≤720 px), lazy (`@defer` in the shell). Open from anywhere: sidebar
-  **Crea con Hestia**, **Ctrl/⌘+J**, or a page with a context packet `AssistantService.open({page, intent, label,
+- Right-side assistant panel (full screen ≤720 px), lazy (`@defer` in the shell). Opened by a page with a context packet `AssistantService.open({page, intent, label,
   hints, suggestions, prompt})` — calendar (*Nuovo → Crea con Hestia…*, editor *Chiedi a Hestia*, event details
   *Chiedi a Hestia*), Sviluppo (header, with the selected task), Comandi (header, with the selected command).
 - Same Oracle stream (SignalR) and packets as the chat (reasoning, questions, notices), but its own `ChatService`
@@ -800,9 +800,8 @@ Replaces what the 2026-10-29 section says about the sidebar's top and the «Syst
   written above pages of Fissati, Dashboard, Moduli and Sistema. On phones the menu button shows the unread count.
 - **Conversations**: «…» on each one in the sidebar (rename in place, pin, delete after a confirmation) and the same
   in «History»; `ChatsService.remove` → Oracle `DELETE /api/ui/chats/{id}`. Deleting the one on screen starts a new one.
-- **Bubble** (`layout/quick-bubble.component.ts`), bottom right of every page except Chat: «Write here» (the side
-  panel, Ctrl+J) and «Talk» (continuous voice, Ctrl+Shift+Space), each with a line that says what it does. They are
-  no longer sidebar entries.
+- **Bubble** (`layout/quick-bubble.component.ts`), bottom right of every page except Chat: one press opens the small chat
+  (Ctrl+J), no menu; «Talk» is in its bar (Ctrl+Shift+Space from anywhere). They are no longer sidebar entries.
 - **Chat**: one microphone, always visible (tap = dictation into the box, hold = voice message, release sends, slide
   left cancels; keyboard = dictation). «Ascolta» shows a spinner while the voice is prepared and, when there is no
   sound, the reason with «Open Voice» (`VoiceService.failed`, `listenError`). Wavy dividers (`.hx-divider`) for a new
@@ -990,5 +989,15 @@ browser had saved is taken once.
   Without WebGL a plain background; with reduced motion nothing moves by itself.
 - The figure is the drawing of `tools/mascot_art/drawings/woman.webp` at twice the size, enlarged once with Real-ESRGAN (anime 6B);
   the site holds only the result, nothing is installed.
+
+### The assistant's button and the page attached (2027-01-01, dossier `docs/work/2027-01-01-chat-from-this-page`)
+- The button (bubble or her figure) opens the small chat on a new conversation with **the page he sees already attached**, a chip
+  in the writing bar like a file (`features/chat/page-chip.component.ts`). Its X takes it off: a conversation from nothing; «Attach» →
+  «This page» puts it back. On another page it is attached again. «Talk» has the same chip.
+- Pressed again on the same page, or while an answer or a question is open, the conversation goes on; changing page with the chat
+  open keeps the conversation and changes the chip. «Go on with «…»» brings back the one before.
+- `services/chat-door.service.ts` knows all of this. What is open on a page comes from `PluginsService.here` (SDK `host.here(about, hints)`,
+  or `hxk-say` with `.hints` and `about`); a page that says nothing is attached with its title, address and parameters.
+- `ChatHub`: a `context` with `intent=ask` is told as «the owner is looking at this page», the others as «Create panel».
 
 **2027-01-01** (dossier `docs/work/2027-01-01-day-food-training`): icon `pill` in both icon sets; the SDK has `bought()` (shops and price history).

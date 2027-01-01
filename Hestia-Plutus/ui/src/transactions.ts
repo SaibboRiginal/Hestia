@@ -192,7 +192,7 @@ export class PlutusTransaction extends HestiaElement {
           <button class="link" @click=${() => this.unlink()}>${tr("Unlink")}</button></div>` : nothing}</div>
       ${(t.linked || []).length ? html`<div class="card"><h2>${tr("The same money, seen twice")}</h2>${t.linked.map((x: any) => txRow(this.host, x, cur, { dated: true }))}</div>` : nothing}
       ${others.length ? html`<div class="card"><h2>${tr("The other times")}</h2>${others.map((x: any) => txRow(this.host, x, cur, { dated: true }))}</div>` : nothing}
-      <hxk-say placeholder=${tr('This was a birthday present…')} .hints=${{ page: 'expenses', transaction: t.id }}></hxk-say>
+      <hxk-say about=${t.merchant || t.description || ''} placeholder=${tr('This was a birthday present…')} .hints=${{ page: 'expenses', transaction: t.id }}></hxk-say>
       ${this.asked ? html`<plutus-what .host=${this.host} .tx=${t} @done=${() => { this.asked = false; void this.load(); }}></plutus-what>` : nothing}
       ${this.edit ? html`<plutus-tx-form .host=${this.host} .tx=${t} @close=${() => { this.edit = false; void this.load(); }}></plutus-tx-form>` : nothing}
     </div>`;

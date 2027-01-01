@@ -95,3 +95,9 @@ estimate until he says others; never grams. A photo is only an extra (`demeter.d
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute»; an idea that does not come says it, with a ready one to start from.
 
 **2027-01-01** (dossier `docs/work/2027-01-01-usable-chat`): what the module answers in chat says the page of the site where it lives (`display` `open`), opened by the button under the answer.
+
+**2027-01-01, the meals** (dossier `docs/work/2027-01-01-day-food-training` §3.6). A meal told in two words becomes a standard entry: short name, normal portion, rough kcal and protein, one of the
+icons in `service.ICONS`; his own words stay in `said` and are an alias of the dish. Written numbers more than twice or less than half the usual ones are kept and
+get a `hint` (`POST /api/food/meals/{mid}/normal` takes the usual ones). Grams are never asked. Breakfast is always in the day and in the week («The usual» = the one he has most often,
+`dishes.habit`), the snack only when it is planned or eaten, between lunch and dinner. A snack written late in the evening stays a snack. «Set a goal» opens on the page of today.
+The day knows from Hercules (`api/module/day`) whether he trained: the words of the page and the supplements «only when I train» follow it.

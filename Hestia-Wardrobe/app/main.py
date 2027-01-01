@@ -42,6 +42,7 @@ from .core.hub import Hub, HubError
 from hestia_common.photos import PhotoError
 from hestia_common.day_steps import capabilities as day_capabilities, day_router
 from .core.service import NotFound, Wardrobe
+from .core.shop import PageUnread
 from .core.store import Store, StoreUnavailable
 
 logger, log_buffer = setup_service_logging("hestia_wardrobe")
@@ -183,6 +184,56 @@ def pieces_bulk(body: dict = Body(...)):
     return out
 
 
+@app.post(f"{API}/pieces/washed")
+def pieces_washed(body: dict = Body(...)):
+    """``{ids}`` are clean again, and back from the laundry; ``{undo}`` (what the answer gave) puts back what there was."""
+    out = wardrobe.unwashed(body["undo"]) if isinstance(body.get("undo"), list) else wardrobe.washed([str(i) for i in body.get("ids") or []])
+    signals.changed()
+    return out
+
+
+# ── the page of a shop (docs/work/2027-01-01-wardrobe-items-and-links §3.2) ──
+@app.exception_handler(PageUnread)
+async def _page_unread(_: Request, exc: PageUnread):
+    return JSONResponse(status_code=503 if exc.later else 422, content={"detail": str(exc), "later": exc.later})
+
+
+@app.post(f"{API}/from-link")
+def piece_from_link(body: dict = Body(...)):
+    """``{link}`` → the fields of a new item and its picture, to check in the form. Saves nothing."""
+    return wardrobe.from_link(str(body.get("link") or ""))
+
+
+@app.post(f"{API}/pieces/{{id}}/read-link")
+def piece_read_link(id: str, body: dict = Body(default={})):
+    """Reads the shop page of an item (``link`` = a new one) and fills only what is empty."""
+    return wardrobe.fill_from_link(id, str((body or {}).get("link") or ""))
+
+
+@app.get(f"{API}/links")
+def links_state():
+    """«Read the shop pages»: what it is doing (``<hxk-job>``) and how many pages wait."""
+    return {**wardrobe.links_job.view(), "waiting": len(wardrobe.links_to_read())}
+
+
+@app.post(f"{API}/links/read")
+def links_read():
+    """Asked by the owner, or by the agenda job ``wardrobe.links``: goes on behind."""
+    _refresh()
+    waiting = len(wardrobe.links_to_read())
+    if waiting and not wardrobe.links_job.running:
+        threading.Thread(target=_read_links, daemon=True, name="wardrobe-links").start()
+    return {"started": bool(waiting), "waiting": waiting}
+
+
+def _read_links() -> None:
+    try:
+        wardrobe.read_links()
+        signals.changed()
+    except Exception as exc:                          # the job already says it in words
+        logger.warning("[🔄] event=wardrobe_links_failed error=%s fallback=next_night", exc)
+
+
 @app.get(f"{API}/pieces/{{id}}")
 def piece_get(id: str):
     _refresh()
@@ -277,6 +328,12 @@ def outfit_photo_add(id: str, body: dict = Body(...)):
 @app.delete(f"{API}/outfits/{{id}}/photos/{{photo_id}}")
 def outfit_photo_remove(id: str, photo_id: str):
     return wardrobe.remove_photo("outfit", id, photo_id)
+
+
+@app.post(f"{API}/outfits/{{id}}/alternatives")
+def outfit_alternative(id: str, body: dict = Body(...)):
+    """``{for, piece_id, remove?}``: an item that can be worn in the place of one of the outfit."""
+    return wardrobe.alternative(id, str(body.get("for") or ""), str(body.get("piece_id") or ""), remove=bool(body.get("remove")))
 
 
 @app.post(f"{API}/outfits/{{id}}/worn")
@@ -538,8 +595,8 @@ def review_run():
         return {"send": False, "why": "disabled"}
     _refresh()
     s = wardrobe.stats()
-    repair = [p["name"] for p in wardrobe.pieces(status="to_repair")["items"]]
-    laundry = [p["name"] for p in wardrobe.pieces(status="laundry")["items"]
+    repair = [domain.called(p) for p in wardrobe.pieces(status="to_repair")["items"]]
+    laundry = [domain.called(p) for p in wardrobe.pieces(status="laundry")["items"]
                if str(p.get("updated_at") or "")[:10] < (wardrobe.today().isoformat()[:8] + "01")]
     review = [o["name"] for o in wardrobe.outfits(limit=500)["items"] if not o["complete"]]
     lines = []
@@ -573,6 +630,11 @@ def _agenda_rules() -> list[dict]:
                      tells=tells("{days} at {time} I show you the clothes you forgot and the ones to repair.",
                                  on="wardrobe.review.enabled", page="wardrobe:start"),
                      description="Forgotten items, to repair, in the laundry for long, outfits to review. Only if the monthly review is on in the settings."),
+            job_rule("wardrobe.links", "Shop pages of the clothes", service="wardrobe", path=f"{API}/links/read",
+                     recurrence="FREQ=DAILY", start_at="2026-01-01T12:30:00", tz=TZ,
+                     tells=tells("{days} at {time} I read the shop pages I have not read yet, and once a week the price of what you wish for.",
+                                 page="wardrobe:start"),
+                     description="Fills brand, materials, washing and picture of the items with a shop link not read yet. It needs the computer that opens web pages."),
             signals_rule("wardrobe", "Wardrobe", path=f"{API}/signals/run", tz=TZ)]
 
 
@@ -595,7 +657,7 @@ ui.webui(
             each_of(f"{API}/outfits?limit=1000&sort=favorites", f"{API}/outfits/{{id}}", pictures=[f"{API}/files/{{photos}}?size=medium"]),
             each_of(f"{API}/collections", f"{API}/collections/{{id}}")], hide=["price", "cost_per_wear", "budget"], writes=[
             f"POST {API}/outfits/*/worn", f"DELETE {API}/outfits/*/worn/today", f"POST {API}/wears",
-            f"DELETE {API}/wears/*", f"POST {API}/quick/*", f"DELETE {API}/quick/*",
+            f"DELETE {API}/wears/*", f"POST {API}/pieces/washed", f"POST {API}/quick/*", f"DELETE {API}/quick/*",
             f"POST {API}/collections/*/check"]),
     entry="wardrobe.js", api_prefix=f"{API}/",
     searches=[search("clothes", "Clothes", f"{API}/search/clothes", icon="shirt", order=70)],
@@ -614,14 +676,14 @@ ui.webui(
            page("stats", "Statistics", element="wardrobe-stats", icon="chart", order=55, parent="start"),
            page("lists", "Suitcases and lists", element="wardrobe-collections", icon="list", order=56, parent="start"),
            page("lists/:id", "alt::List", element="wardrobe-collection", detail=True, parent="lists"),
-           page("vocabularies", "Vocabularies", element="wardrobe-vocab", icon="settings", order=57, parent="start")],
+           page("vocabularies", "Categories, colours and more", element="wardrobe-vocab", detail=True, parent="pieces")],
     widgets=[widget("today", "Wearing today", element="wardrobe-today-widget", sizes=["m", "l"], auto=True,
                     open_page="outfit", icon="shirt",
                     params={"occasion": {"type": "string", "label": "Occasion (e.g. office)"}}),
              widget("suggested", "Today's outfit", element="wardrobe-suggest-widget", sizes=["m", "l"],
                     open_page="what-to-wear", icon="sparkle",
                     params={"occasion": {"type": "string", "label": "Occasion"}}),
-             widget("laundry", "In the laundry", element="wardrobe-laundry-widget", sizes=["s", "m"], open_page="pieces",
+             widget("laundry", "To wash", element="wardrobe-laundry-widget", sizes=["s", "m"], open_page="pieces",
                     icon="refresh"),
              widget("forgotten", "Forgotten clothes", element="wardrobe-forgotten-widget", sizes=["m", "l"], auto=True,
                     open_page="stats", icon="clock"),
@@ -647,7 +709,7 @@ transfer = Transfer("wardrobe", hub, sections=[
     StoreSection("worn", "alt::Worn", store, ["wear"], icon="history",
                  title=lambda r: tr("Worn on {0}", r['data'].get('date')), depends_on=["pieces", "outfit"]),
     StoreSection("lists", "Lists", store, ["collection"], icon="list", depends_on=["pieces", "outfit"]),
-    StoreSection("vocabularies", "Vocabularies", store, ["taxonomy"], icon="tag", title=lambda r: r["id"]),
+    StoreSection("vocabularies", "Categories, colours and more", store, ["taxonomy"], icon="tag", title=lambda r: r["id"]),
     StoreSection("photos", "Photo", store, ["photo"], icon="camera", file_fields=["original", "medium", "thumb"],
                  title=lambda r: r["data"].get("name") or tr("Photo"), subtitle=lambda r: r["data"].get("owner") or ""),
 ])
@@ -666,9 +728,10 @@ def _t(fn):
 
 
 def _brief_piece(p: dict) -> dict:
-    return {"id": p["id"], "name": p["name"], "kind": p["kind"], "category": p.get("subcategory_label") or p.get("category_label"),
+    return {"id": p["id"], "brand": p.get("brand") or None, "name": p["name"], "kind": p["kind"], "category": p.get("subcategory_label") or p.get("category_label"),
             "colors": [c["name"] for c in p.get("colors") or []], "seasons": p.get("seasons"), "styles": p.get("styles"),
-            "status": p.get("status_label"), "last_worn": p.get("last_worn"), "favorite": p.get("favorite") or None}
+            "status": p.get("status_label"), "clean": {"to_wash": "to wash", "worn": f"worn {p['wash']['uses']} of {p['wash']['limit']} times before a wash"}
+            .get(p["wash"]["state"]) if p.get("wash") else None, "last_worn": p.get("last_worn"), "favorite": p.get("favorite") or None}
 
 
 # ── display blocks: how Telegram shows a result without the model (hestia_common.display) ──
@@ -676,9 +739,11 @@ def summary_display(s: dict) -> dict:
     lines = [x for x in str(s.get("text") or "").split(" · ") if x]
     if s.get("laundry"):
         lines.append(tr("In the laundry: ") + ", ".join(s["laundry"][:5]))
+    if s.get("to_wash"):
+        lines.append(tr("To wash: ") + ", ".join(s["to_wash"][:5]))
     if s.get("forgotten"):
         lines.append(tr("To pick up: ") + ", ".join(s["forgotten"][:4]))
-    return display(tr("Wardrobe"), lines=[x for x in lines if not x.startswith(tr("in the laundry {0}", "").strip() + " ")],
+    return display(tr("Wardrobe"), lines=[x for x in lines if not x.startswith((tr("in the laundry {0}", "").strip() + " ", tr("to wash {0}", "").strip() + " "))],
                    actions=[action(tr("What should I wear"), "wardrobe_suggest", style="primary"), action(tr("Search"), "wardrobe_search"),
                             action(tr("Add item"), "wardrobe_add")])
 
@@ -711,19 +776,45 @@ try:
         if not p:
             return {"error": tr("item '{0}' not found", piece)}
         d = wardrobe.piece_detail(p["id"])
-        return {**_brief_piece(d), "brand": d.get("brand"), "size": d.get("size"), "materials": d.get("materials"),
-                "purchase": d.get("purchase"), "wear_count": d.get("wear_count"), "cost_per_wear": d.get("cost_per_wear"),
-                "outfits": [o["name"] for o in d["outfits"]], "notes": d.get("notes")}
+        return {**_brief_piece(d), "model": d.get("model") or None, "size": d.get("size"), "materials": d.get("materials"),
+                "measures": d.get("measures") or None, "care": d.get("care") or None, "purchase": d.get("purchase"),
+                "shop_prices": d.get("prices") or None, "replaces": (d.get("replaces_piece") or {}).get("name"),
+                "replaced_by": [domain.called(x) for x in d["replaced_by"]] or None, "wear_count": d.get("wear_count"), "cost_per_wear": d.get("cost_per_wear"),
+                "outfits": [o["name"] for o in d["outfits"]],
+                "same_model_outfits": [o["name"] for t in d["twins"] for o in t["outfits"]] if not d["outfits"] else None, "notes": d.get("notes")}
 
     def _add(name: str = "", category: str = "", colors: list | None = None, brand: str = "", size: str = "",
              seasons: list | None = None, styles: list | None = None, materials: list | None = None, price: float | None = None,
              purchase_date: str = "", store_name: str = "", notes: str = "", status: str = "active",
-             warmth: int | None = None, formality: int | None = None) -> dict:
-        p = wardrobe.save_piece({"name": name, "category": category, "colors": colors or [], "brand": brand, "size": size,
-                                 "seasons": seasons, "styles": styles, "materials": materials or [], "notes": notes,
-                                 "status": status, "warmth": warmth, "formality": formality,
-                                 "purchase": {"price": price, "date": purchase_date or None, "store": store_name}})
-        return {"saved": True, **_brief_piece(p)}
+             warmth: int | None = None, formality: int | None = None, link: str = "") -> dict:
+        given = {k: v for k, v in {"name": name, "category": category, "colors": colors, "brand": brand, "size": size,
+                                   "seasons": seasons, "styles": styles, "materials": materials, "notes": notes, "status": status,
+                                   "warmth": warmth, "formality": formality}.items() if v not in (None, "", [])}
+        read, unread = {}, ""
+        if link:
+            try:                                       # the chat waits 30 seconds for a tool
+                read = wardrobe.read_link(link, seconds=12, think=10)
+            except PageUnread as exc:
+                unread = str(exc)
+                if not (name and category):
+                    return {"error": unread, "tell": "Ask what item it is: with a name and a category it is saved with its link"
+                                                     + (", and the page is read later." if exc.later else ".")}
+        found = dict(read.get("fields") or {})
+        shop = found.pop("store", "")
+        if category:
+            found.pop("subcategory", None)
+            found.pop("kind", None)
+        price_now = read.get("price") or {}
+        p = wardrobe.save_piece({**found, **given, "prices": [{"date": wardrobe.today().isoformat(), **price_now}] if price_now else [],
+                                 "link_read": read.get("link_read") or "",
+                                 "purchase": {"price": price, "date": purchase_date or None, "store": store_name or shop, "link": link}})
+        if read.get("pictures"):
+            try:
+                p = wardrobe.add_photo("piece", p["id"], read["pictures"][0], cover=True)["item"]
+            except (domain.Invalid, PhotoError) as exc:
+                logger.info("event=wardrobe_shop_picture_refused error=%s", exc)
+        return {"saved": True, **_brief_piece(p), "materials": p.get("materials") or None, "shop_price": price_now or None,
+                **({"page_not_read": unread} if unread else {})}
 
     def _edit(piece: str = "", changes: dict | None = None, status: str = "", favorite: bool | None = None,
               location: str = "") -> dict:
@@ -747,7 +838,7 @@ try:
         if piece and not start:
             return {"error": tr("item '{0}' not found", piece)}
         r = wardrobe.outfits(q=query, piece=(start or {}).get("id", ""), season=season, occasion=occasion, favorite=favorite, limit=max(1, min(int(limit), 40)))
-        return {"total": r["total"], "items": [{"id": o["id"], "name": o["name"], "pieces": [x["name"] for x in o["pieces"]],
+        return {"total": r["total"], "items": [{"id": o["id"], "name": o["name"], "pieces": [" / ".join(domain.called(y) for y in (x, *x["alternatives"])) for x in o["pieces"]],
                                                 "occasions": o.get("occasions"), "seasons": o.get("seasons"),
                                                 "favorite": o.get("favorite") or None, "last_worn": o.get("last_worn"),
                                                 "weather": o.get("weather") or None, "look": o.get("look") or None,
@@ -763,7 +854,7 @@ try:
             return {"error": tr("items not found: {0}", ', '.join(map(str, missing)))}
         o = wardrobe.save_outfit({"name": name, "piece_ids": ids, "occasions": occasions, "styles": styles,
                                   "favorite": favorite, "source": "assistant"})
-        return {"saved": True, "id": o["id"], "name": o["name"], "pieces": [x["name"] for x in o["pieces"]]}
+        return {"saved": True, "id": o["id"], "name": o["name"], "pieces": [domain.called(x) for x in o["pieces"]]}
 
     def _suggest(occasion: str = "", temp_c: float | None = None, rain: bool | None = None, date: str = "",
                  styles: list | None = None, count: int | None = None, place: str = "") -> dict:
@@ -771,7 +862,7 @@ try:
                              place=place)
         out = {"date": r["date"], "season": r["season"], "hint": r.get("hint"), "weather": r.get("weather"),
                "items": [{"outfit_id": i.get("outfit_id"), "saved": i["saved"], "name": i["name"],
-                          "pieces": [f"{x['name']} ({domain.SLOTS[x['slot']].lower()})" for x in i["pieces"]],
+                          "pieces": [f"{domain.called(x)} ({domain.SLOTS[x['slot']].lower()})" for x in i["pieces"]],
                           "piece_ids": [x["id"] for x in i["pieces"]], "why": i["reasons"]} for i in r["items"]]}
         return {**out, "display": suggest_display(out)}
 
@@ -794,10 +885,24 @@ try:
         signals.changed()
         return {"saved": True, "date": w["date"], "label": w["label"], "goal": wardrobe.goal_progress()}
 
+    def _washed(pieces: list | None = None, all: bool = False) -> dict:
+        ids = [p["id"] for p in wardrobe.to_wash()] if all else []
+        for text in pieces or []:
+            p = wardrobe.find_piece(str(text))
+            if not p:
+                return {"error": tr("item '{0}' not found", text)}
+            ids.append(p["id"])
+        if not ids:
+            return {"saved": False, "to_wash": [domain.called(p) for p in wardrobe.to_wash()],
+                    "tell": "Nothing was marked: ask which items, or there is nothing to wash."}
+        done = wardrobe.washed(ids)["ids"]
+        signals.changed()
+        return {"saved": True, "clean_again": [domain.called(wardrobe.get("piece", i)) for i in done]}
+
     def _stats() -> dict:
         s = wardrobe.stats()
         return {"totals": s["totals"], "by_category": s["by_category"][:10], "by_color": s["by_color"][:8],
-                "by_season": s["by_season"], "forgotten": [f["name"] for f in s["forgotten"][:15]], "gaps": s["gaps"],
+                "by_season": s["by_season"], "forgotten": [domain.called(f) for f in s["forgotten"][:15]], "gaps": s["gaps"],
                 "usage": {k: s["usage"][k] for k in ("has_marks", "most_worn", "never_marked", "cost_per_wear")}}
 
     def _summary() -> dict:
@@ -807,7 +912,7 @@ try:
     def _packing(place: str = "", date_from: str = "", date_to: str = "", occasion: str = "", temp_c: float | None = None,
                  rain: bool | None = None) -> dict:
         c = wardrobe.packing(place=place, date_from=date_from, date_to=date_to, occasion=occasion, temp_c=temp_c, rain=rain)
-        out = {"saved": True, "id": c["id"], "name": c["name"], "days": c["days"], "pieces": [p["name"] for p in c["pieces"]],
+        out = {"saved": True, "id": c["id"], "name": c["name"], "days": c["days"], "pieces": [domain.called(p) for p in c["pieces"]],
                "outfit_per_day": c["plan"], "weather": (c.get("trip") or {}).get("weather")}
         if len(c["plan"]) < min(7, c["days"]):     # said, not guessed: the model filled the missing days by itself
             out["note"] = f"The wardrobe gives outfits for {len(c['plan'])} days only: say it, do not invent the others."
@@ -850,7 +955,7 @@ try:
                 telegram={"section": "Items", "summary": True}),
         MCPTool(name="wardrobe_search", description=("Search the garments, shoes and accessories the user owns (free text: name, color, material, "
                                                      "brand; filters kind garment|shoes|accessory, season spring|summer|autumn|winter, status "
-                                                     "active|laundry|lent|to_repair|to_donate|wishlist, not_worn_days)."),
+                                                     "active|laundry|to_wash (worn to its limit)|lent|to_repair|to_donate|wishlist, not_worn_days)."),
                 parameters={"type": "object", "properties": {"query": S, "kind": S, "category": S, "season": S, "status": S,
                                                              "color": S, "not_worn_days": I, "limit": I}},
                 handler=_t(_search), title="Search the wardrobe", clients=["telegram", "ui"], telegram_group="wardrobe",
@@ -861,15 +966,19 @@ try:
                 handler=_t(_piece), title="Item detail", clients=["ui"], telegram_visible=False, telegram_group="wardrobe",
                 telegram={"section": "Items"}),
         MCPTool(name="wardrobe_add", description=("Add a garment the user says they have/bought. category: key or name (shirt, jeans, sneakers, "
-                                                  "jacket, watch…). colors: names (navy blue, white). warmth/formality 1-5 if known."),
+                                                  "jacket, watch…). colors: names (navy blue, white). warmth/formality 1-5 if known. link: the page "
+                                                  "of a shop (any shop): alone it is enough, name, brand, materials and picture come from there; price "
+                                                  "= only what the user says they paid."),
                 parameters={"type": "object", "properties": {"name": S, "category": S, "colors": L, "brand": S, "size": S,
                                                              "seasons": L, "styles": L, "materials": L, "price": N,
                                                              "purchase_date": S, "store_name": S, "notes": S, "status": S,
-                                                             "warmth": I, "formality": I}, "required": ["name", "category"]},
+                                                             "warmth": I, "formality": I, "link": S}},
                 handler=_t(_add), title="Add item", method="POST", clients=["telegram", "ui"], telegram_group="wardrobe",
                 telegram={"section": "Items", "primary": 4}),
         MCPTool(name="wardrobe_update", description=("Edit a garment: status (laundry = in the laundry, active = back in the wardrobe, lent, "
-                                                     "to_repair, to_donate, donated), favorite, location or other fields in changes."),
+                                                     "to_repair, to_donate, donated, returned = sent back to the shop), favorite, location or other "
+                                                     "fields in changes (size, brand, materials [{name, percent}], measures [{name, cm}], replaces = id of "
+                                                     "the item it takes the place of, purchase {price, date, store, link}…)."),
                 parameters={"type": "object", "properties": {"piece": S, "status": S, "favorite": B, "location": S,
                                                              "changes": {"type": "object"}}, "required": ["piece"]},
                 handler=_t(_edit), title="Edit item", method="PATCH", clients=["ui"], telegram_visible=False,
@@ -898,6 +1007,11 @@ try:
                 parameters={"type": "object", "properties": {"outfit": S, "pieces": L, "date": S, "note": S}},
                 handler=_t(_worn), title="Worn", method="POST", clients=["telegram", "ui"], telegram_group="wardrobe",
                 telegram={"section": "Outfit", "primary": 2}),
+        MCPTool(name="wardrobe_washed", description=("The user washed some garments, or took them out of the laundry: they are clean again. pieces = names; "
+                                                     "all = everything that was to wash or in the laundry."),
+                parameters={"type": "object", "properties": {"pieces": L, "all": B}},
+                handler=_t(_washed), title="Washed", method="POST", clients=["telegram", "ui"], telegram_group="wardrobe",
+                telegram={"section": "Items"}),
         MCPTool(name="wardrobe_stats", description=("Statistics: composition by category/color/season, value, forgotten garments, gaps; use (most "
                                                     "worn, cost per wear) only as an indication."),
                 parameters={"type": "object", "properties": {}}, handler=_t(_stats), title="Wardrobe statistics",
@@ -961,7 +1075,9 @@ except NameError:
 # ── Hub registration ─────────────────────────────────────────────────────────
 # LLM use cases: the chain (it must see images) is chosen in the page Models.
 LLM_USECASES = [llm_usecase("wardrobe.photo", "Wardrobe · item photos", chain="vision",
-                            help="Describes the photo of a new item (name, category, colours, style).")]
+                            help="Describes the photo of a new item (name, category, colours, style)."),
+               llm_usecase("wardrobe.link", "Wardrobe · items from a shop link",
+                            help="Understands the shop page of an item (name, category, colours, style).")]
 
 
 def _registration() -> dict:

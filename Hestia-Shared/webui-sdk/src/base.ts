@@ -36,6 +36,11 @@ export class HestiaElement extends LitElement {
       e.stopPropagation();
       this.host?.say?.(d.text, { page: this.ctx?.id ?? '', ...(this.ctx?.params ?? {}), ...(d.hints ?? {}) });
     });
+    this.addEventListener('hxk-here', (e: Event) => {
+      e.stopPropagation();
+      const d = (e as CustomEvent).detail;
+      if (this.ctx?.surface === 'page') this.host?.here?.(d.about, d.hints);
+    });
     this.addEventListener('hxk-box', (e: Event) => { e.stopPropagation(); this.host?.box?.(); });
     this.addEventListener('hxk-seat', (e: Event) => { e.stopPropagation(); this.host?.seat?.((e as CustomEvent).detail); });
   }

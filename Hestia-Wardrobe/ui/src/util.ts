@@ -8,7 +8,7 @@ export interface Vocab { key: string; label: string; hidden?: boolean; order?: n
 export interface Meta {
   kinds: Record<string, string>; seasons: Record<string, string>; statuses: Record<string, string>;
   conditions: Record<string, string>; slots: Record<string, string>; look: Record<string, string>; collection_types: Record<string, string>;
-  vocabularies: Record<string, Vocab[]>; today: string; season: string; currency: string; goal: any;
+  vocabularies: Record<string, Vocab[]>; today: string; season: string; currency: string; goal: any; wash_times?: Record<string, number>;
 }
 
 let _meta: Promise<Meta | null> | null = null;
@@ -61,6 +61,39 @@ export const money = (v: number | null | undefined, cur = 'EUR') =>
   v === null || v === undefined ? '–' : new Intl.NumberFormat(locale(), { style: 'currency', currency: cur || 'EUR', maximumFractionDigits: v % 1 ? 2 : 0 }).format(v);
 
 export const norm = (s: string) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+/** «Felix Hardy Polo nero»: the brand is how the owner knows his clothes, so it always comes first. */
+export function named(p: any): string {
+  const brand = (p?.brand || '').trim(), name = p?.name || '';
+  return brand && !norm(name).startsWith(norm(brand)) ? `${brand} ${name}` : name;
+}
+/** The same for a card: the brand on its line, then what it is. */
+export function branded(p: any) {
+  const brand = (p?.brand || '').trim(), name = p?.name || '';
+  return html`${brand ? html`<b class="br">${brand}</b>` : nothing}<span class="nm">${brand && norm(name).startsWith(norm(brand)) ? name.slice(brand.length).replace(/^[\s·-]+/, '') || name : name}</span>`;
+}
+
+/** The click of a real link (`href=${host.link(page)}`): here a touch moves inside the site, while a long press, the middle button or
+ *  Ctrl keep what the browser does with a link (another tab). */
+export const open = (host: HestiaHost, page: string, params?: Record<string, string>) => (e: MouseEvent) => {
+  if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  host.navigate(page, params);
+};
+
+/** «To wash» and «worn 2 of 3»: what the item needs, nothing while it is clean. */
+export function washing(p: any): string {
+  const w = p?.wash;
+  return w?.state === 'to_wash' ? tr('To wash') : w?.state === 'worn' ? tr('Worn {0} of {1} before washing', w.uses, w.limit) : '';
+}
+/** These items are clean again; «Undo» puts back what there was. */
+export async function washed(host: HestiaHost, ids: string[], after: () => void): Promise<void> {
+  const r = await call(host, 'POST', '/pieces/washed', { ids });
+  if (!r.ok) return;
+  host.toast(ids.length === 1 ? tr('Clean again') : tr('{0} items clean again', r.data.updated), 'success',
+    { label: tr('Undo'), run: async () => { await call(host, 'POST', '/pieces/washed', { undo: r.data.undo }); after(); } });
+  after();
+}
 
 /** Colour dots of a piece (primary first). */
 export function dots(colors: any[] | undefined, size = 12) {
@@ -116,6 +149,10 @@ export const wardrobeStyles = css`
   .tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(var(--tile, 160px), 1fr)); }
   .tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; cursor: pointer;
     display: flex; flex-direction: column; position: relative; transition: border-color var(--dur-fast) var(--ease); }
+  a.tile, a.li, a.need1 { color: inherit; text-decoration: none; }
+  .tile .br { font-weight: 700; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile .br + .nm { font-weight: 450; color: var(--text-2); font-size: 13px; }
+  .grow .br { font-weight: 700; margin-right: .35em; }
   .tile:hover { border-color: var(--border-strong); }
   .tile[data-sel=true] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
   .tile .ph { aspect-ratio: 1; background: var(--surface-2); display: grid; place-items: center; color: var(--text-3); overflow: hidden; }

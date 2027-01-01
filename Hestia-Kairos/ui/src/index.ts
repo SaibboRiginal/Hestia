@@ -2,7 +2,7 @@
  * Kairos («Deadlines») WebUI plugin (plugin contract docs/work/2026-10-17-client-plugins/SPEC.md §4; dossier
  * docs/work/2026-10-24-whole-cindy-brainstorm W7). Pages and widget declared in Hestia-Kairos/app/main.py.
  */
-import { HestiaElement, css, definePlugin, html, nothing, locale, tr } from '@hestia/webui-sdk';
+import { HestiaElement, css, definePlugin, fromMail, html, nothing, locale, tr } from '@hestia/webui-sdk';
 import type { ApiResult, HestiaHost, HttpMethod } from '@hestia/webui-sdk';
 
 const API = '/api/deadlines';
@@ -134,12 +134,13 @@ export class KairosDetail extends Base {
     const r = await call(this.host, 'DELETE', `/${this.did}`);
     if (r.ok) this.host.navigate('deadlines');
   }
+  updated() { if (this.d?.title) this.host.here?.(this.d.title, { deadline_id: this.d.id }); }
   render() {
     const d = this.d;
     if (d === undefined) return html`<hxk-state kind="loading"></hxk-state>`;
     if (d === null) return html`<hxk-state kind="error" text=${tr("Deadline not found.")}></hxk-state>`;
     return html`<div class="page">
-      <div class="between"><div><h1>${d.title}</h1><div class="small muted">${d.category_label} · ${dayLabel(d.due)} · ${when(d.in_days)}</div></div>
+      <div class="between"><div><h1>${d.title}</h1><div class="small muted">${d.category_label} · ${dayLabel(d.due)} · ${when(d.in_days)}</div>${fromMail(this.host, d.mail_ref)}</div>
         ${d.status === 'open' ? html`<hxk-button variant="primary" icon="check" @click=${async () => { const r = await call(this.host, 'POST', `/${d.id}/done`); if (r.ok) { this.d = r.data; this.draft = { ...r.data }; this.host.toast(tr('Done'), 'success'); this.host.event?.('deadline_done'); } }}>${tr("Done")}</hxk-button>` : html`<hxk-badge>${d.status === 'done' ? tr('f::Done') : d.status === 'proposed' ? tr('to confirm') : d.status}</hxk-badge>`}</div>
       <div class="card col"><div class="between"><h3>${tr("Tip")}</h3><hxk-button size="sm" variant="ghost" icon="sparkle" ?loading=${this.thinking} @click=${() => this.advise()}>${tr("Ask for advice")}</hxk-button></div>
         ${d.advice ? html`<div class="advice">${d.advice}</div>` : html`<div class="small muted">${tr("No advice for now.")}</div>`}</div>

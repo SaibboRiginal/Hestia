@@ -125,3 +125,16 @@ def test_a_skip_that_arrives_late_does_nothing_and_does_not_complain():
     assert view.act("skip", "wardrobe:wear", "2026-12-24")["done"] and view.kept()["steps"] == []      # its hour went by
     assert view.act("skip", "hercules:workout", "2026-12-23")["done"]                                   # it was about yesterday
     assert "hercules:workout" in {i["ref"] for i in view.view()["timeline"]}
+
+
+def test_what_can_be_done_now_comes_before_what_has_a_later_hour():
+    """docs/work/2027-01-01-day-food-training §3.5: the houses stood after the appointment of the evening."""
+    houses = {"module": "scout", "steps": [step("new", "Guardare le case", slot="any", rank=70)]}
+    dinner = {"module": "demeter", "steps": [step("meal:dinner", "Cena", slot="evening", rank=120), step("meal:lunch", "Pranzo", slot="midday", rank=30)]}
+    face = {"module": "hygieia", "steps": [step("night", "Viso, sera", slot="evening", rank=210)]}
+    now = datetime(2026, 12, 24, 10, 14, tzinfo=TZ)
+    out = path_.lay([_event("18:00", "Dentista"), _event("08:00", "Push A", kind="plan", module="hercules", need_id="workout.1")],
+                    [*_answers(), houses, dinner, face], now=now)
+    assert [i["title"] for i in out] == ["Viso", "Vestirsi", "Guardare le case", "Pranzo", "Dentista", "Allenamento", "Cena", "Viso, sera"]
+    assert next(i for i in out if i["title"] == "Allenamento")["at"] is None        # the 8:00 of the plan is over, the workout is not
+    assert [i["title"] for i in path_.ordered(out)] == [i["title"] for i in out]

@@ -32,7 +32,7 @@ def forgotten(pieces: list[dict], use: dict[str, dict], today: date, days: int) 
         last = use.get(p["id"], {}).get("last_worn")
         added = str(p.get("created_at") or "")[:10]
         if (last and last < cut) or (not last and added and added < cut):
-            out.append({"id": p["id"], "name": p["name"], "last_worn": last,
+            out.append({"id": p["id"], "name": p["name"], "brand": p.get("brand") or "", "last_worn": last,
                         "days": (today - date.fromisoformat(last)).days if last else None,
                         "photo": (p.get("photos") or [None])[0]})
     out.sort(key=lambda x: (x["last_worn"] or "", x["name"]))
@@ -80,7 +80,7 @@ def compute(pieces: list[dict], outfits: list[dict], wears: list[dict], categori
     for n, p in worn:
         price = (p.get("purchase") or {}).get("price")
         if price:
-            cpw.append({"id": p["id"], "name": p["name"], "price": price, "wears": n, "cost_per_wear": round(price / n, 2)})
+            cpw.append({"id": p["id"], "name": p["name"], "brand": p.get("brand") or "", "price": price, "wears": n, "cost_per_wear": round(price / n, 2)})
     cpw.sort(key=lambda x: -x["cost_per_wear"])
     months: list[str] = []
     d = today.replace(day=1)
@@ -111,7 +111,7 @@ def compute(pieces: list[dict], outfits: list[dict], wears: list[dict], categori
         "gaps": gaps(pieces, categories),
         # usage = hints only: marks are occasional (SPEC §4.3)
         "usage": {"has_marks": marks > 0,
-                  "most_worn": [{"id": p["id"], "name": p["name"], "wears": n} for n, p in worn[:8]],
+                  "most_worn": [{"id": p["id"], "name": p["name"], "brand": p.get("brand") or "", "wears": n} for n, p in worn[:8]],
                   "never_marked": len([p for p in owned if not use[p["id"]]["wear_count"] and p.get("kind") != "accessory"]),
                   "cost_per_wear": cpw[:10],
                   "per_month": {"labels": months, "values": [per_month.get(m, 0) for m in months]}},

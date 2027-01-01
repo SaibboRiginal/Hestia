@@ -932,8 +932,8 @@ class ScoutWorker:
         return done
 
     def _store_house(self, entity_id: str, payload: dict, known: dict | None, status: str = "active",
-                     tell: bool = True, page: FetchResult | None = None) -> bool:
-        """Complete one house (position, page), store it and tell Hermes."""
+                     tell: bool = True, page: FetchResult | None = None, mail: str = "") -> bool:
+        """Complete one house (position, page), store it and tell Hermes. ``mail`` = id in Gmail of the email that told of it."""
         payload["url"] = normalize_listing_url(str(payload.get("url") or entity_id)) or entity_id
         t_geo = time.perf_counter()
         payload = enrich_payload_geolocation(payload, self.geocoder)
@@ -950,6 +950,8 @@ class ScoutWorker:
                 payload.pop("location", None)
             payload = {**before, **only_known(payload)}
             body["payload"] = with_history(before, only_known(body["payload"]))
+        if mail and not before.get("from_mail"):
+            body["payload"]["from_mail"] = mail           # «where do I know it from»: the first email
         location = payload.get("location") if isinstance(payload.get("location"), dict) else {}
         logger.info("event=entity_processed entity_id=%s geo=%s summary_len=%d known=%s", house.entity_id,
                     "yes" if location.get("lat") is not None else "no", len(str(payload.get("summary") or "")), bool(known))
@@ -1066,6 +1068,7 @@ class ScoutWorker:
 
             known_entities = known_entities or {}
             batch_ids = [r["id"] for r in batch]
+            mail_of = {r["id"]: str((r.get("payload") or {}).get("gmail_id") or "") for r in batch}
             # Links of these emails: what the model answers is checked against them.
             links = {u: rid for rid in batch_ids for u in (parsed.record_id_to_urls.get(rid) or [])} if parsed else {}
             old_ids = already_read or set()
@@ -1097,7 +1100,8 @@ class ScoutWorker:
                     amounts = parsed.url_amounts.get((links[entity_id], entity_id)) or []
                     if amounts and to_price(payload.get("price")) not in amounts:
                         payload["price"] = pick_price(amounts)
-                if self._store_house(entity_id, payload, known_entities.get(entity_id), tell=is_news(entity_id)):
+                if self._store_house(entity_id, payload, known_entities.get(entity_id), tell=is_news(entity_id),
+                                     mail=mail_of.get(links.get(entity_id), "")):
                     found_entities += 1
                 else:
                     lost += 1
@@ -1109,7 +1113,8 @@ class ScoutWorker:
                 logger.warning("[🔄] event=listing_missing_from_answer url=%s stored_from=email", url)
                 house = payload_from_text(url, parsed.url_text.get((record_id, url), ""),
                                           parsed.url_amounts.get((record_id, url)) or [])
-                if self._store_house(url, {**house, "image": parsed.photos.get(url)}, None, tell=is_news(url)):
+                if self._store_house(url, {**house, "image": parsed.photos.get(url)}, None, tell=is_news(url),
+                                     mail=mail_of.get(record_id, "")):
                     found_entities += 1
                 else:
                     lost += 1

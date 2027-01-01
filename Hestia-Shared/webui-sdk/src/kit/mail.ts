@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { locale, tr } from '../i18n';
 import { kitStyles, tokens } from '../styles';
+import type { HestiaHost } from '../types';
 
 /** Long addresses of the links become the name of the site: the text stays readable. */
 const words = (body: string) => body.replace(/\n{3,}/g, '\n\n').trim().split(/(https?:\/\/[^\s<>()\]]+)/).map((p, i) => {
@@ -58,6 +59,9 @@ export class HxkMail extends LitElement {
         : html`<div class="t">${words(m.body || '')}</div>`}`;
   }
 }
+
+/** «Where do I know it from»: opens the email something was read in. `ref` = its id, also in the long form `mail:<domain>:<id>`. */
+export const fromMail = (host: HestiaHost, ref?: string) => ref ? html`<hxk-button size="sm" variant="ghost" icon="mail" @click=${() => host.navigate('all', { id: ref.split(':').pop()! }, 'iris')}>${tr('The email I read it in')}</hxk-button>` : nothing;
 
 /** The steps of a purchase, as Iris tells them (`path` of a thing). */
 export interface Step { stage: string; on: string }
