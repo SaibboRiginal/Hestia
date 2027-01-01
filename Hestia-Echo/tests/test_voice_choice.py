@@ -174,3 +174,12 @@ def test_a_refused_key_is_told_and_not_tried_again(page, monkeypatch):
     assert page.state(page.blocks.providers()["elevenlabs"]) == (False, "La chiave non è valida.")
     monkeypatch.setenv("ECHO_KEY_ELEVENLABS", "right")
     assert page.state(page.blocks.providers()["elevenlabs"])[0]
+
+
+@pytest.mark.unit
+def test_only_the_address_of_openai_itself_has_its_usual_speech_model(monkeypatch):
+    vc = voice_catalog
+    monkeypatch.setattr(STANDARDS["openai"], "models", lambda p: [{"id": "kokoro-tts"}])
+    assert vc.speech_model({"type": "openai", "url": "https://api.openai.com/v1"}) == ""
+    assert vc.speech_model({"type": "openai", "url": ""}) == ""
+    assert vc.speech_model({"type": "openai", "url": "http://home.example/api.openai.com/v1"}) == "kokoro-tts"

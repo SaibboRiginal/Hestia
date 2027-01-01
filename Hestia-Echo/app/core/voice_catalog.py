@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import threading
 import time
+from urllib.parse import urlsplit
 
 from hestia_common.i18n import identity_now, t as tr  # fixed texts in the owner's language
 
@@ -138,7 +139,7 @@ def advised(p: dict, direction: str, language: str, small: bool = False, precise
 
 def speech_model(p: dict) -> str:
     """The speech model a voice of an OpenAI-compatible program is read with ('' = the service's usual one)."""
-    if p["type"] != "openai" or "openai.com" in (p.get("url") or "openai.com"):
+    if p["type"] != "openai" or (urlsplit(p.get("url") or "").hostname or "api.openai.com") == "api.openai.com":
         return ""
     ids = [m["id"] for m in STANDARDS["openai"].models(p)]
     return next((i for i in ids if any(w in i.lower() for w in voice_setup._SPEAK_WORDS)), "")
