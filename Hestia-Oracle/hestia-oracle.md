@@ -1136,3 +1136,5 @@ The step «rereading the conversation» shown while the assistant works is in th
 - **Cost elsewhere** (`core/services/price_list.py`, `GET /api/ui/usage/elsewhere?days=`): the tokens of the period, conversations and own work
   apart, at the price of each pay-per-use service, cached tokens counted, per day and month. Prices carry the day they were read (`READ_ON`) and
   the page they come from; «Model prices» (`oracle.pricing`) corrects them. `llm_usage.price` uses the same list.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-a-build-for-every-change`): messages say what happened without naming Docker or Ollama; the name of the program stays only where the owner chooses it.

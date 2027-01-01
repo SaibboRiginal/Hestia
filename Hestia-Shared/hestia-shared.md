@@ -838,3 +838,5 @@ alone («bench», «row», «curl», «rematore»), each on one exercise only.
 safe address. That file is a Windows program: `SecureController.Say` takes the characters with a meaning there out of a translation.
 
 **2027-01-01** (dossier `docs/work/2027-01-01-a-build-for-every-change`): the note of the «Updates» page speaks of the other computers, without Docker and Ollama.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-a-build-for-every-change`): messages say what happened without naming Docker or Ollama; the name of the program stays only where the owner chooses it.

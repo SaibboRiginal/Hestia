@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2027-01-01
 
+- The update button is enough by itself, also when a version changes how the parts are set up or adds a new one; going back takes seconds instead of building, and old versions no longer fill the disk; messages no longer name Docker and Ollama where it does not help → `docs/work/2027-01-01-a-build-for-every-change/` [ext-chat]
 - Every finished change can be installed at once: after each merge a build with its own number (1.2.1, 1.2.2 …) is ready for the «Updates» page and for the installer, and an official version deletes the builds before it; the page no longer names Docker and Ollama → `docs/work/2027-01-01-a-build-for-every-change/` [ext-chat]
 - An answer that arrives later, when the graphics card is free, is drawn like the others (bold, tables) and not as raw text → `docs/work/2026-12-31-strata/` [ext-chat]
 - The microphone works from every computer of the home: Hestia has a safe address (https) made by herself, switched on by the installer, trusted once with a file to open; an https set up by hand is taken over and who trusted it has nothing to do → `docs/work/2027-01-01-everything-from-the-page/` [ext-chat]

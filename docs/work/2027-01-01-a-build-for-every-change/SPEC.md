@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **Source** | user via external chat |
 | **Status** | In progress |
 
@@ -30,7 +30,8 @@ so the button never offers a version without images. One build at a time; waitin
 After an official version: GitHub release, tag and images of the builds before it are deleted (`tools/release/builds.py`).
 An image still called `latest` or with any other name stays.
 ### 3.4 The button is enough
-An update that brings new container settings or a new Hephaestus is applied by the page too; «Back» uses the images already
+A module whose pages or libraries changed gets its new image, not only a restart: the page of 1.2.0 left the modules'
+pages old. Each module is compared with the version of the image it runs, so one left behind catches up. An update that brings new container settings or a new Hephaestus is applied by the page too; «Back» uses the images already
 on the disk; after an update only the images in use and those of the previous version stay.
 ### 3.5 Texts
 No names of the programs underneath (Docker, Ollama) where the owner does not need them.

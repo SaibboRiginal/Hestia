@@ -3,5 +3,5 @@
 - [x] 3.5 updates page
 - [ ] First build out (1.2.1), checked from a 1.2.0
 - [x] 3.3 cleaning written; deleting an image from a workflow tried on GitHub with a throwaway one
-- [ ] 3.4 the button is enough
-- [ ] 3.5 other texts
+- [x] 3.4 the button is enough: tried with real Docker on a small stand-in home (new port, new module, new Hephaestus, back, not healthy, three builds in a row); not on Windows
+- [x] 3.5 other texts; the names stay where the owner chooses the program itself (models page, technical settings)

@@ -72,6 +72,25 @@ def plan(repo: Path, changed_files: list[str]) -> DeployPlan:
     return p
 
 
+def in_image(repo: Path, service: str, changed_files: list[str]) -> bool:
+    """A changed file lives inside the image of ``service`` (its pages, its libraries), so a restart does not bring it:
+    what its Dockerfile copies, minus the folders that compose mounts from the repository."""
+    folder = next((p for p in repo.glob("Hestia-*") if p.name.lower() == f"hestia-{service}"), None)
+    try:
+        text = (folder / "Dockerfile").read_text(encoding="utf-8") if folder else ""
+    except OSError:
+        text = ""
+    mounted = () if service in IMAGE_ONLY else tuple(
+        f"{path}/" for path in (f"{folder and folder.name}/app", f"{folder and folder.name}/src", "Hestia-Shared/hestia_common"))
+    sources = [f"{folder.name}/Dockerfile"] if text else []
+    for line in text.replace("\\\n", " ").splitlines():
+        words = line.split()
+        if words and words[0].upper() in ("COPY", "ADD") and "--from=" not in line:
+            sources += [w.rstrip("*") for w in words[1:-1] if not w.startswith("--")]
+    return any((f == src or f.startswith(src.rstrip("/") + "/")) and not f.startswith(mounted or "\0")
+               for f in changed_files for src in sources)
+
+
 def has_container(service: str) -> bool:
     """False only when Docker says there is none: a program that runs on the computer itself, or a module taken away."""
     try:

@@ -9,12 +9,14 @@ running containers, with an automatic way back.
   Daily agenda job; a newer version → Hermes asks «Shall I install?» (the answer comes back to ``/api/setup/update/answer``).
 - Apply (background thread, state in ``data/update.json``): refuse when the repo has local changes or commits
   (Forge work is never overwritten), ``git checkout`` the target, then per service touched by the diff
-  (``forge.deployer.plan``): code-only → restart (the code is mounted); image change (Dockerfile, requirements, the
-  WebUI) → ready-made image of the new version when this install uses them, else a local build, then re-create the
+  (``forge.deployer.plan``): code-only → restart (the code is mounted); something inside the image (pages, libraries,
+  the WebUI: ``deployer.in_image``) → ready-made image of the new version when this install uses them, else a local build, then re-create the
   container on it. Only running containers are touched (a «central home» keeps voice/training off). Health check
   through the Hub; anything unhealthy → back to the previous version and the previous images, the same way.
-- Hephaestus itself restarts last; an image change of Hephaestus itself, or new container settings in the compose
-  file, are left to the installer's ``--update`` (the final notice says so).
+- New container settings in the compose file, a new module, a new image of Hephaestus itself: on ready-made images they
+  go through ``docker compose up`` of a throwaway container (it outlives Hephaestus, which goes last); a copy built from
+  the code leaves them to the installer's ``--update`` (the final notice says so).
+- «Back» uses the images still on the disk; after an update the older ones nobody uses are deleted.
 """
 from __future__ import annotations
 
@@ -36,6 +38,9 @@ logger = logging.getLogger("hestia_hephaestus.setup.updater")
 TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 IMAGES = "ghcr.io/saibboriginal/hestia"
 COMPOSE = "docker-compose.global.yml"
+COMPOSE_READY = "docker-compose.images.yml"
+COMPOSE_PROGRAM = "docker:28-cli"      # the docker program with compose, for the throwaway container
+OPTIONAL = {"echo", "metis", "dummy"}  # a new one of these starts only from the installer (role, graphics card)
 NOTES_MAX = 12
 ANSWER_PATH = "/api/setup/update/answer"
 
@@ -233,9 +238,13 @@ class Updater:
         before = self._git("rev-parse", "HEAD")
         before_label = self.installed()["label"]
         branch = self._git("rev-parse", "--abbrev-ref", "HEAD")
+        before_tag = self.installed()["tag"]
+        kept = (self._load().get("previous_images") or {}) if back else {}
         images: dict[str, str] = {}
         touched: list[str] = []
-        restart_self = False
+        composed: list[str] = []
+        added: list[str] = []
+        restart_self = compose_self = False
         try:
             self._step(tr("Downloading the new code"))
             self._checkout(ref)
@@ -244,14 +253,34 @@ class Updater:
             plan = deployer.plan(self.repo, files)
             client = self._client()
             running = self._running(client)
-            rebuild = [s for s in plan.rebuild if s in running and s != "hephaestus"]
-            restart = [s for s in plan.restart if s in running]
+            in_image = self._in_image(client, running, before)
+            tag = self.installed()["tag"]
+            changed, new = self._compose_changes(before)
+            added = [s for s in new if s not in running and s not in OPTIONAL]
+            needs_compose = bool(changed & running or added or "hephaestus" in in_image)
+            can_compose = needs_compose and bool(tag and before_tag) and self._ready_made(client, "hephaestus")
             note = (tr("Hestia itself has a change that needs the computer: run the installer again with --update.")
-                    if "hephaestus" in plan.rebuild or self._compose_changed(before) else "")
-            touched = rebuild + restart
+                    if needs_compose and not can_compose else "")
+            if can_compose:
+                compose_self = "hephaestus" in changed or "hephaestus" in in_image
+                wanted = sorted((changed & running) - {"hephaestus"})
+            else:
+                added, wanted = [], []
+            rebuild = sorted(in_image - {"hephaestus", *wanted})
+            restart = [s for s in plan.restart if s in running and s not in wanted and s not in in_image]
+            touched = rebuild + restart + wanted + added
+            for svc in wanted + added + (["hephaestus"] if compose_self else []):
+                self._step(tr("Preparing the new version of {0}", svc))
+                if svc not in added:
+                    images[svc] = self._image_name(client.containers.get(f"hestia_{svc}"))
+                self._ready_image(client, svc, tag[1:], kept.get(svc, ""))
+            if wanted or added:
+                composed = wanted + added
+                self._step(tr("Restarting the changed parts"))
+                self._compose_up(client, composed, tag[1:])
             for svc in rebuild:
                 self._step(tr("Preparing the new version of {0}", svc))
-                images[svc] = self._new_image(client, svc, ref)
+                images[svc] = self._new_image(client, svc, tag, kept.get(svc, ""))
             if restart:
                 self._step(tr("Restarting the changed parts"))
                 self._restart(client, restart)
@@ -259,13 +288,22 @@ class Updater:
             bad = self.unhealthy(touched) if touched else []
             if bad:
                 raise UpdateFailed(tr("not answering: {0}", ', '.join(bad)))
-            restart_self = plan.restart_self and "hephaestus" in running
+            restart_self = plan.restart_self and "hephaestus" in running and not compose_self
+            self._patch(previous_images=images)
+            self._drop_old_images(client, {*images.values(), *kept.values(), f"{IMAGES}:hephaestus-{tag[1:]}"})
             self._finish(before, before_label, after_label, ok=True, back=back, detail=note)
         except Exception as exc:
             logger.warning("[🔄] event=update_failed target=%s error=%s — back to %s", ref, str(exc)[:300], before[:8])
-            self._undo(before, branch, images, touched)
+            compose_self = False
+            self._undo(before, branch, images, touched, composed, added, before_tag)
             self._finish(before, before_label, before_label, ok=False, back=back,
                          detail=tr("It didn't work ({0}): I went back to {1}.", str(exc)[:160], before_label))
+        if compose_self:
+            try:
+                self._compose_up(self._client(), ["hephaestus"], tag[1:], wait=False)
+            except Exception as exc:
+                logger.warning("[🔄] event=update_self_compose_failed error=%s fallback=restart", str(exc)[:200])
+                restart_self = True
         if restart_self:
             time.sleep(2)
             try:
@@ -281,16 +319,70 @@ class Updater:
         else:
             self._git("-c", "advice.detachedHead=false", "checkout", "--quiet", ref)
 
-    def _compose_changed(self, before: str) -> bool:
-        """The container settings (ports, folders, variables) changed between the two versions, comments aside: a
-        restart keeps the old ones, only the installer's ``docker compose up`` applies them."""
-        def settings(ref: str) -> list[str]:
-            text = self._git("show", f"{ref}:{COMPOSE}", check=False)
-            lines = (re.sub(r"(^|\s)#.*$", "", line).rstrip() for line in text.splitlines())
-            return [line for line in lines if line]
-        return settings(before) != settings("HEAD")
+    def _in_image(self, client, running: set[str], before: str) -> set[str]:
+        """Running modules whose image must change. Each is compared with the version of the image it really runs, not
+        with the code of before: a module left behind by an earlier update is brought up to date too."""
+        diffs: dict[str, list[str]] = {}
+        out = set()
+        for svc in running:
+            name = self._image_name(client.containers.get(f"hestia_{svc}"))
+            m = re.search(r"-(\d+\.\d+\.\d+)$", name) if name.startswith(IMAGES) else None
+            base = f"v{m[1]}" if m and self._git("tag", "-l", f"v{m[1]}", check=False) else before
+            if base not in diffs:
+                diffs[base] = self._git("diff", "--name-only", base, "HEAD").splitlines()
+            if deployer.in_image(self.repo, svc, diffs[base]):
+                out.add(svc)
+        return out
 
-    def _undo(self, before: str, branch: str, images: dict[str, str], touched: list[str]) -> None:
+    def _compose_changes(self, before: str) -> tuple[set[str], list[str]]:
+        """Modules whose container settings (ports, folders, variables) differ between the two versions, comments
+        aside, and modules that did not exist before: a restart keeps the old settings."""
+        def blocks(ref: str) -> dict[str, list[str]]:
+            out: dict[str, list[str]] = {}
+            current: list[str] | None = None
+            inside = False
+            for line in self._git("show", f"{ref}:{COMPOSE}", check=False).splitlines():
+                line = re.sub(r"(^|\s)#.*$", "", line).rstrip()
+                if not line:
+                    continue
+                if not line.startswith(" "):
+                    inside, current = line == "services:", None
+                elif inside and (m := re.match(r"^  ([a-z0-9_-]+):$", line)):
+                    current = out[m[1]] = []
+                elif current is not None:
+                    current.append(line)
+            return out
+        old, new = blocks(before), blocks("HEAD")
+        return ({s for s in new if s in old and new[s] != old[s]}, [s for s in new if s not in old] if old else [])
+
+    def _compose_up(self, client, services: list[str], version: str, *, wait: bool = True) -> None:
+        """``docker compose up`` of these modules only, from a throwaway container that sees Hestia's folder at the same
+        path it has on the computer (compose turns ``./x`` into that path)."""
+        me = client.containers.get("hestia_hephaestus").attrs
+        folder = next((m["Source"] for m in me.get("Mounts") or [] if m.get("Destination") == str(self.repo)), "")
+        drive = re.match(r"^([A-Za-z]):[\\/](.*)$", folder)
+        if drive:   # Docker Desktop on Windows: the same folder, as its Linux side calls it
+            folder = f"/run/desktop/mnt/host/{drive[1].lower()}/" + drive[2].replace("\\", "/")
+        project = ((me.get("Config") or {}).get("Labels") or {}).get("com.docker.compose.project", "")
+        if not folder or not project:
+            raise UpdateFailed(tr("I can't find Hestia's folder on the computer"))
+        command = ["docker", "compose", "-p", project, "-f", COMPOSE, "-f", COMPOSE_READY, "up", "-d", "--no-deps",
+                   "--no-build", *services]
+        if not wait:   # the answer and the notice go out before Hephaestus is replaced
+            command = ["sh", "-c", "sleep 3; exec " + " ".join(command)]
+        try:
+            client.containers.run(
+                COMPOSE_PROGRAM, command, entrypoint="", working_dir=folder, environment={"HESTIA_VERSION": version},
+                volumes={folder: {"bind": folder, "mode": "rw"},
+                         "/var/run/docker.sock": {"bind": "/var/run/docker.sock", "mode": "rw"}},
+                remove=True, detach=not wait, stdout=True, stderr=True)
+        except Exception as exc:
+            said = getattr(exc, "stderr", b"") or b""
+            said = said.decode("utf-8", "replace") if isinstance(said, bytes) else str(said)
+            raise UpdateFailed((said.strip().splitlines() or [str(exc)])[-1][:200]) from exc
+
+    def _undo(self, before: str, branch: str, images: dict[str, str], touched: list[str],
+              composed: list[str], added: list[str], before_tag: str) -> None:
         try:
             if branch and branch != "HEAD":
                 self._git("checkout", "--quiet", branch)
@@ -301,9 +393,16 @@ class Updater:
             logger.error("event=update_undo_git_failed error=%s", exc)
         try:
             client = self._client()
+            for svc in added:
+                if svc in composed and svc in self._running(client):
+                    client.containers.get(f"hestia_{svc}").remove(force=True)
+            again = [s for s in composed if s not in added]
+            if again:
+                self._compose_up(client, again, before_tag[1:])
             for svc, old in images.items():
-                secrets.recreate_with_env(svc, {}, client=client, image=old)
-            self._restart(client, [s for s in touched if s not in images])
+                if svc not in composed and svc != "hephaestus":
+                    secrets.recreate_with_env(svc, {}, client=client, image=old)
+            self._restart(client, [s for s in touched if s not in images and s not in added])
         except Exception as exc:
             logger.error("event=update_undo_containers_failed error=%s", exc)
 
@@ -347,17 +446,51 @@ class Updater:
         for svc in services:
             client.containers.get(f"hestia_{svc}").restart(timeout=30)
 
-    def _new_image(self, client, svc: str, ref: str) -> str:
-        """The new image for ``svc``, the container re-created on it. Returns the previous image id (for the undo)."""
-        box = client.containers.get(f"hestia_{svc}")
-        old_id = box.image.id
-        current = (box.attrs.get("Config") or {}).get("Image") or ""
-        version = ref[1:] if parse(ref) else ""
-        if current.startswith(IMAGES) and version:
-            image = f"{IMAGES}:{svc}-{version}"
+    @staticmethod
+    def _image_name(box) -> str:
+        """The ready-made image a container runs, by name; otherwise its id (a local build reuses the same name)."""
+        name = (box.attrs.get("Config") or {}).get("Image") or ""
+        if not name.startswith(IMAGES):
+            name = next((t for t in box.image.tags or [] if t.startswith(IMAGES)), "")
+        return name or box.image.id
+
+    def _ready_made(self, client, svc: str) -> bool:
+        try:
+            return self._image_name(client.containers.get(f"hestia_{svc}")).startswith(IMAGES)
+        except Exception as exc:
+            logger.warning("[🔄] event=update_image_unknown service=%s error=%s fallback=installer", svc, str(exc)[:120])
+            return False
+
+    @staticmethod
+    def _ready_image(client, svc: str, version: str, kept: str = "") -> str:
+        """The ready-made image of ``svc`` on this computer: already here, downloaded, or the ``kept`` one of before
+        (an older build is no longer on GitHub once an official version is out)."""
+        image = f"{IMAGES}:{svc}-{version}"
+        try:
+            client.images.get(image)
+            return image
+        except Exception:
+            pass
+        try:
             client.images.pull(image)
+        except Exception as exc:
+            if not kept:
+                logger.warning("[🔄] event=update_image_not_found image=%s error=%s", image, str(exc)[:200])
+                raise UpdateFailed(tr("the new version of {0} did not download", svc)) from exc
+            logger.warning("[🔄] event=update_image_not_found image=%s error=%s fallback=kept", image, str(exc)[:120])
+            client.images.get(kept).tag(IMAGES, f"{svc}-{version}")
+        return image
+
+    def _new_image(self, client, svc: str, tag: str, kept: str = "") -> str:
+        """The new image for ``svc``, the container re-created on it. Returns the previous image (for the way back)."""
+        box = client.containers.get(f"hestia_{svc}")
+        old = self._image_name(box)
+        if old.startswith(IMAGES) and tag:
+            image = self._ready_image(client, svc, tag[1:], kept)
         else:
-            image = current or f"hestia-{svc}"
+            image = (box.attrs.get("Config") or {}).get("Image") or f"hestia-{svc}"
+            if image.startswith((IMAGES, "sha256:")):   # a local build never takes the name of a ready-made image
+                image = f"hestia-{svc}"
             build = _compose_build(self.repo, svc)
             if not build:
                 raise UpdateFailed(tr("I don't know how to build {0}", svc))
@@ -365,7 +498,23 @@ class Updater:
         ok, detail = secrets.recreate_with_env(svc, {}, client=client, image=image)
         if not ok:
             raise UpdateFailed(f"{svc}: {detail}")
-        return old_id
+        return old
+
+    @staticmethod
+    def _drop_old_images(client, keep: set[str]) -> None:
+        """A build after every change would fill the disk: of the ready-made images only those of a container (also a
+        stopped one) and those of the version before stay. The others can be downloaded again."""
+        try:
+            used = {c.attrs.get("Image") for c in client.containers.list(all=True)}
+            for image in client.images.list(name=IMAGES):
+                names = [t for t in image.tags if re.search(r":[a-z0-9_]+-\d+\.\d+\.\d+$", t)]
+                if image.id in used or not names or len(names) != len(image.tags) or keep & {image.id, *names}:
+                    continue
+                for name in names:
+                    client.images.remove(name)
+                logger.info("event=update_old_image_deleted image=%s", names[0])
+        except Exception as exc:
+            logger.warning("[🔄] event=update_old_images_kept error=%s", str(exc)[:200])
 
 
 def _compose_build(repo: Path, svc: str) -> tuple[str, str] | None:

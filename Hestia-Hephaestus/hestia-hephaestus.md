@@ -506,8 +506,12 @@ telegram/token|code|claim, backup) are called by the WebUI through the Hub (`/ap
   containers: image change → pull `ghcr.io/saibboriginal/hestia:<svc>-<ver>` when the container runs a ready-made
   image, else Docker SDK build from the compose `build` (read as text), then `recreate_with_env(image=…)`; others
   restart; health through the Hub; any error/unhealthy → previous commit and previous images, restart, notice.
-  Hephaestus restarts itself last; its own image change, and new container settings in
-  `docker-compose.global.yml` (comments aside), are left to the installer: the final notice says to run it with `--update`. MCP tools `updates_status`,
+  What is inside an image (pages, libraries: `deployer.in_image`, read from the Dockerfile) is compared with the version
+  of the image each module runs, so a module left behind catches up. Hephaestus restarts itself last. New container settings in `docker-compose.global.yml` (comments aside), a new module
+  and a new image of Hephaestus go through `docker compose up -d --no-deps` of a throwaway `docker:28-cli` container,
+  when the install runs ready-made images; a copy built from the code is told to run the installer with `--update`.
+  «Back» uses the images still on the disk (`previous_images` in the state); after an update the ready-made images that
+  no container uses and that are not of the version before are deleted. MCP tools `updates_status`,
   `updates_install`, `updates_rollback` (Telegram «Updates»).
 
 
