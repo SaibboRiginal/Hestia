@@ -77,8 +77,8 @@ on the automatic sign-in of the system for a restart without you). What you save
 is made on the computer every 8 minutes when something changed, and if a power cut ruins them they come back from it.
 
 **Più macchine (central + satellites).** On the always-on machine (a Pi, a mini PC) install with `--role central`;
-on the PC with the video card open Sistema → **Macchine** → «Link a machine» on the central one and paste the
-command it shows on the PC (`… --join CODE --central IP`, code valid 10 minutes). The PC then runs only voice and
+on the PC with the video card open Connections → **Computers and phones** → «Link a computer»: it gives a file to open with two
+clicks, or a code to write on the other computer (valid twelve hours, once); on Mac and Linux one line to paste. The PC then runs only voice and
 model training plus a small Hub that passes everything to the central one, and on Windows Atlas (web search and house
 listings with the PC's Edge, only while the PC is on); its Ollama listens on the home network
 (Linux: systemd drop-in, ufw opened to the LAN for 11434/19031; Windows: `OLLAMA_HOST=0.0.0.0` for the user,
