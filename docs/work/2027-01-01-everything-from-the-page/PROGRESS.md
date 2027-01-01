@@ -16,4 +16,5 @@
 - [ ] File with address and code, «linked» at the end, texts of `link.py`, new page in place of Machines
 
 ## 3.4 Smaller ones
-- [ ] Google step line, Android phone
+- [x] Google step line (already there), Android phone with ready links
+- [ ] Not tried: a real phone with MacroDroid

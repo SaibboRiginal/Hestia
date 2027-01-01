@@ -14692,6 +14692,22 @@ paths:
       responses:
         "200": {description: "{local, tokenRequired, deviceNeeded} (deviceNeeded: every device must be recognised, this one asks through /api/webui/devices/ask)"}
 
+  /api/webui/phone/{key}:
+    get:
+      tags: [WebUI]
+      summary: What a phone tells (at home or out, charging, a notice), with the phone's own key in the address
+      description: Opened by MacroDroid on the phone; handed to Hecate `/api/gateway/phone/push`, which checks the key. No token required.
+      servers:
+        - url: http://localhost:19015
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string}}
+        - {name: home, in: query, schema: {type: string, enum: ["yes", "no"]}}
+        - {name: app, in: query, description: "a notice: with title and text", schema: {type: string}}
+      responses:
+        "200": {description: "{status: ok}"}
+        "401": {description: Not the key of the phone}
+        "503": {description: Phone not linked}
+
   /api/webui/secure:
     get:
       tags: [WebUI]

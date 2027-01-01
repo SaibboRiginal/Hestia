@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **Source** | user via external chat |
-| **Status** | In progress: §3.1 built; §3.2-3.4 to build, their look waits for the owner's choice |
+| **Status** | In progress: §3.1 and §3.4 built; §3.2-3.3 to build, their look waits for the owner's choice |
 
 ## 1. Today (verified in code)
 - The installer asks nothing and prints in a console for up to an hour; a wrong guess means «run it again with…».
@@ -45,8 +45,11 @@ the command stay for unattended use.
 One file to open, with address and code inside; it also trusts the safe address and prepares the web search that starts
 with the computer. At the end the page says «linked». Plain names («this is the home of Hestia», «you are here»).
 
-### 3.4 Smaller ones
-One line in the Google step on why the github.io address is needed; the Android phone linked by Hestia's own app.
+### 3.4 The phone that says whether he is home
+Checked: an app that lives in the browser sees neither the Wi-Fi nor the notices of the phone in the background, so Hestia's
+own app cannot do it. One free program (MacroDroid) and one link for each thing to tell, the key inside: nothing to compose.
+The WebUI receives it, because the old address answered only on Hestia's own computer. «Out» needs the address from outside.
+The line that explains the github.io address in the Google step was already there (dossier `2026-12-31-faults-of-1-2-0`).
 
 ## 4. New feature checklist (`docs/MARKO-RULES.md`)
 1. Real job for the owner: talking to Hestia from any computer; installing without a console.
@@ -66,4 +69,5 @@ One line in the Google step on why the github.io address is needed; the Android 
 - [x] A hand-made Caddy is replaced and a client that trusted its authority gets a valid answer, nothing to do again.
 - [x] 443 taken by another program, or refused by the system: the site starts with https on 19443.
 - [ ] `Hestia.cmd` opened on a real Windows; the profile on a real Mac.
-- [ ] §3.2-3.4.
+- [ ] §3.4 tried with a real phone.
+- [ ] §3.2-3.3.

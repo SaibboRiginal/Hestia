@@ -46,6 +46,7 @@ public class TokenAuthMiddleware
                  || path == "/api/webui/app/about" || path == "/api/webui/app/files")
                 && HttpMethods.IsGet(context.Request.Method))
             // A device not recognised yet asks to enter and looks at its own request.
+            || (path.StartsWith("/api/webui/phone/") && HttpMethods.IsGet(context.Request.Method))       // its own key, checked by who keeps it
             || ((path == "/api/webui/devices/ask" || path.StartsWith("/api/webui/devices/ask/") || path == "/api/webui/devices/back") && HttpMethods.IsPost(context.Request.Method)))
         {
             await _next(context);
