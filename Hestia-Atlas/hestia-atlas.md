@@ -162,3 +162,6 @@ The Hub registration declares `when_to_use`, `manual` and `title`: in Oracle's o
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): Atlas starts again from its folder (it did not find `hestia_common`, and its
 old port 19014 is Metis's); a parameter that is the whole address is no longer encoded; the browser no longer closes before
 the page opens; a missing browser is a 503; `atlas_recipe` without a name lists the recipes, as its description says.
+
+**2027-01-01** (dossier `docs/work/2026-12-31-all-listing-data`): extension 1.1.0 also tells when the site answers 404 or 410 to a listing the owner
+opened (address and answer only, no page); `/api/fetch/opened` takes `status`.

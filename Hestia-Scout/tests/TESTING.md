@@ -38,3 +38,7 @@ is nothing; a site that refuses is left alone for hours; only listings of the tw
 The same file (2027-01-01): what the owner says of a house is kept, reaches the opinion and can be taken away; a «No» in the rows of a
 listing is an answer, no row is told twice, a row that says more than the field stays, a name without letters is no agent.
 Garage and terrace told only in the rows: the page, the comparison and the search agree on there, not there, not said.
+
+`tests/test_listing_data.py` (2027-01-01): old hidden houses are deleted and only their address stays, one put back meanwhile is not, what
+counts as gone (404, 410, words on a page without a house; never a block, an error or a description), the second look a day later,
+a site that says it of every listing is not believed, favourites stay, the owner who finds a listing gone.

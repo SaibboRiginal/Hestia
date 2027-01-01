@@ -28,3 +28,5 @@ By hand, on a computer with Edge: `run_host.bat` (or `./run_host.sh`), then `htt
 `tests/test_link.py` (`unit`) ✅ PASSING: Atlas alone linked to a central home.
 
 `tests/test_link.py` also: one confirmation, one rule, among the start-up apps and off again without a trace.
+
+`tests/test_opened.py` also: a listing that is gone is handed over without its page. By hand: `tests/opened_page_check.py` (410 too) ✅ 2027-01-01.

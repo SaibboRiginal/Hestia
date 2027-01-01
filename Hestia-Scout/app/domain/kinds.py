@@ -19,6 +19,13 @@ def kind_of(title: str, property_type: str = "") -> str:
     return ""
 
 
+def type_in(title: str) -> str:
+    """«Trilocale», «Villa»: the kind a title starts with, for the site that gives it only there."""
+    low = str(title or "").strip().lower()
+    found = [w for kind in ("flat", "house") for w in words(f"scout.kind.{kind}") if low.startswith(w)]
+    return max(found, key=len).capitalize() if found else ""
+
+
 def at_auction(title: str) -> bool:
     """The starting price of an auction is not a price to compare."""
     return any(w in str(title or "").lower() for w in words("scout.kind.auction"))

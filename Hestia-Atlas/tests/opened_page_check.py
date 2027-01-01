@@ -21,12 +21,12 @@ PAGE = f"""<html><head><meta property="og:title" content="Flat"><script>var s="{
 <form>{SECRETS[1]}<input value="{SECRETS[0]}"></form></div></div></div><script id="__NEXT_DATA__" type="application/json">{json.dumps(DATA)}</script></body></html>"""
 
 
-def handed_over(html: str, url: str, then: str = "") -> list[dict]:
+def handed_over(html: str, url: str, then: str = "", status: int = 200) -> list[dict]:
     """The messages ``page.js`` sends for this page; ``then``: the site changes page in the same tab before it looks."""
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="msedge")
         page = browser.new_page()
-        page.route("**/*", lambda r: r.fulfill(status=200, content_type="text/html; charset=utf-8", body=html) if r.request.is_navigation_request() else r.abort())
+        page.route("**/*", lambda r: r.fulfill(status=status, content_type="text/html; charset=utf-8", body=html) if r.request.is_navigation_request() else r.abort())
         page.goto(url)
         page.evaluate("() => { window.sent = []; window.chrome = { runtime: { sendMessage: async (m) => { window.sent.push(m); } } }; }")
         page.evaluate("(code) => { (0, eval)(code); }", (ROOT / "extension" / "page.js").read_text(encoding="utf-8"))
@@ -50,4 +50,5 @@ if __name__ == "__main__":
     assert not [s for s in SECRETS if s in sent[0]["html"]], sent
     assert handed_over(PAGE, LISTING, then="/utente/messaggi/") == [] == handed_over(PAGE, LISTING, then="/annunci/2/")
     assert handed_over("<html><body><p>Are you a person?</p></body></html>", LISTING) == []
+    assert handed_over(PAGE, LISTING, status=410) == [{"url": LISTING, "status": 410}]        # gone: nothing of the page leaves
     print("ok")

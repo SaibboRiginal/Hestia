@@ -47,11 +47,11 @@ export class ScoutListings extends HestiaElement {
     .rb { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--text-2); cursor: pointer; } .rb:hover { color: var(--accent); } .rb[aria-pressed=true] { background: var(--accent); color: var(--accent-contrast); }
     .ft { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 7px; } .lc:not(.row1), .lc:not(.row1) .tx { display: flex; flex-direction: column; } .lc:not(.row1) .tx { flex: 1; } .hide { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 11px; margin-right: -4px; border: 1px solid var(--border-strong); border-radius: 99px; background: none; color: var(--text-2); font: 500 13px/1 var(--font-sans); cursor: pointer; } .hide:hover { background: var(--surface-2); color: var(--text); }
     .tt { font-weight: 600; margin-top: 5px; } .fa { color: var(--text-3); font-size: 13.5px; margin-top: 3px; } .no { font-size: 13.5px; margin-top: 7px; }
-    .split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; } scout-map { height: clamp(320px, calc(100dvh - 330px), 760px); position: sticky; top: 12px; }
+    .split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; --tall: max(440px, calc(100dvh - 380px)); } scout-map, .list { height: var(--tall); } .list { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 1px 6px 1px 1px; }
     .rows { display: grid; gap: 11px; } .row1 { display: grid; grid-template-columns: 124px minmax(0, 1fr) auto; gap: 13px; align-items: center; padding: 10px; } .row1 .ph { aspect-ratio: 4 / 3; border-radius: 13px; } .row1 .price { font-size: 17px; } .row1 .tt { margin-top: 2px; font-weight: 500; font-size: 14px; } .row1 .no { margin-top: 4px; }
     .row1 .bt { align-self: start; padding: 4px 4px 0 0; } .out { min-width: 0; font-size: 13.5px; font-weight: 600; color: var(--accent); }
     .row1[data-on=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); } .lost { color: var(--text-3); font-size: 13.5px; margin: 10px 4px 0; } .more { align-self: center; }
-    @media (max-width: 1000px) { .split { grid-template-columns: minmax(0, 1fr); gap: 12px; } scout-map { height: 46dvh; position: relative; top: 0; } }
+    @media (max-width: 1000px) { .split { grid-template-columns: minmax(0, 1fr); gap: 12px; } scout-map { height: 46dvh; } .list { height: auto; overflow: visible; padding: 0; } }
     @media (max-width: 480px) { .seg button { flex: 1; } .want { line-height: 1.95; } .row1 { grid-template-columns: 104px minmax(0, 1fr) auto; } .bar input { flex: 1; } }
   `];
 
@@ -128,7 +128,7 @@ export class ScoutListings extends HestiaElement {
     const o = this.o!;
     if (this.flag === 'favorite') return tr('The heart on a house brings it here.');
     if (this.flag === 'visit') return tr('Open a house and say when you go: it goes in your calendar too.');
-    if (this.flag === 'discarded') return tr('I never show them again, unless you put them back.');
+    if (this.flag === 'discarded') return o.keep_days ? tr('You can put them back. {0} days after you hid them I delete them.', o.keep_days) : tr('I never show them again, unless you put them back.');
     if (this.flag === 'outside') return tr('Something important is not as you want it: the reason is on each one.');
     if (this.flag === 'to_complete') return tr('The email said only a little of them. On the computer with my extension, a touch opens the listing and I read it while you look at it.');
     if (!o.today) return isSet(o.wish) ? tr("When one like this comes out, I'll tell you.") : tr('They come from the alert emails of the property sites.');
@@ -180,7 +180,7 @@ export class ScoutListings extends HestiaElement {
       <div class="split">
       ${placed.length ? html`<scout-map ?dark=${this.ctx.theme === 'dark'} .points=${placed.map(l => ({ id: l.id, lat: l.lat!, lon: l.lon!, label: short(l.price), title: l.title, fav: l.flag === 'favorite' }))} .places=${this.o?.places ?? []} active=${this.picked} ?placing=${this.placing} @pick=${(e: CustomEvent) => this.pick(e.detail)}
           @spot=${(e: CustomEvent) => { this.spot = e.detail; this.placing = false; this.pinning = true; }}></scout-map>` : html`<hxk-state kind="empty" text=${tr('I do not know where these houses are.')}></hxk-state>`}
-      <div><div class="rows">${this.items.map(l => this.line(l))}</div>${lost && placed.length ? html`<div class="lost">${tr('{0} without a place on the map: the listing does not say the address.', plural(lost, 'house', 'houses'))}</div>` : nothing}</div></div>`;
+      <div class="list"><div class="rows">${this.items.map(l => this.line(l))}</div>${lost && placed.length ? html`<div class="lost">${tr('{0} without a place on the map: the listing does not say the address.', plural(lost, 'house', 'houses'))}</div>` : nothing}</div></div>`;
   }
   private body() {
     if (this.items.length) return html`${this.map ? this.onMap() : html`<div class="grid">${this.items.map(l => this.card(l))}</div>`}

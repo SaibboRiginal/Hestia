@@ -89,3 +89,11 @@ def test_a_listing_left_out_says_why(door, monkeypatch):
     monkeypatch.setattr(opened.requests, "post", lambda *_a, **_k: Answer)
     said = client.post("/api/fetch/opened", json=LISTING, headers={"origin": opened.EXTENSION}).json()
     assert said == {"status": "left_out", "message": "a home to rent"}
+
+
+def test_a_listing_that_is_gone_is_handed_over_without_its_page(door):
+    client, sent = door
+    mine = {"origin": opened.EXTENSION}
+    gone = {"url": LISTING["url"], "status": 410}
+    assert client.post("/api/fetch/opened", json=gone, headers=mine).status_code == 200 and sent[0][1] == gone
+    assert client.post("/api/fetch/opened", json={**gone, "status": 200}, headers=mine).status_code == 422 and len(sent) == 1

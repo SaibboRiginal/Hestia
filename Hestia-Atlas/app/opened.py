@@ -31,7 +31,8 @@ router = APIRouter()
 
 class OpenedPage(BaseModel):
     url: str = Field(min_length=8, max_length=2000)
-    html: str = Field(min_length=100, max_length=8_000_000)
+    html: str = Field("", max_length=8_000_000)
+    status: int = 200          # what the site answered to the browser
 
 
 @router.post("/api/fetch/opened")
@@ -45,12 +46,14 @@ def opened_page(req: OpenedPage, request: Request):
     path, reader = READERS.get(parts.hostname or "", ("", ""))
     if not reader or parts.scheme != "https" or not re.match(path, parts.path):
         raise HTTPException(status_code=422, detail="not a page Hestia reads")
+    if len(req.html) < 100 and req.status not in (404, 410):
+        raise HTTPException(status_code=422, detail="no page")
     if _is_blocked(req.html):
         return {"status": "check"}
     hub = os.getenv("HUB_API_URL", "http://localhost:19001/api").rstrip("/")
     try:
         answer = requests.post(f"{hub}/route/{reader}", timeout=22, json={
-            "method": "POST", "headers": {}, "query": {}, "body": req.model_dump(), "timeout_seconds": 20})
+            "method": "POST", "headers": {}, "query": {}, "body": req.model_dump(exclude_defaults=True), "timeout_seconds": 20})
         said = answer.json() if answer.ok else {}
     except (requests.RequestException, ValueError) as exc:
         logger.warning("event=opened_page_not_delivered url=%s error=%s", req.url[:200], str(exc)[:200])

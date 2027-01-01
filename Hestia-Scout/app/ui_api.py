@@ -33,7 +33,7 @@ from evaluators.oracle_evaluator import OracleEvaluator
 from domain.listing_status import ListingStatus
 from domain.places import city_of
 from domain import opinion as opinions
-from domain.kinds import alike, at_auction, kind_of, not_shown_yet
+from domain.kinds import alike, at_auction, kind_of, not_shown_yet, type_in
 from domain.house_facts import complete, from_text, rows_left, says_no, things_of
 from domain.wish import MUSTS, Wish, ground_floor, judge, money, no_lift
 from worker.sites.labels import has
@@ -278,6 +278,7 @@ def detail_view(record: dict) -> dict:
     view["features"] = not_shown_yet([str(f) for f in (p.get("additional_features") or [])][:40], view)
     view["text_read"] = not text_to_read(p)
     view = complete(view, p)
+    view["property_type"] = view["property_type"] or type_in(view["title"]) or None
     return {**view, "characteristics": rows_left(view["characteristics"], view)}
 
 
@@ -518,6 +519,7 @@ def overview(views: list[dict], wish: Wish) -> dict:
             "favorite": len(filter_views(views, flag="favorite")), "visit": len(filter_views(views, flag="visit")),
             "outside": len(filter_views(views, flag="outside")), "discarded": len(filter_views(views, flag="discarded")),
             "to_complete": len(filter_views(views, flag="to_complete")),
+            "keep_days": scout_settings.get_int(scout_settings.DISCARDED_DAYS, 0),
             "today": len(today), "today_kept": sum(1 for v in today if v["fits"]), "wish": wish.as_dict()}
 
 

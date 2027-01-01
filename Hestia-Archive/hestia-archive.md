@@ -76,7 +76,7 @@ It stores and serves all persistent state through generic APIs.
 
 | Method | Path | Description |
 |---|---|---|
-| `POST` | `/api/entities` | Upsert one entity |
+| `POST` | `/api/entities` | Upsert one entity (merged key by key; `replace: true` puts the payload in place of the stored one and drops its vector) |
 | `POST` | `/api/entities/search` | Generic hybrid search |
 | `GET` | `/api/entities/records` | Raw rows (domain, status, limit); `include_embedding=false` drops the vectors (module UIs) |
 | `POST` | `/api/module/maintenance/reconcile` | Run generic maintenance reconcile (standard contract) |

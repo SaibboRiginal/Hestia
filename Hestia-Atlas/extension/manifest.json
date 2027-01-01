@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Hestia",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Hands to your own Hestia the house listings you open on Idealista and Immobiliare.it. Nothing goes anywhere else.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAngxTsgZNQzzDGfOFkMKNRZF/1yDK+re1WLpdRNgLforYyCW7YSSGH/fAirwoFVqudS8VZ0fTzf+ZrZ8uidzsq4WQCPbVrzgeJCrNI42nEwRgE/25rd8mDcQVsPvpGSm7jz5BoUbPpxXstw5MUha/x8KUof2cU9N+zw+CcRp5GWHh94GJsiAOH8lS/6K8mpoNBGpH/U437ZOPdO16aOMB0juDtGS/ptV5WMGuY2ocF7gG4mmxV8Xt++DiSiWP7Mkk0k7u4YynKspVpWvB6nIih27RQuuNZqLKReMZz0QuYtbGRUeimwMIqVQx7IRUQzKj1p2jRvb6m4Di9J8Fl7PFywIDAQAB",
   "action": {},

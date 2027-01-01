@@ -84,6 +84,11 @@ const opened = location.pathname;
 setTimeout(async () => {
   try {
     if (location.pathname !== opened || !LISTING.test(opened)) return;        // the site went to another page meanwhile
+    const status = performance.getEntriesByType('navigation')[0]?.responseStatus;
+    if (status === 404 || status === 410) {       // the site says that this listing is gone: nothing of the page is needed
+      await chrome.runtime.sendMessage({ url: location.origin + opened, status });
+      return;
+    }
     const html = listing(opened);
     if (html) await chrome.runtime.sendMessage({ url: location.origin + opened, html });
   } catch (error) {

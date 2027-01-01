@@ -122,18 +122,99 @@ def _record(flag, days=None, status="active"):
     return {"entity_id": f"{flag}{days}", "status": status, "payload": {"user_flag": flag, **at}}
 
 
-def test_only_old_discarded_houses_leave(monkeypatch):
+class _Houses(_Vault):
+    """Archive with its houses: a payload is merged, or takes the place of the old one (``replace``)."""
+    def __init__(self, *records):
+        super().__init__()
+        self.rows = {r["entity_id"]: r for r in records}
+
+    def get_entity_map(self, domain, status="active", **_kw):
+        return {k: dict(r) for k, r in self.rows.items() if r["status"] == status}
+
+    def upsert_entity(self, body):
+        old = {} if body.get("replace") else self.rows.get(body["entity_id"], {}).get("payload") or {}
+        self.rows[body["entity_id"]] = {**body, "payload": {**old, **body["payload"]}}
+        return super().upsert_entity(body)
+
+
+def _worker(*records):
     from worker import runner
     w = runner.ScoutWorker.__new__(runner.ScoutWorker)
-    w.target_domain, w.vault = "d", _Vault()
-    monkeypatch.setattr(runner.scout_settings, "get_int", lambda *_a: 30)
-    w._hide_old_discarded([_record("discarded", 40), _record("discarded", 5), _record("favorite", 40), _record("discarded")])
-    assert [(b["entity_id"], b["status"], sorted(b["payload"])) for b in w.vault.sent] == [
-        ("discarded40", "inactive", []), ("discardedNone", "active", ["flagged_at"])]      # its time starts now
-    w.vault.sent.clear()
+    w.target_domain, w.vault, w._alive, w.geocoder = "d", _Houses(*records), {}, None
+    return w
+
+
+def test_only_old_discarded_houses_are_deleted(monkeypatch):
+    from worker import runner
+    rows = [_record("discarded", 40), _record("discarded", 5), _record("favorite", 40), _record("discarded"), _record("discarded", 50, "inactive")]
+    w = _worker(*rows)
     monkeypatch.setattr(runner.scout_settings, "get_int", lambda *_a: 0)
-    w._hide_old_discarded([_record("discarded", 400)])
-    assert not w.vault.sent                                 # 0 = never
+    w._forget_old_discarded([r for r in rows if r["status"] == "active"])
+    assert {k: r["status"] for k, r in w.vault.rows.items() if r["status"] == "forgotten"} == {}       # 0 = never
+    monkeypatch.setattr(runner.scout_settings, "get_int", lambda *_a: 30)
+    w._forget_old_discarded([r for r in rows if r["status"] == "active"])
+    gone = {k: r["payload"] for k, r in w.vault.rows.items() if r["status"] == "forgotten"}
+    assert sorted(gone) == ["discarded40", "discarded50"] and all(set(p) == {"url", "forgotten_at"} for p in gone.values())      # nothing else is kept
+    assert w.vault.rows["discardedNone"]["payload"]["flagged_at"]                          # its time starts now
+    assert runner.is_hidden(w.vault.rows["discarded40"])                                  # an email does not bring it back
+
+
+def test_a_house_put_back_meanwhile_is_not_deleted(monkeypatch):
+    from worker import runner
+    read = _record("discarded", 40)
+    w = _worker({**read, "payload": {**read["payload"], "user_flag": "none"}})
+    monkeypatch.setattr(runner.scout_settings, "get_int", lambda *_a: 30)
+    w._forget_old_discarded([read])
+    assert w.vault.rows["discarded40"]["status"] == "active"
+
+
+DAYS = 86400
+
+
+@pytest.mark.parametrize("answer, flag, ago, other_opens, ends", [
+    ({"gone_at": 1}, "", 2, True, "forgotten"),
+    ({"gone_at": 1}, "discarded", 2, True, "forgotten"),
+    ({"gone_at": 1}, "", 0.5, True, "inactive"),                                     # the second look is a day later
+    ({"gone_at": 1}, "", 2, False, "inactive"),                                      # the site says it of every listing
+    ({"gone_at": 1}, "favorite", 2, True, "inactive"),
+    ({"pending_steps": {"listing_content_enrichment": True}}, "", 2, True, "inactive"),        # blocked, no answer, an error
+    ({"gone_at": 0}, "", 2, True, "active"),                                         # it is there again
+])
+def test_a_listing_is_deleted_only_when_the_site_says_twice_it_is_gone(monkeypatch, answer, flag, ago, other_opens, ends):
+    import time
+    from urllib.parse import urlparse
+    from worker import runner
+    w = _worker({"entity_id": IDE, "status": "inactive", "payload": {"url": IDE, "listing_status": "sold", "user_flag": flag, "gone_at": time.time() - ago * DAYS}})
+    w._alive = {urlparse(IDE).netloc: time.time()} if other_opens else {}
+    monkeypatch.setattr(runner, "enrich_payload_from_listing", lambda p, **_k: {**p, **answer})
+    w._forget_gone()
+    assert w.vault.rows[IDE]["status"] == ends
+
+
+@pytest.mark.parametrize("status, html, blocked, gone", [
+    (404, "<p>x</p>", False, True), (410, "<p>x</p>", False, True), (404, "<p>x</p>", True, False), (403, "<p>x</p>", True, False), (500, "<p>x</p>", False, False),
+    (200, "<p>Annuncio rimosso</p>", False, True),
+    (200, '<strong class="price">200.000 €</strong><div class="comment">Immobile venduto arredato</div>', False, False),       # words of the description
+])
+def test_what_counts_as_gone(status, html, blocked, gone):
+    from core.atlas_client import FetchResult
+    from worker import extractor
+    page = FetchResult(html=html, url=IDE, final_url=IDE, fetch_method="t", http_status=status, blocked=blocked)
+    extractor._refused.clear()
+    assert bool(extractor.enrich_payload_from_listing({"url": IDE, "title": "Casa", "price": 200000}, page=page).get("gone_at")) is gone
+    extractor._refused.clear()
+
+
+def test_a_listing_the_owner_finds_gone_is_deleted_at_once_but_not_a_favourite():
+    w = _worker({"entity_id": IDE, "status": "active", "payload": {"url": IDE, "title": "Casa"}},
+                {"entity_id": IMM, "status": "active", "payload": {"url": IMM, "user_flag": "favorite"}})
+    assert (w.gone_opened(IDE), w.gone_opened(IMM), w.gone_opened("https://x.test/1")) == ("deleted", "kept", "unknown")
+    assert w.vault.rows[IDE]["status"] == "forgotten" and w.vault.rows[IMM]["payload"]["listing_status"] == "sold"
+
+
+def test_the_kind_of_home_is_read_in_the_title_when_the_site_gives_it_only_there():
+    from domain.kinds import type_in
+    assert (type_in("Trilocale in vendita in Via Prova"), type_in("Villetta in vendita"), type_in("Via Prova 1")) == ("Trilocale", "Villetta", "")
 
 
 def test_a_hidden_house_is_not_new_again(monkeypatch):
@@ -286,8 +367,11 @@ def test_a_site_that_blocks_does_not_stop_the_other(monkeypatch):
 
         def cleanup_entities(self, *_a, **_k):
             return {}
+
+        def get_entity_map(self, *_a, **_k):
+            return {}
     w = runner.ScoutWorker.__new__(runner.ScoutWorker)
-    w.target_domain, w.vault, w.geocoder = "d", Vault(), None
+    w.target_domain, w.vault, w.geocoder, w._alive = "d", Vault(), None, {}
     monkeypatch.setattr(runner, "enrich_payload_from_listing", page)
     monkeypatch.setattr(runner, "enrich_payload_geolocation", lambda payload, _geo: payload)
     monkeypatch.setattr(runner.ScoutWorker, "enable_listing_enrichment", property(lambda self: True))

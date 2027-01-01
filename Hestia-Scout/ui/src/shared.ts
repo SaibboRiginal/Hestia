@@ -15,7 +15,7 @@ export interface Check { state: 'yes' | 'no' | 'ask'; text: string }
 export interface Wish { towns: string[]; price_max: number; rooms_min: number; surface_min: number; must: string[] }
 export interface Overview {
   todo: number; just_right: number; favorite: number; visit: number; outside: number; discarded: number; to_complete: number;
-  today: number; today_kept: number; wish: Wish; places?: Pin[]; pin_icons?: string[]; roads?: boolean;
+  today: number; today_kept: number; keep_days?: number; wish: Wish; places?: Pin[]; pin_icons?: string[]; roads?: boolean;
 }
 /** A place of the owner on the map. `exact` false: only its town is known, so no way is measured to it. */
 export interface Pin { id: string; name: string; icon: string; kind: string; address: string; lat: number; lon: number; exact: boolean }
@@ -43,7 +43,7 @@ export interface ListingDetail extends Listing {
   contract: string | null; ownership: string | null; occupancy: string | null; garage: string | boolean | null; balconies: string | boolean | null;
   terrace: string | boolean | null; garden: string | boolean | null; cellar: string | boolean | null; windows?: string; works_done?: string;
   /** What comes from the text of the listing, not from its data: field → the words it was read from. */
-  read: Record<string, string>; missing: string[]; text_read: boolean; tastes: Tastes;
+  read: Record<string, string>; text_read: boolean; tastes: Tastes;
   /** What the owner said of this house, written down by the assistant. */
   note_mine: string;
 }

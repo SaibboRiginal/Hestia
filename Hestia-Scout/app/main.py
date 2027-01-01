@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from tools.geocoding import GeocodingService
 from tools.retrieval import ScoutRetrievalService
 from tools.schemas import ModuleToolQueryRequest, RealEstateSearchRequest
-from worker.extractor import page_to_read, site_refuses
+from worker.extractor import GONE_HTTP, page_to_read, site_refuses
 from worker.runner import ScoutWorker
 from core import scout_settings
 from core.atlas_client import FetchResult
@@ -304,7 +304,8 @@ def scout_unread_pages():
 
 class OpenedPage(BaseModel):
     url: str = Field(min_length=8, max_length=2000)
-    html: str = Field(min_length=100, max_length=8_000_000)
+    html: str = Field("", max_length=8_000_000)
+    status: int = 200                 # what the site answered: 404 and 410 = the listing is gone
 
 
 @api_app.post("/api/scout/opened-page")
@@ -313,6 +314,17 @@ def scout_opened_page(req: OpenedPage):
     url = normalize_listing_url(req.url)
     if not is_listing(req.url):
         raise HTTPException(status_code=422, detail="not a listing of a known site")
+    if req.status in GONE_HTTP:
+        try:
+            done = worker.gone_opened(url)
+        except Exception as exc:  # noqa: BLE001: Archive down; it is asked again the next time they open it
+            logger.warning("[🔄] event=scout_gone_opened_failed url=%s error=%s", url, why(exc)[:200])
+            raise HTTPException(status_code=503, detail=tr("archive not reachable")) from exc
+        ui_store.records(fresh=True)
+        return {"status": "left_out", "why": "gone", "message": tr("This listing is gone: I deleted the house") if done == "deleted"
+                else tr("This listing is gone: I keep the house because you like it or you have a visit") if done == "kept" else tr("This listing is gone")}
+    if len(req.html) < 100:
+        raise HTTPException(status_code=422, detail="no page")
     page = FetchResult(html=req.html, url=url, final_url=url, fetch_method="opened_by_owner", content_length=len(req.html))
     try:
         why_not = worker.left_out(url, page)

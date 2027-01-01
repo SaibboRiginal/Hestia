@@ -10928,8 +10928,8 @@
   "Video or virtual tour {0}": "Video o visita virtuale {0}",
   "Open on {0}": "Apri su {0}",
   "These are the facts of the email only: I have not been able to open the page of the listing yet.": "Questi sono solo i dati della mail: non sono ancora {g:riuscita|riuscito} ad aprire la pagina dell'annuncio.",
-  "Keep discarded houses": "Tieni le case scartate",
-  "After this many days a discarded house leaves the page for good, and does not come back with the next emails. 0 = never.": "Dopo questi giorni una casa scartata lascia la pagina per sempre e non torna con le mail successive. 0 = mai.",
+  "Keep hidden houses": "Tieni le case nascoste",
+  "After this many days a hidden house is deleted, and does not come back with the next emails. 0 = never.": "Dopo questi giorni una casa nascosta viene cancellata e non torna con le mail successive. 0 = mai.",
   "There is no lift": "Non c'è l'ascensore",
   "A new one": "Uno nuovo",
   "Which device is it?": "Quale dispositivo è?",
@@ -11075,7 +11075,6 @@
   "Close everything": "Chiudi tutto",
   "From the text: «{0}»": "Dal testo: «{0}»",
   "from the text": "dal testo",
-  "Not stated: {0}.": "Non indicato: {0}.",
   "I have not read the text for the missing facts yet.": "Non ho ancora letto il testo per i dati che mancano.",
   "What is a plus for you": "Cosa è un pregio per te",
   "Things that count in favour of a house, one per line (for example: afternoon sun). The opinion on every house follows them.": "Le cose che contano a favore di una casa, una per riga (per esempio: sole al pomeriggio). Il parere su ogni casa ne tiene conto.",
@@ -11340,5 +11339,9 @@
   "bedrooms": "camere",
   "{0}: open in Google Maps": "{0}: apri in Google Maps",
   "Open {0} in Google Maps": "Apri {0} in Google Maps",
-  "{0} got stuck on the same words, so I stopped it.": "{0} si è incantato a ripetere le stesse parole e l'ho fermato."
+  "{0} got stuck on the same words, so I stopped it.": "{0} si è incantato a ripetere le stesse parole e l'ho fermato.",
+  "This listing is gone: I deleted the house": "Questo annuncio non c'è più: ho cancellato la casa",
+  "This listing is gone: I keep the house because you like it or you have a visit": "Questo annuncio non c'è più: tengo la casa perché ti piace o hai una visita",
+  "This listing is gone": "Questo annuncio non c'è più",
+  "You can put them back. {0} days after you hid them I delete them.": "Puoi rimetterle tra le altre. Dopo {0} giorni da quando le nascondi le cancello."
 }

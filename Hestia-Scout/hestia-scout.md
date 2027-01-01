@@ -455,3 +455,6 @@ answers Atlas with its check is left alone for six hours (`REFUSED_SECONDS`), th
 «Let's talk about this house» is the site's chat (`host.chat`) with one conversation for each house; on the map a touch on a shop or a pin
 opens Google Maps, and the chosen house has its own button.
 Balcony and parking come from `domain/house_facts.py` (`things_of`, `specs_of`): specs, rows and text together; «No» is an answer, silence is a question.
+
+**Houses that are deleted (2027-01-01)**: hidden ones after `scout.discarded.keep_days`; the ones whose listing the site says is gone (`gone_at`), after
+a second look a day later (`_forget_gone`), or at once when the owner opens them and the site answers 404/410. The record becomes `forgotten`: address and date only.

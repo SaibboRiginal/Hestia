@@ -396,6 +396,9 @@ def site_refuses(url: str) -> bool:
     return bool(handler) and time.monotonic() < _refused.get(handler.site_name, 0)
 
 
+GONE_HTTP = (404, 410)         # the site says: this page is not there
+
+
 def enrich_payload_from_listing(payload: dict, timeout_seconds: int = 30, page: FetchResult | None = None) -> dict:
     """Enrich using a site-specific handler, from the listing page: fetched via Atlas, or the ``page`` the owner opened."""
     if not isinstance(payload, dict):
@@ -431,11 +434,12 @@ def enrich_payload_from_listing(payload: dict, timeout_seconds: int = 30, page: 
 
     # ── Availability check from HTTP status ──────────────────────────
     _http = result.http_status
-    if _http in (404, 410, 451):
+    if _http in GONE_HTTP and not result.blocked:
         logger.info("event=listing_unavailable_http_status Listing HTTP %s — marking inactive | url=%s",
                     _http, normalized_url)
         enriched["listing_status"] = "sold"
         enriched["_unavailable_http_status"] = _http
+        enriched["gone_at"] = enriched.get("gone_at") or time.time()
         return _set_pending_step(enriched, "listing_content_enrichment", False)
     if _http >= 500:
         logger.warning("event=listing_server_error HTTP %s — will retry later | url=%s",
@@ -458,10 +462,15 @@ def enrich_payload_from_listing(payload: dict, timeout_seconds: int = 30, page: 
         tag.decompose()
     _text_lower = soup.get_text(" ", strip=True).lower()
     _sold_signals = [s.lower() for s in words("scout.page.sold")]
+    gone = False
     if any(s in _text_lower for s in _sold_signals):
         logger.info("event=listing_sold_detected_in_content Marking as sold from page content | url=%s",
                     normalized_url)
         result_payload["listing_status"] = "sold"
+        # Words alone are not enough to delete a house: a description can hold them too. Gone = the page has no house any more.
+        alone = handler.enrich(BeautifulSoup(result.html, "html.parser"), {"url": normalized_url})
+        gone = not any(alone.get(k) for k in ("price", "specs", "additional_features", "characteristics"))
+    result_payload["gone_at"] = (enriched.get("gone_at") or time.time()) if gone else 0
 
     result_payload = _set_pending_step(
         result_payload, "listing_content_enrichment", False)

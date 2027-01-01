@@ -53,4 +53,4 @@
 
 ## Records read again (2026-12-31)
 
-`tests/test_read_again.py` (`unit`) ✅ PASSING: only what an older reader evaluated goes back in the queue.
+`tests/test_read_again.py` (`unit`) ✅ PASSING: only what an older reader evaluated goes back in the queue. A replaced payload leaves nothing of the old one.

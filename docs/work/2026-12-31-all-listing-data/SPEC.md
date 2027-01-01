@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 3.6 |
+| **Version** | 3.7 |
 | **Source** | user via external chat |
 | **Status** | Built; the owner looks at the real pictures of the house page before the release |
 
@@ -160,3 +160,22 @@ The owner tried the real site and the page (2026-12-31 and 2027-01-01).
   `scout_house` and writes the note with `scout_mark`.
 - **Google Maps**: a touch on a shop or on a pin of the map opens it there (a shop by its name at that point, a pin of the owner by its point only); the
   house has a button in the listing and one on the map. Pins are changed from «My pins».
+
+## 12. Same page for both sites, houses that are deleted (3.7)
+
+His comments on the pictures (2027-01-01).
+
+- **One page**: same sections, order and names for Immobiliare.it and Idealista. What a site does not give is not shown (no «not
+  stated» lines); what matters and is missing stays in «To ask». The kind of home comes from the title when the site has no field for it.
+- **Fewer buttons on top**: six became two. «I like it» and «Hide» are on the photo, Google Maps is beside the address, «Let's talk»
+  is beside «Open everything»; «Prepare the visit request» and the link to the site stay. None is lost.
+- **Map and list** have the same height; the list scrolls in its own box (on a phone one is under the other, as before).
+- **Hidden houses** are deleted after the days of the setting «Keep hidden houses» (30, 0 = never); the page says so.
+- **A listing that is gone** is deleted, hidden or not. Gone = the site answers 404 or 410, or its page says so and has no house in
+  it. It is asked twice, a day apart, and only while other listings of that site open. A block, an error or no answer never counts.
+  A favourite, and a house with a visit ahead, stay and say that the listing is gone.
+- Hidden houses are looked at once a week, the others once a day, as before.
+- **Limit**: Immobiliare.it refuses Atlas. There it is known only when the owner opens the listing: the extension (1.1.0) tells the
+  site's answer, and the house is deleted at once. The block is not got round.
+- **Deleted** = Archive replaces the whole record (`replace` of `POST /api/entities`) with the address and the date, status `forgotten`: without the
+  address the next email would bring the house back. The database backups keep the old data until they expire.

@@ -296,6 +296,7 @@ components:
         status:
           type: string
           default: active
+        replace: {type: boolean, default: false, description: "The payload takes the place of the stored one instead of being merged"}
         payload:
           type: object
           additionalProperties: true
@@ -7907,9 +7908,9 @@ paths:
       requestBody:
         content:
           application/json:
-            schema: {type: object, required: [url, html], properties: {url: {type: string}, html: {type: string}}}
+            schema: {type: object, required: [url], properties: {url: {type: string}, html: {type: string}, status: {type: integer, description: "What the site answered; 404 and 410 = the listing is gone, no html needed"}}}
       responses:
-        "200": {description: "{status: started, house} or {status: left_out, why: rental | nothing, message}"}
+        "200": {description: "{status: started, house} or {status: left_out, why: rental | nothing | gone, message}"}
         "503": {description: Archive not reachable}
         "422": {description: Not a listing of a known site}
 
@@ -12782,7 +12783,7 @@ paths:
       requestBody:
         content:
           application/json:
-            schema: {type: object, required: [url, html], properties: {url: {type: string}, html: {type: string}}}
+            schema: {type: object, required: [url], properties: {url: {type: string}, html: {type: string}, status: {type: integer, description: "What the site answered; 404 and 410 need no html"}}}
       responses:
         "200": {description: "{status: started | left_out | check, message}"}
         "403": {description: Only the extension of this computer}
