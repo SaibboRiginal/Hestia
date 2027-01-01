@@ -193,8 +193,8 @@ def test_paypal_bank_link_counts_once(pl):
     today = pl.today()
     pp = pl.add_tx({"amount": -12.99, "merchant": "Netflix", "account": "paypal", "external_ref": "paypal:N1",
                     "date": today.isoformat()}, source="email")
-    bank = pl.add_tx({"amount": -12.99, "merchant": "PAYPAL *NETFLIX", "account": "hype",
-                      "date": (today - timedelta(days=1)).isoformat()}, source="statement")
+    bank = pl.add_tx({"amount": -12.99, "merchant": "PAYPAL *NETFLIX", "account": "hype",      # the day before, in the same month also on the 1st
+                      "date": (today - timedelta(days=min(1, today.day - 1))).isoformat()}, source="statement")
     bank = pl.get("tx", bank["id"])
     assert bank["linked_to"] == pp["id"]
     s = pl.summary()
@@ -295,6 +295,13 @@ def test_process_mail_idempotent(pl):
     assert tx["account"] == "paypal" and tx["external_ref"] == "paypal:9ZZ11122233344455" and tx["date"] == "2026-10-10"
     assert pl.process_mail(m)["status"] == "seen"
     assert pl.process_mail(_mail("mail:finance:g2", "Novità", "Scopri le offerte"))["status"] == "ignored"
+
+
+def test_mail_that_needs_a_model_waits_without_asking(pl):
+    asked = []
+    pl.llm = lambda prompt: asked.append(prompt)
+    mail = _mail("mail:finance:g9", "Il tuo pagamento", "Formato che il parser non conosce")
+    assert pl.process_mail(mail, ask=False)["status"] == "later" and asked == []
 
 
 def test_process_mail_oracle_fallback(pl):

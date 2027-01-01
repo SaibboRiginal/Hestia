@@ -90,10 +90,14 @@ Weighted score:
 - **Settings (Themis)**: up to 12 proposable system settings as `key=value [scelte]` (not advanced, not personal)
 
 ### Strategist (LLM reasoning)
+- A model is asked only when a fact not seen yet today appears (`core/situation.py`: numbers, times and presence left
+  out), and in the first round of the day. A round with nothing new writes nothing: `event=thinking_cycle_skipped`
+- No model answered: the next automatic try comes after 10, 20, 40, 80, then 120 minutes
+  (`hestia_common.model_pause`; memory and life reflection too, at most 60 there). «Think now» does not wait
 - Single Oracle round-trip per cycle via Hub routing (`POST /route/oracle/api/llm/generate`)
 - Compact prompt format optimized for local models
 - Structured `AZIONE:/TIPO:/PRIORITA:/DOMINIO:/MOTIVO:/RIASSUNTO:` output format
-- Graceful responses: `NESSUNA_AZIONE` when nothing actionable, empty list on Oracle failure
+- Graceful responses: `NESSUNA_AZIONE` when nothing actionable, `None` on Oracle failure
 - Oracle is a **core dependency** — if it is unreachable, Athena returns no candidates
   (the observation cycle still runs and is archived, but no static rules are substituted)
 
@@ -126,7 +130,7 @@ from every client. All `live` (read at use time) except `athena.tasks.store_max`
 |---|---|---|---|
 | `athena.settings.proposals_per_day` | int | 2 | setting proposals/day (0 = off) |
 | `athena.loop.enabled` | bool | true | thinking loop on/off (thread always runs, checks every cycle) |
-| `athena.loop.interval` | int s | 300 | seconds between cycles |
+| `athena.loop.interval` | int s | 300 | seconds between rounds; a model is asked only for something new, or once a day |
 | `athena.loop.idle_seconds` | int s | 300 | idle gate (0 = always) |
 | `athena.gate.threshold` | float | 0.55 | minimum relevance score to emit |
 | `athena.retro.window` | int | 24 | outcome history for boosts (advanced) |
@@ -142,13 +146,13 @@ from every client. All `live` (read at use time) except `athena.tasks.store_max`
 | `athena.observe.timeout` | float s | 8 | observation call timeout (advanced) |
 | `athena.observe.entity_window_hours` | int h | 24 | "recent" entity window |
 | `athena.strategist.enabled` | bool | true | LLM reasoning via Oracle |
-| `athena.strategist.timeout` | float s | 20 | strategist Oracle timeout (advanced) |
+| `athena.strategist.timeout` | float s | 120 | strategist Oracle timeout (advanced) |
 | `athena.strategist.max_candidates` | int | 3 | candidates per cycle |
 | `athena.forge.enabled` | bool | true | hand-off to Forge (`oracle=read`) |
 | `athena.forge.max_per_day` | int | 2 | Forge hand-offs/day (`oracle=read`) |
 | `athena.memory.active_days` | int giorni | 7 | sessions active in last N days are consolidated |
 | `athena.memory.lookback_hours` | int h | 24 | min time between consolidations of one session |
-| `athena.memory.oracle_timeout` | int s | 30 | consolidation LLM timeout |
+| `athena.memory.oracle_timeout` | int s | 120 | consolidation LLM timeout |
 | `athena.memory.preference_decay_days` | int giorni | 90 | preference decay |
 | `athena.memory.reinforce_threshold` | int | 3 | occurrences to reinforce a pattern (the weight of the memory that already says it goes up; never a new copy) |
 | `athena.skills.min_sessions` | int | 3 | sessions per cluster to create a skill |

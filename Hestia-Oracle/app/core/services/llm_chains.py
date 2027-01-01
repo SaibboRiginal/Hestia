@@ -663,6 +663,7 @@ class ChainAgent:
         from core.services import llm_usage
         wait_card(self.use_case)
         for index, step, agent in self.steps():
+            _still_wanted(self.use_case, errors)
             with self._usage(index, step) as usage:
                 try:
                     if method == "embed":    # embeddings never queue (llm_bus docstring)
@@ -704,6 +705,7 @@ class ChainAgent:
         description: str | None = None
         wait_card(self.use_case)
         for index, step, agent in self.steps():
+            _still_wanted(self.use_case, errors)
             # the CLI's short names (haiku, sonnet, opus) say nothing by themselves: every Claude sees
             sees = type_of(step["provider"]) == "claude_cli" or capabilities.model_supports_vision(step["model"])
             if not sees and description is None and self.use_case != DESCRIBE_USECASE:
@@ -834,6 +836,15 @@ class ChainAgent:
             llm_usage.finish(usage)
             return
         raise self._exhausted(errors)
+
+
+def _still_wanted(use_case: str, errors: list[str]) -> None:
+    """A model of the list failed slowly and the caller has given up meanwhile: the next one is not asked. Its answer
+    would be paid and read by nobody."""
+    until = llm_bus.deadline_at()
+    if errors and until and time.time() >= until:
+        logger.info("[🔄] event=llm_chain_stopped use_case=%s reason=caller_gone tried=%d", use_case, len(errors))
+        raise llm_bus.Expired(f"the caller stopped waiting before {use_case} could go on")
 
 
 def _in_line(provider: str, use_case: str, run):

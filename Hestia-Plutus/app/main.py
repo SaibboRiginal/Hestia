@@ -497,12 +497,13 @@ def process_pending_mail() -> dict:
             _mail_stats["last_error"] = failures.why(exc, archive=True).text
             logger.warning("[🔄] event=plutus_mail_pending_failed error=%s fallback=next_ring", exc)
             return {"status": "error", "error": str(exc)[:200]}
-        added = 0
+        added, model = 0, True
         for i, record in enumerate(pending if isinstance(pending, list) else []):
             mail_job.step(tr("I read the receipts"), i, len(pending))
             try:
-                out = plutus.process_mail(record)
+                out = plutus.process_mail(record, ask=model)
                 if out.get("status") == "later":
+                    model = False                    # the others are not asked one by one: they wait too
                     continue                         # read at the next ring, or tonight
                 added += out.get("status") == "added"
                 hub.ok("archive", "PATCH", f"api/archive/{record['id']}", body={"evaluation": out}, timeout=10)

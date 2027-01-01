@@ -206,11 +206,11 @@ class Strategist:
     def enabled(self) -> bool:
         return get_bool(S.STRATEGIST_ENABLED)
 
-    def reason(self, snapshot: ObservationSnapshot) -> list[ActionCandidate]:
+    def reason(self, snapshot: ObservationSnapshot) -> list[ActionCandidate] | None:
         """Generate action candidates from an observation snapshot.
 
-        Returns an empty list if strategist is disabled, Oracle is
-        unavailable, or the LLM returns no actionable candidates.
+        Empty list: the strategist is disabled or the model has nothing to propose.
+        ``None``: no model answered (the caller pauses, it does not ask again at once).
         """
         if not self.enabled:
             logger.debug(
@@ -230,7 +230,7 @@ class Strategist:
         try:
             raw_response = self._call_oracle(prompt)
             if not raw_response:
-                return []
+                return None
 
             parsed = _parse_candidates(raw_response)
             candidates = _map_to_action_candidates(parsed)
@@ -245,7 +245,7 @@ class Strategist:
             logger.warning(
                 "event=strategist_oracle_call_failed error=%s", exc
             )
-            return []
+            return None
 
     def _call_oracle(self, prompt: str) -> str | None:
         """Call Oracle's LLM generate endpoint through Hub routing."""

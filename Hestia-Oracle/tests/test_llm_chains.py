@@ -150,6 +150,17 @@ class TestChainAgent:
         with pytest.raises(llm_chains.ChainExhausted, match="ollama/a"):
             agent.ask("x")
 
+    def test_the_next_model_is_not_asked_when_the_caller_is_gone(self, monkeypatch, fake_agents):
+        from core.services import llm_bus
+        agent = self._chain(monkeypatch, [{"provider": "ollama", "model": "a"}, {"provider": "ollama", "model": "b"}])
+        fake_agents.plan = {"a": RuntimeError("slow, then down")}
+        with llm_bus.deadline(1.0), monkeypatch.context() as m:
+            m.setattr(llm_bus, "_is_local", lambda _p: False)      # not in line: only the step between the two models
+            with pytest.raises(llm_bus.Expired):
+                agent.ask("x")
+        with llm_bus.deadline(__import__("time").time() + 60):
+            assert agent.ask("x") == "ok"
+
     def test_stream_falls_back_only_before_first_token(self, monkeypatch, fake_agents):
         agent = self._chain(monkeypatch, [{"provider": "ollama", "model": "a"}, {"provider": "ollama", "model": "b"}])
         fake_agents.plan = {"a": RuntimeError("down")}
