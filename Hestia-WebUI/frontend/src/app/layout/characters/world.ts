@@ -1,6 +1,7 @@
 import type { Platform } from './path';
 
-export interface Box { left: number; right: number; top: number; bottom: number }
+/** `read` = a text being read. */
+export interface Box { left: number; right: number; top: number; bottom: number; read?: boolean }
 
 /** Never a place to stand: the characters themselves, menus and dialogs, the mini chat. `data-perch="off"` adds more;
  *  `data-perch="read"` is a text being read: nobody stands, walks or waits in front of it. */
@@ -60,7 +61,7 @@ export class World {
       const r = el.getBoundingClientRect();
       const inView = r.bottom > 0 && r.top < vh && r.right > 0 && r.left < this.width;
       if (!inView && r.height > 0 && r.width > 0) return;              // its children are out as well (clipped lists)
-      if (el.tagName === 'HX-CHAT-SIDE' || el.getAttribute('data-perch') === 'read') { if (inView && r.width > 0) { zones.push(r); controls.push(r); } return; }   // nobody in front
+      if (el.tagName === 'HX-CHAT-SIDE' || el.getAttribute('data-perch') === 'read') { if (inView && r.width > 0) { zones.push(r); controls.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom, read: el.tagName !== 'HX-CHAT-SIDE' }); } return; }   // nobody in front
       if (el.tagName === 'TEXTAREA' || (el as HTMLElement).isContentEditable) { const z = this.writingBox(el, r); zones.push(z); controls.push(z); return; }
       if (inView && r.width > 0 && CONTROL.has(el.tagName)) controls.push(r);
       if (inView && r.width >= this.narrowest && r.height >= 14 && r.top > head && r.top < this.floor - 14

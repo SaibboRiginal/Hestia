@@ -70,11 +70,12 @@ export class HxkPath extends LitElement {
     :host { display: block; } ol { display: flex; margin: 0; padding: 10px 14px; list-style: none; border-radius: 16px; background: var(--surface-2); overflow-x: auto; }
     li { flex: 1 0 70px; position: relative; font-size: 13px; line-height: 1.35; color: var(--text-3); padding-right: 8px; } b { display: block; color: var(--text); font-weight: 600; }
     li::before { content: ''; display: block; width: 11px; height: 11px; border-radius: 50%; background: var(--accent); margin-bottom: 6px; }
+    li.next::before { background: none; box-shadow: inset 0 0 0 2px var(--accent); }
     li:not(:last-child)::after { content: ''; position: absolute; left: 14px; right: 3px; top: 4.5px; height: 2px; background: var(--accent); opacity: .5; }
   `];
   constructor() { super(); this.steps = []; }
   render() {
-    const names: Record<string, string> = { ordered: tr('Ordered'), paid: tr('Paid'), shipped: tr('Shipped'), delivered: tr('Delivered'), returned: tr('Sent back'), refunded: tr('Refunded') };
-    return this.steps?.length ? html`<ol>${this.steps.map(s => html`<li><b>${names[s.stage] ?? s.stage}</b>${new Date(s.on + 'T12:00:00').toLocaleDateString(locale(), { day: 'numeric', month: 'short' })}</li>`)}</ol>` : nothing;
+    const names: Record<string, string> = { ordered: tr('Ordered'), paid: tr('Paid'), shipped: tr('Shipped'), arriving: tr('Arriving'), delivered: tr('Delivered'), returned: tr('Sent back'), refunded: tr('Refunded') };
+    return this.steps?.length ? html`<ol>${this.steps.map(s => html`<li class=${s.stage === 'arriving' ? 'next' : nothing}><b>${names[s.stage] ?? s.stage}</b>${new Date(s.on + 'T12:00:00').toLocaleDateString(locale(), { day: 'numeric', month: 'short' })}</li>`)}</ol>` : nothing;
   }
 }

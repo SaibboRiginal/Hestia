@@ -697,7 +697,10 @@ def email_pictures(req: PicturesRequest) -> dict[str, Any]:
 def email_things(space: str = "", open: bool = False, days: int = Query(default=60, ge=1, le=400)) -> dict[str, Any]:
     """Purchases, each with its mails: ordered, paid, shipped, delivered, what was in it, the space it concerns."""
     letters.store.refresh()
-    return {"items": things.list(space=space, open_only=open, days=days), "spaces": list(SPACES), "reading": bool(things._todo())}
+    left = bool(things._todo())
+    if left:                                         # one that could not be read before is tried again when it is looked for
+        threading.Thread(target=things.read, daemon=True, name="iris-things").start()
+    return {"items": things.list(space=space, open_only=open, days=days), "spaces": list(SPACES), "reading": left}
 
 
 _STATE = {"ordered": "Ordered", "paid": "Paid", "shipped": "On its way", "arriving": "Arriving", "delivered": "Delivered", "returned": "Sent back", "refunded": "Refunded"}

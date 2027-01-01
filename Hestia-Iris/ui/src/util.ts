@@ -81,7 +81,7 @@ export const mailStyles = css`
   .chips button { flex: none; display: inline-flex; gap: 7px; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface); color: var(--text-2); font: 500 14px var(--font-sans); cursor: pointer; } .chips button[aria-pressed=true] { background: var(--accent-soft); color: var(--text); border-color: transparent; font-weight: 650; } .chips i { font-style: normal; color: var(--text-3); }
   .pane { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
   button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -2px; }
-  @media (max-width: 860px) { .wrapper { padding: 14px 10px 0; gap: 9px; } .top h1 { font-size: 18px; } .pane { border-radius: 18px 18px 0 0; border-bottom: 0; } }
+  @media (max-width: 860px) { .wrapper { padding: 14px 10px 0; gap: 9px; } .top { padding-left: 8px; } .top h1 { font-size: 18px; } .pane { border-radius: 18px 18px 0 0; border-bottom: 0; } }
 `;
 /** The phone: the mail covers the whole screen. */
 export const narrow = () => matchMedia('(max-width: 860px)').matches;

@@ -6,7 +6,7 @@ export type Doing = 'idle' | 'think' | 'talk' | 'listen' | 'sleep';
 export type AssistantAct = 'go' | 'wave' | 'point' | 'look' | 'judge' | 'cheer' | 'come' | 'sit' | 'sleep' | 'play' | 'chase';
 interface Pose { anim: string; until: number }
 interface Vec { x: number; y: number }
-interface Box { left: number; right: number; top: number; bottom: number }
+interface Box { left: number; right: number; top: number; bottom: number; read?: boolean }
 
 /** The free place closest to `at` for a body of w × h (its middle); `at` itself when it is free or nothing is near. */
 export function freeSpot(at: Vec, w: number, h: number, taken: Box[], area: Box, reach = 280): Vec {
@@ -19,6 +19,8 @@ export function freeSpot(at: Vec, w: number, h: number, taken: Box[], area: Box,
       if (free(x, y)) return { x: Math.round(x), y: Math.round(y) };
     }
   }
+  // In front of a text being read never: then as far as it takes, where the page has nothing.
+  if (reach < area.right && taken.some(b => b.read)) return freeSpot(at, w, h, taken, area, area.right + area.bottom);
   // A wall of cards to press: over a card is better than over a button or a box to write in.
   const small = taken.filter(b => b.right - b.left < 260 || b.bottom - b.top < 60);
   return small.length < taken.length ? freeSpot(at, w, h, small, area, reach) : at;
@@ -34,7 +36,7 @@ export function waitingSpot(home: Vec, aside: Vec | null, w: number, h: number, 
     const since = freeAt || now;
     return { aside: aside && now - since < 6 ? aside : null, freeAt: since };
   }
-  if (aside && !covers(aside, w, h, taken) && Math.hypot(aside.x - home.x, aside.y - home.y) < 300) return { aside, freeAt: 0 };
+  if (aside && !covers(aside, w, h, taken) && (Math.hypot(aside.x - home.x, aside.y - home.y) < 300 || taken.some(b => b.read))) return { aside, freeAt: 0 };
   const spot = freeSpot(home, w, h, taken, area);
   return { aside: spot.x === home.x && spot.y === home.y ? null : spot, freeAt: 0 };
 }

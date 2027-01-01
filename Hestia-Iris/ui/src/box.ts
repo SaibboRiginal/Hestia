@@ -25,7 +25,7 @@ export class IrisEmail extends HestiaElement {
     .new .o b, .new .o .s em { font-weight: 700; color: var(--text); } .o .s em { font-style: normal; color: var(--text); }
     .q { display: none; } @media (hover: hover) { .m:hover .q, .m:focus-within .q { display: flex; } .m:hover time { display: none; } }
     .pin .o, .slim .o { flex-wrap: wrap; column-gap: 8px; row-gap: 0; } .pin .o b { flex: 1 1 0; min-width: 0; } .pin .o .s { order: 3; flex: 1 0 100%; } .pin .o .s i { display: none; }
-    .over { position: absolute; top: 12px; right: 16px; bottom: 16px; width: min(900px, 64%); z-index: 4; box-shadow: var(--shadow-3); background: linear-gradient(var(--surface), var(--surface)), var(--bg); animation: in .18s var(--ease, ease-out); } .over.wide { width: calc(100% - 32px); }
+    .over { --bar-end: 34px; position: absolute; top: 12px; right: 16px; bottom: 16px; width: min(900px, 64%); z-index: 4; box-shadow: var(--shadow-3); background: linear-gradient(var(--surface), var(--surface)), var(--bg); animation: in .18s var(--ease, ease-out); } .over.wide { width: calc(100% - 32px); }
     @keyframes in { from { transform: translateX(30px); opacity: 0; } } @keyframes up { from { transform: translateY(100%); } }
     dialog { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: linear-gradient(var(--surface), var(--surface)), var(--bg); } dialog[open] { display: flex; flex-direction: column; animation: up .24s var(--ease, ease-out); } dialog::backdrop { background: none; }
     iris-mail { flex: 1; min-height: 0; }

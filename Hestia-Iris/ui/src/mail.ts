@@ -11,7 +11,7 @@ export class IrisMail extends HestiaElement {
   declare mail: string; declare box: string; declare pinned: boolean; declare wide: boolean; declare d: any; declare text: string; declare writing: boolean; declare thinking: boolean; declare sending: boolean;
   static styles = [...HestiaElement.styles, css`
     :host { display: flex; flex-direction: column; min-height: 0; height: 100%; color: var(--text); }
-    .tb { flex: none; display: flex; align-items: center; gap: 4px; padding: 8px 10px; border-bottom: 1px solid var(--border); } .tb .g { flex: 1; }
+    .tb { flex: none; display: flex; align-items: center; gap: 4px; padding: 8px var(--bar-end, 10px) 8px 10px; border-bottom: 1px solid var(--border); } .tb .g { flex: 1; }
     .scr { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 15px 18px 20px; display: flex; flex-direction: column; gap: 13px; }
     h2 { font: 700 19px/1.3 var(--font-sans); margin: 0; overflow-wrap: anywhere; }
     .fr { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-3); flex-wrap: wrap; } .fr > span:not(.av) { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; } .fr b { color: var(--text); } .av { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 12.5px; color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); }

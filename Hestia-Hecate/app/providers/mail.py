@@ -149,6 +149,8 @@ class MailGateway:
         gmail = self.gmail()
         try:
             done = gmail.trash(ids, back=what == "untrash") if what in ("trash", "untrash") else gmail.modify(ids, *CHANGES[what])
+            if what == "untrash":
+                gmail.modify(ids, *CHANGES["inbox"])       # out of the bin = back where it is seen
             self.note()
             return done
         except GoogleMailNoModify as exc:

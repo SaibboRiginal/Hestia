@@ -136,6 +136,7 @@ class _Page(HTMLParser):
         self.drop: list[str] = []
         self.style: list[str] | None = None
         self.background = ""
+        self.leads = ""                                 # the site the open link really leads to
 
     def handle_starttag(self, tag: str, attrs, closed: bool = False) -> None:
         if self.drop:
@@ -172,6 +173,7 @@ class _Page(HTMLParser):
             keep.append(f'src="{_html.escape(src, quote=True)}"' if src else 'data-off="1"')
         if tag in ("a", "area"):
             href = a.get("href", "").strip()
+            self.leads = _site(href) if tag == "a" else ""
             if re.match(r"^(?:https?://|mailto:|tel:)", href, re.I):
                 keep.append(f'href="{_html.escape(href, quote=True)}" target="_blank" rel="noopener noreferrer"')
         self.out.append(f"<{tag}{' ' if keep else ''}{' '.join(keep)}>")
@@ -202,6 +204,8 @@ class _Page(HTMLParser):
             self.out.append(f"<style>{css.replace('<', '')}</style>")
             self.style = None
             return
+        if tag == "a":
+            self.leads = ""
         if tag not in _DROP and tag not in _NO_TAG and tag not in _VOID:
             self.out.append(f"</{tag}>")
 
@@ -210,6 +214,16 @@ class _Page(HTMLParser):
             self.style.append(data)
         elif not self.drop:
             self.out.append(_html.escape(data, quote=False))
+            said = _site(data.strip()) if self.leads else ""
+            if said and said != self.leads:            # it shows one address and opens another
+                self.out.append(f' <b style="background:#ffe3dc;color:#8f2410;padding:0 6px;border-radius:6px">→ {_html.escape(self.leads)}</b>')
+
+
+def _site(address: str) -> str:
+    """«https://www.shop.example/x» → «shop.example» (the last two names; three under «co.uk» and the like). Nothing for other text."""
+    m = re.match(r"^(?:https?://|www\.)([a-z0-9.-]+\.[a-z]{2,})(?:[:/?#]\S*)?$", address or "", re.I)
+    names = m[1].lower().split(".") if m else []
+    return ".".join(names[-3 if len(names) > 2 and len(names[-1]) == 2 and len(names[-2]) <= 3 else -2:])
 
 
 _BASE = ("html{color-scheme:light;background:#fff}body{margin:0;padding:16px;font:15px/1.55 system-ui,sans-serif;color:#1d2329;overflow-wrap:anywhere}"
