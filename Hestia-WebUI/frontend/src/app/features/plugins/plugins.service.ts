@@ -83,6 +83,8 @@ export class PluginsService {
   /** Counters next to plugin pages that declare a `badge` (page id → number). */
   /** What the page on screen lists in the side bar (host.side). */
   readonly side = signal<SideGroup[]>([]);
+  /** What is open on the page on screen, as the page says it (host.here): the chat opened from there has it attached. */
+  readonly here = signal<{ about: string; hints: Record<string, string | number> } | null>(null, { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
   readonly badges = signal<Record<string, number>>({});
   private connection = inject(ConnectionService);
   private app = inject(ApplicationRef);
@@ -623,8 +625,9 @@ export class PluginsService {
         svc.mascot.say(text, AssistantService.serialize({ page: `plugin:${module}`, intent: 'ask', hints: { module, ...(hints ?? {}) } })),
       chat: (el: HTMLElement, o: { session: string; hints?: Record<string, string | number>; placeholder?: string; answered?: () => void }) => {
         const here = { page: `plugin:${module}`, intent: 'ask', label: String(o.hints?.['title'] ?? ''), hints: { module, ...(o.hints ?? {}) }, session: `${module}-${o.session}` };
-        svc.assistant.here.set(here);
-        const leave = () => { if (svc.assistant.here() === here) svc.assistant.here.set(null); if (svc.assistant.context() === here) svc.assistant.context.set(null); };
+        const open = { about: here.label, hints: o.hints ?? {} };
+        svc.here.set(open);                          // the assistant's button has it attached
+        const leave = () => { if (svc.here()?.about === open.about) svc.here.set(null); };
         let end = () => { end = () => {}; gone = true; leave(); }, gone = false;
         // Loaded when a page asks for it: the chat needs this service.
         void import('../chat/page-chat.component').then(({ PageChatComponent }) => {
@@ -645,6 +648,7 @@ export class PluginsService {
       side: (sections: { label?: string; month?: SideMonth; items: (Omit<SideLink, 'link' | 'query'> & { page?: string; query?: Record<string, string> })[] }[]) => {
         svc.side.set(sections.map(s => ({ ...s, items: s.items.map(i => ({ ...i, link: i.page ? svc.link(module, i.page) : '', query: i.query ?? {} })) })));
       },
+      here: (about: string, hints?: Record<string, string | number>) => { svc.here.set({ about: String(about || '').trim().slice(0, 120), hints: hints ?? {} }); },
       seat: (el: HTMLElement | null) => { svc.mascot.seat.set(el); },
       box: () => { svc.mascot.box.set(true); },
       notify: (title: string, body?: string, o?: { tag?: string }) => notify(title, body, o?.tag),

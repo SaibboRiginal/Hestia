@@ -10,5 +10,5 @@
 - [x] Site: writing bar, attach, model and level, dictation, steps and side panel, things, voice on the whole page
 - [x] Docs and Italian texts
 - [x] Looked at on the cloud bench, computer and phone: every screen, a real voice dictated and «Talk» from listening to the spoken answer
-- [ ] PR merged
+- [x] PR merged (#259)
 - [ ] Owner's real run

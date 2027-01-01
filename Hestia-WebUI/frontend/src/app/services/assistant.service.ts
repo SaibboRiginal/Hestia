@@ -1,8 +1,6 @@
-import { pagePath } from '../core/phone-app';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
 import { SignalRService } from './signalr.service';
-import { tr } from '../core/i18n';
 
 /**
  * Context packet of "Create with the assistant": where the user opened the assistant from.
@@ -29,9 +27,6 @@ export class AssistantService {
   private signalR = inject(SignalRService);
   readonly isOpen = signal(false);
   readonly context = signal<AssistantContext | null>(null);
-  /** The one thing the page on screen is about (a house, a case), told by `host.chat`; null elsewhere. `session` = its own
-   *  conversation, the same the page shows. The assistant's button reads it to start from here. */
-  readonly here = signal<(AssistantContext & { session: string }) | null>(null);
   /** Bumped on every open(): the drawer applies a new prompt/context even if already open. */
   readonly openSeq = signal(0);
 
@@ -53,14 +48,6 @@ export class AssistantService {
   }
 
   close() { this.isOpen.set(false); }
-  toggle(ctx: AssistantContext | null = null) { this.isOpen() ? this.close() : this.open(ctx ?? this.here() ?? this.context() ?? this.guessContext()); }
-
-  /** Opened without an explicit packet (sidebar, Ctrl+J): the current page is still useful context. */
-  guessContext(): AssistantContext {
-    const page = pagePath().split('/').filter(Boolean)[0] || 'chat';
-    const labels: Record<string, string> = { calendar: tr('{assistant}\'s agenda'), forge: tr('Development'), commands: tr('Commands & MCP'), documents: tr('Documents'), settings: tr('Settings') };
-    return { page, intent: 'ask', label: labels[page] };
-  }
 
   /** Compact "key=value; …" packet for Oracle (caveman style: every token is paid). */
   static serialize(ctx: AssistantContext | null): string {

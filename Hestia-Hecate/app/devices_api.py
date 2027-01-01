@@ -303,5 +303,5 @@ def tools(MCPTool) -> list:
           {"day": {"type": "string", "format": "date", "title": "Day"}}),
         t("garmin_unlink", "Disconnect Garmin", "Remove the access to Garmin (deletes the tokens).", "DELETE",
           "/api/gateway/garmin"),
-        t("phone_status", "Phone", "Last state sent by the phone (at home, charging, battery) and whether the link is set up.", "GET", "/api/gateway/phone/status", label="Phone"),
+        t("phone_status", "Phone", "Last state sent by the phone (at home, charging, battery) and whether that link is set up. Only these data: to put the assistant on a phone or tablet, connect it or get its link use away_status.", "GET", "/api/gateway/phone/status", label="Phone"),
     ]

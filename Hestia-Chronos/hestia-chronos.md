@@ -417,6 +417,11 @@ SPEC `docs/work/2026-10-10-assistant-presence`. Chronos keeps the assistant's ge
   (`app/services/catchup.py`, v3 D): agenda items whose last run failed during the outage are re-run
   (`run_now(by="catchup")`) when younger than `chronos.catchup.max_age_hours` (6), older ones are only listed; one
   Hermes message (`service.action_required`, entity `assistant.catchup`) says what was done.
+- **Messages left waiting** (`answer_waiting`, every agenda tick): a model busy for less than a round of Argus never changes
+  the state, so the change alone is not enough. When something is in the queue, `chat.reply` is `live` and Oracle's `/health`
+  says that a model can answer, the clients are called; each new try waits longer (2, 4, 8… up to 30 minutes).
+- **Times** in the state (`dnd_until`, `last_interaction_at`) are on the owner's clock with their offset; an `until` without a
+  zone is the owner's. The answer of `presence_dnd_on` starts with `dnd_until`.
 - **Settings** (group Presenza): `enabled`, `idle_after` 5, `nap_after` 45, `sleep_after` 180 (0 = night only),
   `use_sleep_window`, `dnd_default_duration` 120, `tired_quota` 25 %, `tired_degraded` 2, `count_ui_actions`,
   `oracle_context_line`, `states` (advanced).
@@ -641,3 +646,5 @@ The recap piece no longer lists what was skipped (only what a job of the assista
 `GET /api/agenda/day` gives plan items their `need_id`, so that the step of the module takes their hour on the path of the day.
 
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute»: agenda, planned things, routines and the owner's calendar.
+
+- **What is open, for the assistant** (2027-01-01): the pages tell the site the day or the appointment open (calendar) and the thing chosen (agenda) (`hxk-say about`, `host.here`), so the chat opened by the assistant's button has it attached.

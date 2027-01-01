@@ -18,7 +18,7 @@ from .activities import label as activity_label
 from .store import Store, StoreUnavailable, now_iso, parse_dt
 from hestia_common.display import number
 from hestia_common.errors import why
-from hestia_common.i18n import t as tr, weekday_name  # fixed texts in the owner's language
+from hestia_common.i18n import t as tr, weekday_name, words  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_hercules.service")
 
@@ -663,9 +663,11 @@ class Hercules:
         by_id = next((e for e in exs if e["id"] == name.strip()), None)      # chosen from a list, not written
         if by_id:
             return by_id
-        exact = importer.match_exercise(name, exs)
+        # The words of the built-in ones are read from the languages too: the copy in the store keeps those of its first day.
+        exact = importer.match_exercise(name, [{**e, "aliases": [*(e.get("aliases") or []), *words(f"hercules.exercise.{e['slug']}")]}
+                                               if e.get("slug") else e for e in exs])
         if exact:
-            return exact
+            return next(e for e in exs if e["id"] == exact["id"])
         cands = [e for e in exs if not e.get("archived") and (n in e["name"].lower() or
                                                                any(n in a.lower() for a in e.get("aliases") or []))]
         if not cands:
