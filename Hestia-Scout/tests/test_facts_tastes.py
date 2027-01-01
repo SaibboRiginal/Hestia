@@ -225,3 +225,56 @@ def test_a_site_that_refuses_starts_no_round(monkeypatch):
     monkeypatch.setattr(extractor, "_refused", {"immobiliare": extractor.time.monotonic() + 60})
     monkeypatch.setattr(main, "_atlas_answers", lambda: (_ for _ in ()).throw(AssertionError("nothing to ask")))
     assert main.scout_unread_pages() == {"status": "nothing", "waiting": 0}
+
+
+# ── what the owner says of one house ─────────────────────────────────────────
+def test_what_the_owner_says_of_a_house_is_kept_and_reaches_the_opinion(monkeypatch):
+    import main
+    import ui_api
+    from fastapi.testclient import TestClient
+    record = {"entity_id": IMM, "payload": {"url": IMM, "title": "Flat", "price": 150000, "opinion": {"of": "x", "for": [{"text": "Two baths", "about": "baths"}]}}}
+
+    class Archive:
+        def get_entity_records(self, **_kw):
+            return [record]
+
+        def upsert_entity(self, body):
+            record["payload"].update(body["payload"])
+            return True
+    store = ui_api.ListingStore(Archive(), "d")
+    monkeypatch.setattr(main, "ui_store", store)
+    monkeypatch.setattr(ui_api.places_client, "places", lambda: [])
+    tool = {t.name: t.handler for t in main.mcp_tools}
+    said = tool["scout_mark"](house=IMM, note="  Too dark, but I like the kitchen ")
+    assert said["status"] == "ok" and said["note"] == "Too dark, but I like the kitchen"
+    all_of_it = tool["scout_house"](house=IMM)
+    assert all_of_it["facts"]["they_said_of_this_house"] == said["note"] and all_of_it["what_you_think"]["for"][0]["text"] == "Two baths"
+    from fastapi import FastAPI
+    app = FastAPI()
+    app.include_router(ui_api.build_router(store, lambda: {}, lambda: {}))
+    client, key = TestClient(app), store.views()[0]["id"]
+    assert client.get(f"/api/ui/listings/{key}").json()["note_mine"] == said["note"]
+    assert client.patch(f"/api/ui/listings/{key}", json={"note": ""}).json()["note_mine"] == ""
+    assert client.get(f"/api/ui/listings/{key}").json()["note_mine"] == "" and "they_said_of_this_house" not in tool["scout_house"](house=IMM)["facts"]
+    assert tool["scout_house"](house="nothing")["status"] == "error"
+
+
+# ── a page opened by the owner, with the fields the site really has (made-up values) ─────────
+def test_a_no_in_the_rows_is_an_answer_and_nothing_is_told_twice():
+    from test_listing_data import _house
+    from ui_api import detail_view
+    from worker.sites.immobiliare import ImmobiliareSiteHandler
+    data = {"props": {"pageProps": {"detailData": {"realEstate": {
+        "id": 1, "title": "Trilocale via Prova, Paese", "price": {"value": 100000}, "contract": "sale",
+        "advertiser": {"supervisor": {"displayName": ". ."}},
+        "properties": [{"elevator": False, "rooms": "3", "floors": "2 piani", "floor": {"value": "1"}, "surface": "90 m²",
+                        "typologyValue": "Trilocale | Classe immobile media", "features": ["Mansarda", "Fibra ottica"], "energy": {"heatingType": "autonomo"},
+                        "primaryFeatures": [{"name": "balcone", "value": 3, "isVisible": True}]}]}}}}}
+    rows = {"Ascensore": "No", "Terrazzo": "No", "Balcone": "Sì", "Piani edificio": "2", "Locali": "3", "Tipologia": "Trilocale | Classe immobile media", "Portiere": "Mezza giornata", "Riscaldamento": "Gas naturale"}
+    html = (f'<script id="__NEXT_DATA__" type="application/json">{json.dumps(data)}</script><dl>'
+            + "".join(f"<div><dt>{k}</dt><dd>{v}</dd></div>" for k, v in rows.items()) + "</dl>")
+    got = _house(ImmobiliareSiteHandler(), html, IMM).model_dump(mode="json")
+    view = detail_view({"entity_id": IMM, "payload": {**got, "characteristics": rows}})
+    assert view["lift"] is False and view["terrace"] == "No" and view["balconies"] and not {"lift", "terrace", "balconies"} & set(view["missing"])
+    assert view["characteristics"] == {"Portiere": "Mezza giornata", "Riscaldamento": "Gas naturale"}       # it says more than the field
+    assert view["property_type"] == "Trilocale" and view["agent"] == "" and view["features"] == ["Mansarda", "Fibra ottica", "Classe immobile media"]

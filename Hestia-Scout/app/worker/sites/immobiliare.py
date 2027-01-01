@@ -96,7 +96,9 @@ class ImmobiliareSiteHandler(BaseSiteHandler):
         floor, place, media = main.get("floor") or {}, main.get("location") or {}, main.get("multimedia") or {}
         has_it = {f.get("type") for f in main.get("mainFeatures") or []}
         named = [f.get("name") for f in main.get("primaryFeatures") or [] if f.get("isVisible")]
-        features = list(dict.fromkeys(str(n)[:1].upper() + str(n)[1:] for n in [*named, *(main.get("features") or [])] if n))
+        # «Three rooms | Average class of property»: the kind, then something else the listing says.
+        kind, *also = [p.strip() for p in str(main.get("typologyValue") or (main.get("typology") or {}).get("name") or "").split("|")]
+        features = list(dict.fromkeys(str(n)[:1].upper() + str(n)[1:] for n in [*named, *(main.get("features") or []), *also] if n))
 
         specs = {**specs, **_known({
             "surface_m2": number_in(main.get("surface")) if main.get("surface") else None,
@@ -106,7 +108,7 @@ class ImmobiliareSiteHandler(BaseSiteHandler):
             "balcony_or_terrace": True if has_it & {"balcony", "terrace"} else None,
             "garage_or_parking": True if main.get("garage") else None,
             "heating": energy.get("heatingType"), "kitchen": main.get("kitchenStatus"),
-            "property_type": main.get("typologyValue") or (main.get("typology") or {}).get("name"),
+            "property_type": kind or None,
             "availability": main.get("availability"), "land_m2": number_in(main.get("land")) if main.get("land") else None,
         })}
         extras.update(_known({"parking_details": main.get("garage"), "city": place.get("city"),
@@ -146,9 +148,10 @@ class ImmobiliareSiteHandler(BaseSiteHandler):
     def _people(house: dict) -> dict:
         advertiser = house.get("advertiser") or {}
         agency, agent = advertiser.get("agency") or {}, advertiser.get("supervisor") or {}
+        name = str(agent.get("displayName") or "")
         phones = [p.get("value") for p in [*(agency.get("phones") or []), *(agent.get("phones") or [])] if p.get("value")]
         return {"reference_id": (house.get("reference") or {}).get("code"), "agency_name": agency.get("displayName"),
-                "agent_name": agent.get("displayName"), "phone": phones[0] if phones else None,
+                "agent_name": name if any(c.isalpha() for c in name) else None, "phone": phones[0] if phones else None,
                 "updated_text": house["properties"][0].get("lastUpdate")}
 
     def _extract_meta(self, soup: BeautifulSoup, enriched: dict) -> dict:
@@ -391,7 +394,7 @@ class ImmobiliareSiteHandler(BaseSiteHandler):
 
         # Agent / agency labels.
         manager = soup.select_one("p[class*='Manager_text']")
-        if manager:
+        if manager and any(c.isalpha() for c in manager.get_text()):       # some agencies write «. .»
             extras["agent_name"] = manager.get_text(" ", strip=True)
             enriched.setdefault("contact", {})["agent_name"] = extras["agent_name"]
 

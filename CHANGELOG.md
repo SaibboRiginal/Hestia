@@ -6,6 +6,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 - Menus and panels open beside their button and never leave the window, on every page; the empty band at the bottom of the pages is gone, and in the chat on a phone the characters no longer cover words and buttons → `docs/work/2027-01-01-usable-chat/` [ext-chat]
 - In chat Hestia says which houses are among the favourites and when they are visited (it could mark them, not read them back); the tests of a model have twelve whole jobs over many messages, judged by what is really there at the end → `docs/work/2026-12-31-strata/` [ext-chat]
+- House search: a real Immobiliare.it listing opened by the owner is read whole and a «No» is shown as no; «Hide» has its word and a list to see them again; closed sections show the main facts; a chat inside each listing keeps what the owner thinks of it; shops, pins and houses open in Google Maps → `docs/work/2026-12-31-all-listing-data/` [ext-chat]
 
 ## 2026-12-31
 

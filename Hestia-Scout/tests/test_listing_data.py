@@ -169,7 +169,7 @@ def test_the_page_gets_the_energy_class_once_and_says_if_the_listing_was_read():
               "characteristics": {"Classe energetica": "C (IPE non indicato)", "Cantina": "sì"},
               "media": {"images": [f"https://x.test/{i}.jpg" for i in range(30)], "plans": ["javascript:x"]}}}
     view = ui_api.detail_view(record)
-    assert view["energy_class"] == "C" and view["characteristics"] == {"Cantina": "sì"}
+    assert view["energy_class"] == "C" and view["cellar"] is True and view["characteristics"] == {}
     assert len(view["images"]) == 30 and view["plans"] == [] and view["page_read"] is False
 
 

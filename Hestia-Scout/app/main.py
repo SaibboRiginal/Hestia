@@ -367,10 +367,11 @@ api_app.include_router(scout_central_settings.router())  # Themis: /api/settings
 # ── WebUI plugin (client plugins SPEC §5): /api/ui/* data + manifest + bundle files ──
 from core import alert
 from core.archive_client import ArchiveClient, ArchiveDown
+from domain import opinion as opinions
 from domain.opinion import TOPIC
 from domain.wish import money as wish_money
 from core import places_client
-from ui_api import ListingStore, build_router as build_ui_router, day_steps, pin_error, plugin as ui_plugin, recap_facts, set_visit
+from ui_api import ListingStore, build_router as build_ui_router, day_steps, detail_view, note_fields, owner_note, pin_error, plugin as ui_plugin, recap_facts, set_visit
 
 @api_app.exception_handler(ArchiveDown)
 def _archive_down(_request, _error):
@@ -537,26 +538,42 @@ if _HAS_MCP:
         # Same body as POST /api/tools/real_estate/search (the filters used to be dropped on the way).
         return search_real_estate(RealEstateSearchRequest(**arguments))
 
-    def _mcp_scout_mark(house: str, mark: str = "", visit_at: str = "") -> dict:
+    def _house_key(house: str) -> str:
         from domain.listing_key import listing_key
         from domain.listing_url import normalize_listing_url
-        key = listing_key(normalize_listing_url(house)) if "/" in house else house.strip()
+        return listing_key(normalize_listing_url(house)) if "/" in house else house.strip()
+
+    def _mcp_scout_house(house: str) -> dict:
+        key = _house_key(house)
+        record = ui_store.find(key)
+        if not record:
+            return {"status": "error", "message": tr("listing not found")}
+        view = {**ui_store.view(key), **detail_view(record)}
+        kept = (record.get("payload") or {}).get("opinion") or {}
+        return {"status": "ok", "house": view["title"], "link": view["url"], "mark": view["flag"], "visit_at": view["visit_at"],
+                "facts": opinions.facts(view, scout_settings.wish().as_dict(), None, scout_settings.tastes()),
+                "what_you_think": {k: v for k, v in opinions.settled(kept, scout_settings.tastes()).items() if k in opinions.PARTS and v} if kept else {}}
+
+    def _mcp_scout_mark(house: str, mark: str = "", visit_at: str = "", note: str | None = None) -> dict:
+        key = _house_key(house)
         if not ui_store.find(key):
             return {"status": "error", "message": tr("listing not found")}
         if mark and mark not in ("favorite", "discarded", "none"):
             return {"status": "error", "message": "mark: favorite | discarded | none"}
-        if not mark and not visit_at:
+        if not mark and not visit_at and note is None:
             return {"status": "error", "message": tr("nothing to change")}
         try:
             when = datetime.fromisoformat(visit_at.replace("Z", "+00:00")) if visit_at and visit_at != "none" else None
         except ValueError:
             return {"status": "error", "message": tr("I did not understand the day of the visit")}
-        if mark:
-            ui_store.patch(key, {"user_flag": mark})
+        fields = {**({"user_flag": mark, "flagged_at": datetime.now(timezone.utc).isoformat()} if mark else {}), **(note_fields(note) if note is not None else {})}
+        if fields:
+            ui_store.patch(key, fields)
         if visit_at:
             set_visit(ui_store, agenda, key, when)
         view = ui_store.view(key)
-        return {"status": "ok", "house": view["title"], "mark": view["flag"], "visit_at": view["visit_at"]}
+        return {"status": "ok", "house": view["title"], "mark": view["flag"], "visit_at": view["visit_at"],
+                **({"note": owner_note(ui_store.find(key).get("payload") or {})} if note is not None else {})}
 
     def _mcp_scout_pin_set(name: str, address: str = "", icon: str = "", new_name: str = "") -> dict:
         try:
@@ -648,9 +665,19 @@ if _HAS_MCP:
                 clients=["*"], response_mode="oracle_natural", response_prompt="",
                 telegram_visible=True, telegram_group="houses",
                 telegram={"section": "Houses", "primary": 2}),
+        MCPTool(name="scout_house",
+                description="Everything known of ONE house: its facts, the text of the listing, what they said of it and what you "
+                            "think of it. Call it before you talk about a house with them.",
+                parameters={"type": "object", "properties": {"house": {"type": "string", "description": "Link of the listing"}}, "required": ["house"]},
+                handler=_mcp_scout_house,
+                title="Everything on a house", method="POST", read_only=True, path="/api/scout/house",
+                clients=["*"], response_mode="oracle_natural",
+                response_prompt="Say what matters of this house in a few lines: the main facts, what speaks for and against it.",
+                telegram_visible=True, telegram_group="houses",
+                telegram={"section": "Houses"}),
         MCPTool(name="scout_mark",
-                description="Mark one house for the user: they like it, discard it, or go and see it on a day (the visit "
-                            "also goes in their calendar). `house` = its link from scout_search. What the user looks "
+                description="Mark one house for the user: they like it, hide it (discarded), go and see it on a day (the visit "
+                            "also goes in their calendar), or write down what they say of it. `house` = its link from scout_search. What the user looks "
                             "for (towns, price, rooms, features) are settings scout.wish.*, not this tool.",
                 parameters={
                     "type": "object",
@@ -658,6 +685,7 @@ if _HAS_MCP:
                         "house": {"type": "string", "description": "Link of the listing"},
                         "mark": {"type": "string", "enum": ["favorite", "discarded", "none"], "description": "What they think of it (none = take the mark away)"},
                         "visit_at": {"type": "string", "description": "Day and hour of the visit, ISO 8601; «none» removes the visit"},
+                        "note": {"type": "string", "description": "What they think of this house, in their own words, tidy and short. It replaces the one of before: keep what still holds. Empty = take it away"},
                     },
                     "required": ["house"],
                 }, handler=_mcp_scout_mark,

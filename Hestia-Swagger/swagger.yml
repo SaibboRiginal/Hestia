@@ -7856,6 +7856,19 @@ paths:
       responses:
         "200": {description: "{status: started, trigger: user}"}
 
+  /api/scout/house:
+    post:
+      tags: [Scout]
+      summary: "MCP tool scout_house: everything known of one house (facts, text, what the owner said of it, the assistant's opinion)"
+      servers:
+        - url: http://localhost:19006
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [house], properties: {house: {type: string, description: link of the listing}}}
+      responses:
+        "200": {description: "{status, house, link, mark, visit_at, facts, what_you_think} or {status: error, message}"}
+
   /api/scout/mark:
     post:
       tags: [Scout]
@@ -7872,6 +7885,7 @@ paths:
                 house: {type: string, description: link of the listing}
                 mark: {type: string, enum: [favorite, discarded, none]}
                 visit_at: {type: string, description: "ISO 8601, or none"}
+                note: {type: string, description: what the owner says of this house; empty takes it away}
       responses:
         "200": {description: "{status, house, mark, visit_at}"}
 
@@ -8117,6 +8131,7 @@ paths:
               type: object
               properties:
                 flag: {type: string, enum: ["", favorite, discarded]}
+                note: {type: string, maxLength: 1500, description: "what the owner says of this house; empty takes it away"}
                 status: {type: string, enum: [available, in_negotiation, investment_occupied, sold, unknown]}
       responses:
         "200": {description: updated listing}

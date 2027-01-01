@@ -19,6 +19,8 @@ none invented. A missing fact is no reason, neither for nor against.
 quotes both. Also heating or rooms told in two ways. Land areas are already compared: leave them out of the doubts.
 - their_tastes (when given) wins over every rule here: what is under «a_plus» goes in «for», under «a_minus» in «against»,
 under «does_not_count» is never a reason and has no weight in the opinion.
+- they_said_of_this_house (when given): their own words on it. Take a stand on them in «opinion»: agree or not, and why. Their
+words are no fact of the house: never a reason by themselves.
 - about: what the reason is on, in general, 1 to 3 words, good for any other house («afternoon sun», «big garden»,
 «old boiler»), no number, no name. A topic of their_tastes fits: copy it as it is.
 - Never write the name of a field, nor «field». Say «the data of the listing» and «the text».
@@ -56,6 +58,8 @@ def facts(view: dict, wish: dict, roads: dict | None, tastes: dict | None = None
     out["they_look_for"] = {k: v for k, v in wish.items() if v}
     if tastes and any(tastes.values()):
         out["their_tastes"] = {name: tastes[k] for k, name in (("plus", "a_plus"), ("minus", "a_minus"), ("neutral", "does_not_count")) if tastes.get(k)}
+    if view.get("note_mine"):
+        out["they_said_of_this_house"] = view["note_mine"]
     if roads:
         out["ways"] = {**{p["name"]: _way(p) for p in roads["places"] if _way(p)},
                        **{f"nearest {s['kind']}": _way(s) for s in roads["services"] if _way(s)}}

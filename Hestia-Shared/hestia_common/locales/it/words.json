@@ -1850,6 +1850,9 @@
   "climatizzazione",
   "climatizz"
  ],
+ "scout.label.attic": [
+  "mansarda"
+ ],
  "scout.label.balcony": [
   "balcone"
  ],
@@ -1984,7 +1987,8 @@
   "terraz"
  ],
  "scout.label.total_floors": [
-  " piani"
+  " piani",
+  "piani edificio"
  ],
  "scout.label.usable_surface": [
   "calpestabili"

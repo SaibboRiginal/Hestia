@@ -44,6 +44,8 @@ export interface ListingDetail extends Listing {
   terrace: string | true | null; garden: string | true | null; cellar: string | true | null; windows?: string; works_done?: string;
   /** What comes from the text of the listing, not from its data: field → the words it was read from. */
   read: Record<string, string>; missing: string[]; text_read: boolean; tastes: Tastes;
+  /** What the owner said of this house, written down by the assistant. */
+  note_mine: string;
 }
 export interface Stats {
   total: number; new: number; favorites: number; discarded: number; available: number;
@@ -85,6 +87,11 @@ export function where(l: Listing): string {
 /** «Friday 26 at 18:00». */
 export const past = (iso: string) => new Date(iso).getTime() < Date.now();
 export const visitDay = (iso: string) => { const d = new Date(iso); return tr('{0} at {1}', d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' }), d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })); };
+
+export const MAPS = 'https://www.google.com/maps/search/?api=1&query=';
+/** A shop is looked for by its name, there; a pin of the owner has a name only they know, so its point is enough. */
+export const placeOnMaps = (p: { name: string; lat: number; lon: number; id?: string }) => p.id || !p.name ? `${MAPS}${p.lat},${p.lon}`
+  : `https://www.google.com/maps/search/${encodeURIComponent(p.name)}/@${p.lat},${p.lon},17z`;
 
 const SITES: [RegExp, string][] = [[/(^|\.)idealista\.it$/, 'Idealista'], [/(^|\.)immobiliare\.it$/, 'Immobiliare.it']];      // external-name: the sites' own names
 /** «Open on Idealista»: the words of the link to the listing. */

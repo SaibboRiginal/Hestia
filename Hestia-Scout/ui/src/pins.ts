@@ -8,10 +8,10 @@ type Draft = { id: string; name: string; icon: string; address: string; lat: num
 const NEW: Draft = { id: '', name: '', icon: '', address: '', lat: null, lon: null };
 
 export class ScoutPins extends LitElement {
-  static properties = { host: { attribute: false }, pins: { attribute: false }, icons: { attribute: false }, open: { type: Boolean }, pin: {}, spot: { attribute: false }, d: { state: true }, busy: { state: true } };
+  static properties = { host: { attribute: false }, pins: { attribute: false }, icons: { attribute: false }, open: { type: Boolean }, spot: { attribute: false }, d: { state: true }, busy: { state: true } };
   declare host: HestiaHost; declare pins: Pin[]; declare icons: string[]; declare open: boolean;
-  /** The pin to open at once (touched on the map) and the point just touched for the one being written. */
-  declare pin: string; declare spot: { lat: number; lon: number } | null;
+  /** The point just touched for the one being written. */
+  declare spot: { lat: number; lon: number } | null;
   declare d: Draft | null; declare busy: boolean;
   static styles = [tokens, kitStyles, css`
     .f, .l { display: grid; gap: 14px; } .l { gap: 8px; } p { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
@@ -20,11 +20,10 @@ export class ScoutPins extends LitElement {
     .c { display: flex; flex-wrap: wrap; gap: 7px; } .c button { width: 44px; height: 44px; font-size: 21px; border-radius: 13px; border: 1px solid var(--border-strong); background: var(--surface); cursor: pointer; } .c input { width: 92px; height: 44px; }
     .c button[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); } .c button:focus-visible { outline: 3px solid var(--focus-ring); } .k { font-weight: 600; font-size: 14.5px; margin-bottom: 7px; }
   `];
-  constructor() { super(); this.pins = []; this.icons = []; this.open = false; this.pin = ''; this.spot = null; this.d = null; this.busy = false; }
+  constructor() { super(); this.pins = []; this.icons = []; this.open = false; this.spot = null; this.d = null; this.busy = false; }
   willUpdate(ch: Map<string, unknown>) {
     if (!ch.has('open') || !this.open) return;
     if (this.spot) this.d = { ...(this.d ?? NEW), ...this.spot, address: '' };
-    else if (this.pin) this.edit(this.pins.find(p => p.id === this.pin));
     else if (!this.d?.name && !this.d?.id) this.d = null;
   }
   private edit(p?: Pin) { this.d = p ? { id: p.id, name: p.name, icon: p.icon, address: p.address, lat: null, lon: null } : { ...NEW, icon: this.icons[0] ?? '' }; }

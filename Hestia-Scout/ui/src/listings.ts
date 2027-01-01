@@ -22,16 +22,16 @@ export async function setFlag(el: HestiaElement, l: Listing, flag: Listing['flag
     return;
   }
   done({ ...l, ...r.data });
-  const text = next === 'favorite' ? tr('Added to favourites') : next === 'discarded' ? tr('House discarded') : tr('Mark removed');
+  const text = next === 'favorite' ? tr('Added to favourites') : next === 'discarded' ? tr('House hidden') : tr('Mark removed');
   el.host.toast(text, 'success', { label: tr('Undo'), run: async () => { const u = await send(before); if (u.ok) done({ ...l, ...u.data }); } });
 }
 
 export class ScoutListings extends HestiaElement {
-  static properties = { ...HestiaElement.properties, pinning: { state: true }, placing: { state: true }, pin: { state: true }, spot: { state: true }, items: { state: true }, total: { state: true }, o: { state: true }, q: { state: true }, sort: { state: true }, map: { state: true },
+  static properties = { ...HestiaElement.properties, pinning: { state: true }, placing: { state: true }, spot: { state: true }, items: { state: true }, total: { state: true }, o: { state: true }, q: { state: true }, sort: { state: true }, map: { state: true },
     loading: { state: true }, error: { state: true }, picked: { state: true }, wishing: { state: true }, cycling: { state: true } };
   declare items: Listing[]; declare total: number; declare o: Overview | null; declare q: string; declare sort: string; declare map: boolean;
   declare loading: boolean; declare error: string; declare picked: string; declare wishing: boolean; declare cycling: boolean;
-  declare pinning: boolean; declare placing: boolean; declare pin: string; declare spot: { lat: number; lon: number } | null;
+  declare pinning: boolean; declare placing: boolean; declare spot: { lat: number; lon: number } | null;
   private timer = 0;
   private turn = 0;
 
@@ -39,16 +39,17 @@ export class ScoutListings extends HestiaElement {
     .seg { display: flex; flex: none; padding: 3px; border-radius: 13px; background: var(--surface-2); } .seg button { border: 0; background: none; font: inherit; font-size: 14px; color: var(--text-2); height: 34px; padding: 0 15px; border-radius: 10px; cursor: pointer; }
     .seg [aria-pressed=true] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: var(--shadow-1); } button:focus-visible, .lc:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 1px; }
     .want { font-size: 16px; line-height: 2; } .want button { border: 0; font: inherit; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 9px; padding: 2px 9px; line-height: 1.45; cursor: pointer; margin-right: 5px; } .want button:hover { box-shadow: 0 0 0 1.5px var(--accent); }
-    .bar { display: flex; gap: 8px; align-items: center; } .bar input { flex: 0 1 300px; min-width: 0; height: 38px; border-radius: 13px; } .bar select { height: 38px; border-radius: 13px; }
+    .bar { display: flex; gap: 8px; align-items: center; } .bar input { flex: 0 1 300px; min-width: 0; height: 38px; border-radius: 13px; } .bar select { height: 38px; border-radius: 13px; } .bar .away { margin-left: auto; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 268px), 1fr)); gap: 16px; }
     .lc { padding: 11px; border-radius: var(--radius-xl); cursor: pointer; min-width: 0; } .lc:hover { border-color: var(--border-strong); } .lc.discarded, .lc.sold { opacity: .72; }
     .ph { width: 100%; aspect-ratio: 8 / 5; object-fit: cover; display: block; border-radius: calc(var(--radius-xl) - 8px); background: var(--surface-2); }
     .tx { padding: 11px 9px 5px; } .top { display: flex; align-items: center; gap: 7px; } .price { flex: 1; font-size: 21px; font-weight: 700; letter-spacing: -.01em; }
     .rb { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--text-2); cursor: pointer; } .rb:hover { color: var(--accent); } .rb[aria-pressed=true] { background: var(--accent); color: var(--accent-contrast); }
+    .ft { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 7px; } .lc:not(.row1), .lc:not(.row1) .tx { display: flex; flex-direction: column; } .lc:not(.row1) .tx { flex: 1; } .hide { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 11px; margin-right: -4px; border: 1px solid var(--border-strong); border-radius: 99px; background: none; color: var(--text-2); font: 500 13px/1 var(--font-sans); cursor: pointer; } .hide:hover { background: var(--surface-2); color: var(--text); }
     .tt { font-weight: 600; margin-top: 5px; } .fa { color: var(--text-3); font-size: 13.5px; margin-top: 3px; } .no { font-size: 13.5px; margin-top: 7px; }
     .split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; } scout-map { height: clamp(320px, calc(100dvh - 330px), 760px); position: sticky; top: 12px; }
     .rows { display: grid; gap: 11px; } .row1 { display: grid; grid-template-columns: 124px minmax(0, 1fr) auto; gap: 13px; align-items: center; padding: 10px; } .row1 .ph { aspect-ratio: 4 / 3; border-radius: 13px; } .row1 .price { font-size: 17px; } .row1 .tt { margin-top: 2px; font-weight: 500; font-size: 14px; } .row1 .no { margin-top: 4px; }
-    .row1 .bt { display: grid; gap: 8px; padding-right: 4px; } .out { display: inline-block; margin-top: 7px; font-size: 13.5px; font-weight: 600; color: var(--accent); }
+    .row1 .bt { align-self: start; padding: 4px 4px 0 0; } .out { min-width: 0; font-size: 13.5px; font-weight: 600; color: var(--accent); }
     .row1[data-on=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); } .lost { color: var(--text-3); font-size: 13.5px; margin: 10px 4px 0; } .more { align-self: center; }
     @media (max-width: 1000px) { .split { grid-template-columns: minmax(0, 1fr); gap: 12px; } scout-map { height: 46dvh; position: relative; top: 0; } }
     @media (max-width: 480px) { .seg button { flex: 1; } .want { line-height: 1.95; } .row1 { grid-template-columns: 104px minmax(0, 1fr) auto; } .bar input { flex: 1; } }
@@ -57,7 +58,7 @@ export class ScoutListings extends HestiaElement {
   constructor() {
     super();
     this.items = []; this.total = 0; this.o = null; this.q = ''; this.sort = 'best'; this.map = false; this.loading = true; this.error = ''; this.picked = ''; this.wishing = false; this.cycling = false;
-    this.pinning = false; this.placing = false; this.pin = ''; this.spot = null;
+    this.pinning = false; this.placing = false; this.spot = null;
   }
   private get flag() { return this.ctx?.query?.flag ?? ''; }
 
@@ -117,7 +118,7 @@ export class ScoutListings extends HestiaElement {
       const ahead = this.items.filter(l => l.visit_at && !past(l.visit_at)).length;
       return ahead ? tr('You go and see {0}.', n(ahead)) : o.visit ? tr('No visit ahead.') : tr('No visit arranged yet.');
     }
-    if (this.flag === 'discarded') return o.discarded ? tr('You discarded {0}.', n(o.discarded)) : tr('You discarded none.');
+    if (this.flag === 'discarded') return o.discarded ? tr('You hid {0}.', n(o.discarded)) : tr('You hid none.');
     if (this.flag === 'outside') return o.outside ? tr('I kept {0} apart.', n(o.outside)) : tr('I kept none apart.');
     if (this.flag === 'to_complete') return o.to_complete ? tr('{0} to complete.', n(o.to_complete)) : tr('Every house is complete.');
     if (!o.todo) return tr('No house to evaluate now.');
@@ -148,32 +149,37 @@ export class ScoutListings extends HestiaElement {
     if (l.visit_at) return html`<div class="no" style="color:var(--accent)">${tr('Visit: {0}', visitDay(l.visit_at))}</div>`;
     return l.note ? html`<div class="no" style="color:${TONE[l.note.tone] ?? 'inherit'}">${l.note.text}</div>` : nothing;
   }
-  private buttons(l: Listing) {
-    const mark = (e: Event, f: Listing['flag']) => { e.stopPropagation(); void setFlag(this, l, f, x => this.replace(x)); };
-    return html`<button class="rb" aria-pressed=${l.flag === 'favorite'} title=${l.flag === 'favorite' ? tr('alt::Remove from favorites') : tr('I like it')} aria-label=${tr('I like it')} @click=${(e: Event) => mark(e, 'favorite')}><hxk-icon name="heart" size="17"></hxk-icon></button>
-      <button class="rb" title=${l.flag === 'discarded' ? tr('Put back among the houses to evaluate') : tr('Discard')} aria-label=${l.flag === 'discarded' ? tr('Put back among the houses to evaluate') : tr('Discard')} @click=${(e: Event) => mark(e, 'discarded')}><hxk-icon name=${l.flag === 'discarded' ? 'refresh' : 'x'} size="16"></hxk-icon></button>`;
+  private mark(e: Event, l: Listing, f: Listing['flag']) { e.stopPropagation(); void setFlag(this, l, f, x => this.replace(x)); }
+  private heart(l: Listing) {
+    const on = l.flag === 'favorite';
+    return html`<button class="rb" aria-pressed=${on} title=${on ? tr('alt::Remove from favorites') : tr('I like it')} aria-label=${tr('I like it')} @click=${(e: Event) => this.mark(e, l, 'favorite')}><hxk-icon name="heart" size="17"></hxk-icon></button>`;
+  }
+  /** Last line of a house: its listing on the site, and out of the way with a word that says so. */
+  private foot(l: Listing) {
+    const hidden = l.flag === 'discarded';
+    return html`<div class="ft"><a class="out truncate" href=${l.url} target="_blank" rel="noopener" @click=${(e: Event) => e.stopPropagation()}>${siteLink(l)}</a>
+      <button class="hide" @click=${(e: Event) => this.mark(e, l, 'discarded')}><hxk-icon name=${hidden ? 'undo' : 'eye-off'} size="15"></hxk-icon>${hidden ? tr('house::Put it back') : tr('Hide')}</button></div>`;
   }
   private keys(l: Listing) { return (e: KeyboardEvent) => { if (e.key === 'Enter' && e.target === e.currentTarget) this.open(l); }; }
-  private out(l: Listing) { return html`<a class="out" href=${l.url} target="_blank" rel="noopener" @click=${(e: Event) => e.stopPropagation()}>${siteLink(l)}</a>`; }
   private card(l: Listing) {
     return html`<article class="card lc ${l.flag} ${l.status}" tabindex="0" aria-label=${l.title} @click=${() => this.open(l)} @keydown=${this.keys(l)}>${photo(l.image)}
-      <div class="tx"><div class="top"><span class="price">${l.price ? money(l.price) : tr('Price on request')}</span>${this.buttons(l)}</div>
-        <div class="tt truncate" title=${l.title}>${l.title}</div><div class="fa truncate">${where(l)}</div>${this.note(l)}${this.out(l)}</div></article>`;
+      <div class="tx"><div class="top"><span class="price">${l.price ? money(l.price) : tr('Price on request')}</span>${this.heart(l)}</div>
+        <div class="tt truncate" title=${l.title}>${l.title}</div><div class="fa truncate">${where(l)}</div>${this.note(l)}${this.foot(l)}</div></article>`;
   }
   private line(l: Listing) {
     return html`<article class="card lc row1 ${l.flag} ${l.status}" id="h-${l.id}" data-on=${l.id === this.picked} tabindex="0" aria-label=${l.title} @click=${() => this.open(l)} @keydown=${this.keys(l)}
         @pointerenter=${(e: PointerEvent) => { if (e.pointerType === 'mouse') this.picked = l.id; }} @focus=${() => (this.picked = l.id)}>${photo(l.image)}
-      <div><div class="price">${l.price ? money(l.price) : tr('Price on request')}</div><div class="tt truncate">${l.title}</div><div class="fa truncate">${where(l)}</div>${this.note(l)}${this.out(l)}</div><div class="bt">${this.buttons(l)}</div></article>`;
+      <div><div class="price">${l.price ? money(l.price) : tr('Price on request')}</div><div class="tt truncate">${l.title}</div><div class="fa truncate">${where(l)}</div>${this.note(l)}${this.foot(l)}</div><div class="bt">${this.heart(l)}</div></article>`;
   }
   private pick(id: string) { this.picked = id; this.renderRoot.querySelector(`#h-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   private onMap() {
     const placed = this.items.filter(l => l.lat != null && l.lon != null), lost = this.items.length - placed.length;
     const short = (p: number | null) => p ? (p >= 1000 ? tr('{0}k', num(Math.round(p / 1000))) : num(p)) : '?';
     return html`<div class="bar pins">${this.placing ? html`<b>${tr('Touch the point on the map')}</b><hxk-button @click=${() => { this.placing = false; this.pinning = true; }}>${tr('Cancel')}</hxk-button>`
-        : html`<hxk-button icon="map-pin" @click=${() => { this.pin = ''; this.spot = null; this.pinning = true; }}>${tr('My pins')}</hxk-button>`}</div>
+        : html`<hxk-button icon="map-pin" @click=${() => { this.spot = null; this.pinning = true; }}>${tr('My pins')}</hxk-button>`}</div>
       <div class="split">
       ${placed.length ? html`<scout-map ?dark=${this.ctx.theme === 'dark'} .points=${placed.map(l => ({ id: l.id, lat: l.lat!, lon: l.lon!, label: short(l.price), title: l.title, fav: l.flag === 'favorite' }))} .places=${this.o?.places ?? []} active=${this.picked} ?placing=${this.placing} @pick=${(e: CustomEvent) => this.pick(e.detail)}
-          @place=${(e: CustomEvent) => { this.pin = e.detail; this.spot = null; this.pinning = true; }} @spot=${(e: CustomEvent) => { this.spot = e.detail; this.placing = false; this.pinning = true; }}></scout-map>` : html`<hxk-state kind="empty" text=${tr('I do not know where these houses are.')}></hxk-state>`}
+          @spot=${(e: CustomEvent) => { this.spot = e.detail; this.placing = false; this.pinning = true; }}></scout-map>` : html`<hxk-state kind="empty" text=${tr('I do not know where these houses are.')}></hxk-state>`}
       <div><div class="rows">${this.items.map(l => this.line(l))}</div>${lost && placed.length ? html`<div class="lost">${tr('{0} without a place on the map: the listing does not say the address.', plural(lost, 'house', 'houses'))}</div>` : nothing}</div></div>`;
   }
   private body() {
@@ -190,18 +196,19 @@ export class ScoutListings extends HestiaElement {
   render() {
     if (this.error && !this.items.length) return html`<div class="page"><hxk-state kind=${this.error === 'offline' ? 'offline' : 'error'} @retry=${() => this.load()}></hxk-state></div>`;
     if (!this.o) return html`<div class="page"><hxk-state kind="loading"></hxk-state></div>`;
-    const many = this.total > 8 || !!this.q;
+    const many = this.total > 8 || !!this.q, hidden = this.flag === '' ? this.o.discarded : 0;
     return html`<div class="page">
       <hxk-hero kicker=${tr('House hunting')} heading=${this.heading()} sub=${this.under()}>
         <div class="seg" role="group" aria-label=${tr('How to see them')}><button aria-pressed=${!this.map} @click=${() => this.setMap(false)}>${tr('Grid')}</button><button aria-pressed=${this.map} @click=${() => this.setMap(true)}>${tr('Map')}</button></div></hxk-hero>
       ${this.flag === '' || this.flag === 'outside' ? this.want() : nothing}
       ${this.flag ? nothing : html`<hxk-job path="/api/ui/cycle" hint=${tr('New ones arrive by themselves, with the emails of the sites.')} @finished=${() => this.load()}>
         ${this.items.length ? html`<hxk-button size="sm" variant="ghost" icon="refresh" ?loading=${this.cycling} @click=${() => this.cycle()}>${tr('Check emails')}</hxk-button>` : nothing}</hxk-job>`}
-      ${many ? html`<div class="bar"><input type="search" placeholder=${tr('Search by street, area, title…')} aria-label=${tr('Search')} .value=${this.q} @input=${(e: any) => this.search(e.target.value)}>
-        <select aria-label=${tr('Sort')} @change=${(e: any) => { this.sort = e.target.value; void this.host.config.set('sort', this.sort); void this.load(); }}>${SORTS.map(([v, l]) => html`<option value=${v} ?selected=${v === this.sort}>${l}</option>`)}</select></div>` : nothing}
+      ${many || hidden ? html`<div class="bar">${many ? html`<input type="search" placeholder=${tr('Search by street, area, title…')} aria-label=${tr('Search')} .value=${this.q} @input=${(e: any) => this.search(e.target.value)}>
+        <select aria-label=${tr('Sort')} @change=${(e: any) => { this.sort = e.target.value; void this.host.config.set('sort', this.sort); void this.load(); }}>${SORTS.map(([v, l]) => html`<option value=${v} ?selected=${v === this.sort}>${l}</option>`)}</select>` : nothing}
+        ${hidden ? html`<hxk-button class="away" size="sm" variant="ghost" icon="eye-off" @click=${() => this.host.navigate('houses', { flag: 'discarded' })}>${tr('Hidden houses ({0})', hidden)}</hxk-button>` : nothing}</div>` : nothing}
       ${this.body()}
       <hxk-say placeholder=${tr('Show me only the ones with a garage…')} .hints=${{ page: 'houses', ...(this.flag ? { list: this.flag } : {}), ...(this.picked && this.map ? { house: this.items.find(l => l.id === this.picked)?.url ?? '' } : {}) }}></hxk-say>
-      <scout-pins .host=${this.host} .pins=${this.o.places ?? []} .icons=${this.o.pin_icons ?? []} .open=${this.pinning} .pin=${this.pin} .spot=${this.spot} @close=${() => (this.pinning = false)}
+      <scout-pins .host=${this.host} .pins=${this.o.places ?? []} .icons=${this.o.pin_icons ?? []} .open=${this.pinning} .spot=${this.spot} @close=${() => (this.pinning = false)}
         @touch-map=${() => { this.pinning = false; this.placing = true; }} @saved=${(e: CustomEvent<Pin[]>) => { this.o = { ...this.o!, places: e.detail }; }}></scout-pins>
       <scout-wish .host=${this.host} .wish=${this.o.wish} .open=${this.wishing} @close=${() => (this.wishing = false)}
         @saved=${(e: CustomEvent) => { this.wishing = false; this.setOverview(e.detail); window.setTimeout(() => void this.load(), 600); }}></scout-wish>

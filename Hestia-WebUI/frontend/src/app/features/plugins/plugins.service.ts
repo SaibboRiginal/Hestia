@@ -1,5 +1,5 @@
 import { MascotService } from '../../services/mascot.service';
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ApplicationRef, EnvironmentInjector, Injectable, computed, createComponent, effect, inject, signal, untracked } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -85,6 +85,8 @@ export class PluginsService {
   readonly side = signal<SideGroup[]>([]);
   readonly badges = signal<Record<string, number>>({});
   private connection = inject(ConnectionService);
+  private app = inject(ApplicationRef);
+  private injector = inject(EnvironmentInjector);
   readonly online = this.connection.online;
   /** What this device keeps of the modules (docs/work/2026-12-24-app-on-phone-and-tablet §3.3). */
   readonly copy = inject(DeviceCopy);
@@ -619,6 +621,24 @@ export class PluginsService {
         svc.assistant.open({ page: `plugin:${module}`, intent: 'ask', label: o.label, hints: { module, ...(o.hints ?? {}) }, prompt: o.prompt, suggestions: o.suggestions }),
       say: (text: string, hints?: Record<string, string | number>) =>
         svc.mascot.say(text, AssistantService.serialize({ page: `plugin:${module}`, intent: 'ask', hints: { module, ...(hints ?? {}) } })),
+      chat: (el: HTMLElement, o: { session: string; hints?: Record<string, string | number>; placeholder?: string; answered?: () => void }) => {
+        let end = () => { end = () => {}; gone = true; }, gone = false;
+        // Loaded when a page asks for it: the chat needs this service.
+        void import('../chat/page-chat.component').then(({ PageChatComponent }) => {
+          if (gone) return;
+          const c = createComponent(PageChatComponent, { environmentInjector: svc.injector });
+          c.setInput('session', `${module}-${o.session}`);
+          c.setInput('context', AssistantService.serialize({ page: `plugin:${module}`, intent: 'ask', hints: { module, ...(o.hints ?? {}) } }));
+          c.setInput('placeholder', o.placeholder ?? '');
+          if (o.answered) c.instance.answered.subscribe(o.answered);
+          const place = c.location.nativeElement as HTMLElement;
+          place.slot = 'chat';                     // in the light of the page's element: the site's styles reach it
+          svc.app.attachView(c.hostView);
+          el.appendChild(place);
+          end = () => { end = () => {}; c.destroy(); };
+        });
+        return () => end();
+      },
       side: (sections: { label?: string; month?: SideMonth; items: (Omit<SideLink, 'link' | 'query'> & { page?: string; query?: Record<string, string> })[] }[]) => {
         svc.side.set(sections.map(s => ({ ...s, items: s.items.map(i => ({ ...i, link: i.page ? svc.link(module, i.page) : '', query: i.query ?? {} })) })));
       },

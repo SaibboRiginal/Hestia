@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 3.4 |
+| **Version** | 3.5 |
 | **Source** | user via external chat |
 | **Status** | Built; the owner looks at the real pictures of the house page before the release |
 
@@ -141,3 +141,21 @@ His answer to the offer of §9: «Do everything you need to make it work». It d
   it at the end. On the phone it does not work: there are no such extensions.
 
 Accepted when: a real Immobiliare.it listing he opens is complete on its page.
+
+## 11. Hide, a livelier page, the chat in the listing, Google Maps (3.5)
+
+The owner tried the real site and the page (2026-12-31 and 2027-01-01).
+
+- **Immobiliare.it for real**: a real listing opened in the owner's own Edge arrived through the extension and was read whole:
+  price, rooms, floor, energy, costs, agency, photos, plans, text. Nothing about the browser is disguised.
+- **A «No» is an answer**: «Lift: No», «Terrace: No» are shown as no, not as «not stated» and not asked to the agency. A row that
+  a field of the page says already is not repeated; a row that says more stays.
+- **Hide** is a button with its word on every card, map row and listing; «Hidden» in the side bar and in the list shows them, with
+  «Put it back». The page never deletes them.
+- **Closed sections speak**: two columns of tiles with a coloured icon and what matters (facts, energy class, minutes, for and
+  against, price next to similar homes, what to ask).
+- **The chat inside the listing** is the site's own chat and write box (`host.chat`), one conversation for each house. What the
+  owner says of a house is kept as `owner_note`, shown as «You say», goes in the opinion, and the assistant reads the house with
+  `scout_house` and writes the note with `scout_mark`.
+- **Google Maps**: a touch on a shop or on a pin of the map opens it there (a shop by its name at that point, a pin of the owner by its point only); the
+  house has a button in the listing and one on the map. Pins are changed from «My pins».

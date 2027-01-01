@@ -975,3 +975,5 @@ browser had saved is taken once.
   gives a `problem`, otherwise off, slow or broken. A page read while a part is starting asks again by itself (4, 8, 16… 60 s) and says so.
 - **Downloads**: one line everywhere (`core/progress.ts`: size in kB, MB or GB, percent, speed, time left, «Stopped» with its reason) and «Try again» beside it.
 - **Secrets**: `<hx-secret>` (`ui/secret.component.ts`) for every token, key and password: login, guided setup, backup, Telegram.
+- **The chat in a module's page**: `features/chat/page-chat.component.ts` (`hx-page-chat`) is the same chat and write box with a
+  conversation of its own; a module asks for it with `host.chat` (`features/plugins/plugins.service.ts`). Its microphone dictates in the box.

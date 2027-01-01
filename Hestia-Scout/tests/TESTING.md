@@ -34,3 +34,6 @@ waits when the site is down, email photos, discarded houses that leave and do no
 
 The same file: a listing the owner opens is read without opening anything and without a notice, their mark stays, an empty page
 is nothing; a site that refuses is left alone for hours; only listings of the two sites are taken; the list «To complete»; a rental is left out by its contract, a home for sale with a tenant is not, and the answer says why.
+
+The same file (2027-01-01): what the owner says of a house is kept, reaches the opinion and can be taken away; a «No» in the rows of a
+listing is an answer, no row is told twice, a row that says more than the field stays, a name without letters is no agent.

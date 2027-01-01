@@ -7,7 +7,7 @@
 - [x] Tests, docs
 - [x] Idealista pages (4 real ones) and one real email of each site read correctly
 - [x] The assistant's search says how many houses there are and gives energy class and fees
-- [ ] A real Immobiliare.it page read by Hestia: the site shows a captcha to its browser; the owner chooses the way
+- [x] A real Immobiliare.it page read by Hestia, opened by the owner in his own Edge (2027-01-01)
 - [ ] Raspberry: release, link a computer that reads the pages, read the old Immobiliare.it emails again (his go)
 - [x] Old emails read again once, one blocked site does not stop the other
 - [x] `link.py`: Atlas alone linked to a central home, tried on the PC with a second Hub as the central
@@ -22,5 +22,7 @@
 - [x] Immobiliare.it tried again as in March (old profile, visible window): 403; not got round
 - [x] Same facts for both sites, facts from the text with their words, «not stated»; folding sections; tastes (page, Settings, assistant); tests and docs
 - [x] The owner said yes: Hestia reads the listings he opens himself (extension, Atlas, Scout, «To complete»); tried in a hidden Edge with made-up pages
-- [ ] The extension on his Edge and a real Immobiliare.it listing, with him; then the names of its contract and surface facts
+- [x] The extension and a real Immobiliare.it listing, opened by him in a trial copy; the faults it showed are fixed
+- [x] Hide with its word, livelier closed sections, chat in the listing, Google Maps on the map and as buttons; tests and docs
+- [ ] After the release: the extension added once to his everyday Edge; the chat in the listing with the real assistant and the microphone
 - [ ] The owner says yes to the new pictures; then release

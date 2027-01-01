@@ -34,7 +34,7 @@ from domain.listing_status import ListingStatus
 from domain.places import city_of
 from domain import opinion as opinions
 from domain.kinds import alike, at_auction, kind_of, not_shown_yet
-from domain.house_facts import complete, from_text
+from domain.house_facts import complete, from_text, rows_left, says_no
 from domain.wish import MUSTS, Wish, ground_floor, judge, money, no_lift
 from worker.sites.labels import has
 from worker.text_facts import text_to_read
@@ -168,7 +168,7 @@ def to_view(record: dict) -> dict:
     energy = p.get("energy") if isinstance(p.get("energy"), dict) else {}
     title = str(p.get("title") or "")
     text = from_text(p)
-    lift = True if specs.get("elevator") else False if no_lift(specs.get("floor")) or any(no_lift(f) for f in lines) else None
+    lift = True if specs.get("elevator") else False if no_lift(specs.get("floor")) or any(no_lift(f) for f in lines) or says_no(p, "elevator") else None
     read = {"lift": text["lift"]["quote"]} if lift is None and "lift" in text else {}
     lift = text["lift"]["value"] if read else lift
     return {
@@ -233,6 +233,20 @@ def _web(links: Any) -> list[str]:
     return [i for i in (links or []) if isinstance(i, str) and i.startswith("http")][:60]
 
 
+NOTE = 1500        # letters of what the owner says of one house
+
+
+def owner_note(payload: dict) -> str:
+    """What the owner said of this house, in their own words."""
+    kept = payload.get("owner_note")
+    return str(kept.get("text") or "") if isinstance(kept, dict) else ""
+
+
+def note_fields(text: str) -> dict:
+    """For Archive, that keeps the old value when the new one is empty: so a taken back note is a note without words."""
+    return {"owner_note": {"text": text.strip()[:NOTE], "at": datetime.now(timezone.utc).isoformat()}}
+
+
 def detail_view(record: dict) -> dict:
     view = to_view(record)
     p = record.get("payload") if isinstance(record.get("payload"), dict) else {}
@@ -259,10 +273,12 @@ def detail_view(record: dict) -> dict:
         "price_max": pricing.get("price_max"), "heating_expenses": pricing.get("heating_expenses"),
         "plans": _web(media.get("plans")), "videos": _web(media.get("videos")),
         "surfaces": [s for s in (p.get("surfaces") or []) if isinstance(s, dict) and s.get("name")],
+        "note_mine": owner_note(p),
     })
     view["features"] = not_shown_yet([str(f) for f in (p.get("additional_features") or [])][:40], view)
     view["text_read"] = not text_to_read(p)
-    return complete(view, p)
+    view = complete(view, p)
+    return {**view, "characteristics": rows_left(view["characteristics"], view)}
 
 
 # ── next to what the owner looks for ───────────────────────────────────────
@@ -593,6 +609,7 @@ class VisitBody(BaseModel):
 class ListingPatch(BaseModel):
     flag: str | None = None          # favorite | discarded | "" (clear)
     status: str | None = None        # ListingStatus value
+    note: str | None = Field(default=None, max_length=NOTE)      # what the owner says of this house; "" takes it away
 
 
 def to_look_at(views: list[dict]) -> list[dict]:
@@ -687,9 +704,11 @@ def build_router(store: ListingStore, run_cycle: Callable[[], dict], cycle_statu
                 fields["listing_status"] = ListingStatus(body.status).value
             except ValueError:
                 raise HTTPException(status_code=422, detail=tr("invalid status"))
+        if body.note is not None:
+            fields.update(note_fields(body.note))
         if not fields:
             raise HTTPException(status_code=422, detail=tr("nothing to change"))
-        return _public(store.patch(key, fields))
+        return _public({**store.patch(key, fields), **({"note_mine": body.note.strip()} if body.note is not None else {})})
 
     @router.get("/overview")
     def houses_overview():

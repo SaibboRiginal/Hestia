@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from hestia_common.i18n import words
-from worker.sites.labels import has
+from worker.sites.labels import has, label_is
 
 
 def _starts(key: str, text: str) -> bool:
@@ -61,7 +61,7 @@ def not_shown_yet(lines: list[str], view: dict) -> list[str]:
     out = []
     for line in lines:
         low = line.strip().lower()
-        told = (low in same or _starts("scout.kind.flat", low) or _starts("scout.kind.house", low)
+        told = (low in same or _starts("scout.kind.flat", low) and not label_is("attic", low) or _starts("scout.kind.house", low)
                 or any(has(label, low) and view.get(field) not in (None, "") for label, field in fields.items())
                 or "m²" in low and bool(view.get("surface_m2")) and not has("land", low)
                 or has("elevator", low) and view.get("lift") is not None

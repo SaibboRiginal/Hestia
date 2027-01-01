@@ -138,7 +138,8 @@ Provider keys live only in Oracle (`ORACLE_KEY_<NAME>`). (Previously Scout embed
 | `GET` | `/api/ui/listings/{key}/opinion` | The assistant's opinion: `state` ok, thinking (ask again), error |
 | `POST` | `/api/scout/unread-pages` | Agenda, every half hour: pages left behind are read when Atlas answers again |
 | `POST` | `/api/scout/opened-page` | A listing the owner opened in their own browser (`{url, html}`, from Atlas): read as it is, no page is opened. A known house is completed, another one joins the list without a notice, a rental is left out (the contract decides; without one, the price and the title) and the answer says so |
-| `POST` | `/api/scout/mark` | MCP tool `scout_mark`: `{house, mark?, visit_at?}` |
+| `POST` | `/api/scout/mark` | MCP tool `scout_mark`: `{house, mark?, visit_at?, note?}`; `note` = what the owner says of that house (`owner_note`) |
+| `POST` | `/api/scout/house` | MCP tool `scout_house`: `{house}` → every fact, the text, the owner's note, the kept opinion |
 | `POST/DELETE` | `/api/ui/listings/{key}/favorite` | Quick action "Preferita" and its undo |
 | `GET` | `/api/ui/stats?city=` | KPI, new per week (8), by status, price by city, cities |
 | `GET` | `/api/ui/quick/new` | Home chips: newest listings not yet marked |
@@ -449,3 +450,7 @@ their email; there a touch opens the listing in the owner's browser, and the ext
 answers Atlas with its check is left alone for six hours (`REFUSED_SECONDS`), the houses stay planned.
 
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute». «Check emails» is a `LongJob`: `GET /api/ui/cycle` tells the step, how many emails out of how many, the new houses found, why it did not work and when it tries again; the page «Houses» draws it with `<hxk-job>` instead of a message that disappears. Each house of the lists is taken for use without network (`on_device(each=…)`).
+
+**In the page (2027-01-01)**: «Hide» on every card, row and listing, «Hidden» to see them again; closed sections show their main facts;
+«Let's talk about this house» is the site's chat (`host.chat`) with one conversation for each house; on the map a touch on a shop or a pin
+opens Google Maps, and the chosen house has its own button.

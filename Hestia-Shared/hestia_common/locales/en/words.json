@@ -1744,6 +1744,9 @@
  "scout.label.air_conditioning": [
   "air conditioning"
  ],
+ "scout.label.attic": [
+  "attic"
+ ],
  "scout.label.balcony": [
   "balcony"
  ],
@@ -1862,7 +1865,8 @@
  ],
  "scout.label.total_floors": [
   " floors",
-  " storeys"
+  " storeys",
+  "building floors"
  ],
  "scout.label.usable_surface": [
   "usable"
