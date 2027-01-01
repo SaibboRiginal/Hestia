@@ -252,6 +252,8 @@ For who trains with the gym's own app and types nothing there. `app/core/after.p
   save a finished workout of that day (`After.sets_done`); told in more messages they end in the same one.
 - Sets written the other way round («4x8 60kg», «60 kg 4x8», «4x8x60») are read as weight x reps x sets (`weight_first`); a
   sentence with bare numbers («4 sets of 8 with 60») is given back as not understood, never saved as repetitions.
+- Short names mean the common exercise («bench», «row», «curl», «rematore»: `hercules.exercise.<slug>` in `words.json`, read at
+  every search, also for a store seeded before); only then the closest name.
 - A set logged wrong: `fitness_fix_set` / `POST /sessions/fix-set` (`exercise`, `number` from 1 or empty = the last, `weight`, `reps`,
   `remove`), in the workout in progress or in the last one done. Both answers carry `sets_now`, every set as it stands.
 - Chat and Telegram: tool `fitness_log_done`, the assistant asks the few questions by herself.

@@ -741,10 +741,12 @@
   "pull apart con elastico"
  ],
  "hercules.exercise.barbell_curl": [
-  "curl con bilanciere"
+  "curl con bilanciere",
+  "curl bicipiti"
  ],
  "hercules.exercise.barbell_row": [
-  "rematore con bilanciere"
+  "rematore con bilanciere",
+  "rematore"
  ],
  "hercules.exercise.barbell_shrug": [
   "scrollate con bilanciere"
@@ -818,7 +820,8 @@
  ],
  "hercules.exercise.deadlift": [
   "stacco da terra",
-  "stacco"
+  "stacco",
+  "stacchi"
  ],
  "hercules.exercise.decline_bench_press": [
   "panca declinata con bilanciere"
@@ -869,7 +872,8 @@
   "lat machine avanti"
  ],
  "hercules.exercise.lateral_raise": [
-  "alzate laterali con manubri"
+  "alzate laterali con manubri",
+  "alzate laterali"
  ],
  "hercules.exercise.leg_curl_lying": [
   "leg curl sdraiato"
@@ -970,7 +974,8 @@
   "tirate al mento"
  ],
  "hercules.exercise.walking_lunge": [
-  "affondi in camminata"
+  "affondi in camminata",
+  "affondi"
  ],
  "hercules.exercise.weighted_dip": [
   "dip zavorrati"

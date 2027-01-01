@@ -611,17 +611,22 @@
  ],
  "hercules.exercise.back_squat": [
   "back squat",
-  "squat"
+  "squat",
+  "squats"
  ],
  "hercules.exercise.band_pull_apart": [
   "band pull apart"
  ],
  "hercules.exercise.barbell_curl": [
-  "barbell curl"
+  "barbell curl",
+  "curl",
+  "curls"
  ],
  "hercules.exercise.barbell_row": [
   "barbell row",
-  "bent over row"
+  "bent over row",
+  "row",
+  "rows"
  ],
  "hercules.exercise.barbell_shrug": [
   "barbell shrug"
@@ -630,7 +635,8 @@
   "bench dip"
  ],
  "hercules.exercise.bench_press": [
-  "bench press"
+  "bench press",
+  "bench"
  ],
  "hercules.exercise.bodyweight_squat": [
   "air squat",
@@ -713,7 +719,8 @@
   "dead bug"
  ],
  "hercules.exercise.deadlift": [
-  "deadlift"
+  "deadlift",
+  "deadlifts"
  ],
  "hercules.exercise.decline_bench_press": [
   "decline bench press"
@@ -723,7 +730,8 @@
  ],
  "hercules.exercise.dip": [
   "dips",
-  "chest dip"
+  "chest dip",
+  "dip"
  ],
  "hercules.exercise.ez_curl": [
   "ez bar curl"
@@ -795,7 +803,8 @@
  ],
  "hercules.exercise.lateral_raise": [
   "lateral raise",
-  "side raise"
+  "side raise",
+  "lateral raises"
  ],
  "hercules.exercise.leg_curl_lying": [
   "lying leg curl"
@@ -853,10 +862,15 @@
   "preacher curl"
  ],
  "hercules.exercise.pull_up": [
-  "pull up"
+  "pull up",
+  "pullup",
+  "pull ups",
+  "pullups"
  ],
  "hercules.exercise.push_up": [
-  "push up"
+  "push up",
+  "push ups",
+  "pushups"
  ],
  "hercules.exercise.rack_pull": [
   "rack pull"
@@ -946,7 +960,8 @@
   "upright row"
  ],
  "hercules.exercise.walking_lunge": [
-  "walking lunge"
+  "walking lunge",
+  "lunges"
  ],
  "hercules.exercise.weighted_dip": [
   "weighted dip"
