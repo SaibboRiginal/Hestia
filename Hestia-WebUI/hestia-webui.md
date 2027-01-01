@@ -121,7 +121,7 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
     Without network a tap goes to the module's own call, which waits on the device (`TodayService.act`).
   - `TilesService` and `TodayService` draw at once from a small copy in this browser, written only through `PluginsService.forDevice`
     (what a module hides, and the modules that keep nothing, are never in it; nor is the assistant's sentence), then the true answers come.
-  - On a holiday `decor.component` hangs a garland and something on the cards, the greeting is the one of the day (Aphrodite `decor`, `greeting`).
+  - On a holiday `decor.component` hangs a garland and something on the cards (its glow is two strips faded by the graphics chip, never single pieces of a drawing), the greeting is the one of the day (Aphrodite `decor`, `greeting`).
 - **Widgets** (`/home`, listed under Home) = quick-action strip + dashboard grid; until edited it is composed from widgets
   marked `auto` of the domain modules. A ready-made *Sistema* dashboard (`/d/system`) takes the core modules' `auto`
   widgets (hidden while there is none; deleting it leaves a `removed` marker in `webui.dashboards`). Other dashboards at `/d/:id` (listed in the Oggi panel). Edit mode: add, drag, size, configure,
@@ -217,6 +217,9 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
     pointer for at most 6 s; a click on an empty place calls it; shaken in the hand it is dizzy; shaken in front of it = it runs after it, and gives up when the game stops. A pointer used for work is never chased.
   - 2027-01-01: no strip at the bottom of `main` is reserved for them (it was an empty band under the chat box): the room is
     `--foot-inset`, inside what scrolls. In the Chat on a phone they are not drawn (`appearance-layer.component.ts`).
+  - 2027-01-01: words count too. `World.texts` holds where the letters are: nobody rests in front of them, and when the page changes
+    under it the pet takes a few steps to the closest free place, also while the owner writes. With words and buttons everywhere (a
+    phone) the assistant looks in from the side of the window, half out. The loop never runs inside Angular, whoever starts it.
   - 2026-12-24, after the owner's test: a menu entry, a title or a button without a box counts as a block only for what
     is written in it (`World.inside`), never for an edge nobody sees; no step is planned beyond the sides of the window
     (`REACH.x1/x2`) and a body that does not advance gives up; on a page made only of cards the pet may stand over a card.

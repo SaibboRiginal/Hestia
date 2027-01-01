@@ -23,13 +23,23 @@ const STEP = 34;
       @for (p of parts(); track p.x) {
         <g [attr.transform]="'translate(' + p.x + ' ' + p.y + ')'">
           @if (shape(); as d) { <path [attr.d]="d" [attr.fill]="p.c" opacity=".92" /> }
-          @else { <circle cy="7" r="11" [attr.fill]="p.c" opacity=".2" class="glow" [style.animation-delay.s]="-p.x % 5" /><circle cy="7" r="3.800" [attr.fill]="p.c" /> }
+          @else { <circle cy="7" r="3.800" [attr.fill]="p.c" /> }
         </g>
       }
-    </svg>`,
+    </svg>
+    @if (!shape()) {
+      @for (turn of [0, 1]; track turn) {
+        <svg class="glow" [style.animation-delay.s]="-turn * 1.6" [attr.width]="width" height="52" [attr.viewBox]="'0 0 ' + width + ' 52'">
+          @for (p of parts(); track p.x; let i = $index) { @if (i % 2 === turn) { <circle [attr.cx]="p.x" [attr.cy]="p.y + 7" r="11" [attr.fill]="p.c" opacity=".48" /> } }
+        </svg>
+      }
+    }`,
   styles: [`
     :host { position: absolute; inset: 0 0 auto; height: 52px; overflow: hidden; pointer-events: none; z-index: 0; }
-    .glow { animation: glow 3.2s ease-in-out infinite; } @keyframes glow { 50% { opacity: .42; } }
+    svg { position: absolute; left: 0; top: 0; }
+    /* Two strips of light that breathe in turn, each one moved by the graphics chip: eighty circles animated one by one inside a
+       drawing were painted again by the processor at every frame, half of the time of a phone (2027-01-01). */
+    .glow { opacity: .42; animation: glow 3.2s ease-in-out infinite; will-change: opacity; } @keyframes glow { 50% { opacity: .9; } }
     :host-context([data-motion=none]) .glow { animation: none; } @media (prefers-reduced-motion: reduce) { .glow { animation: none; } }
   `],
 })
