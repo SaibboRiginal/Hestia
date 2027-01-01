@@ -816,3 +816,5 @@ written in plain English in the module and translated where it is shown.
 **2026-12-31** (dossier `docs/work/2026-12-31-service-limits`): Italian texts of the limits of each service and of the busy graphics card. SDK: `<hxk-limits .windows @limit-change>` (how far a service may be used, one row per limit; pages Models and Voice) and `atTime(iso)` («at 14:05», «on 19/11 at 09:00»).
 
 **2027-01-01** (dossier `docs/work/2026-12-31-strata`): Italian texts of favourites and visits in the list of houses told in chat.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-new-year-fireworks`): Italian name of the effect «Fireworks». No library change.

@@ -12,7 +12,7 @@ for _p in (str(_ROOT), str(_ROOT.parent / "Hestia-Shared")):
 from hestia_common.module_kit import FakeArchive, Invalid, NotFound, Store
 
 from app.core.characters import ANIMATIONS
-from app.core.service import Appearance, easter, holiday, season
+from app.core.service import BUILTIN, EFFECTS, Appearance, decor, easter, holiday, season
 
 pytestmark = pytest.mark.unit
 
@@ -37,6 +37,12 @@ def test_calendar_rules():
     assert holiday(date(2027, 1, 7)) is None and holiday(date(2026, 10, 31)) == "halloween"
     assert holiday(date(2026, 4, 6)) == "easter" and season(date(2026, 7, 1)) == "summer"
     assert season(date(2026, 12, 25)) == "winter"
+
+
+def test_new_year_has_fireworks_and_a_birthday_confetti():
+    assert BUILTIN["new_year"]["effect"] == "fireworks" and BUILTIN["birthday"]["effect"] == "confetti"
+    assert all(p["effect"] in EFFECTS for p in BUILTIN.values())
+    assert decor("mine", "fireworks") == decor("new_year")
 
 
 def test_moment_wins_and_choice_off_is_standard(ap):

@@ -22,7 +22,7 @@ from .studio import Studio
 
 logger = logging.getLogger("hestia_aphrodite.service")
 
-EFFECTS = ("none", "snow", "leaves", "petals", "sun", "hearts", "confetti", "pumpkins", "stars")
+EFFECTS = ("none", "snow", "leaves", "petals", "sun", "hearts", "confetti", "pumpkins", "stars", "fireworks")
 CLIENTS = {"webui": "Site"}
 
 
@@ -47,7 +47,7 @@ BUILTIN: dict[str, dict] = {
                    "prompt": "soft festive birthday background, balloons, warm light, minimal, no text"},
     "event": {"name": "Special day", "palette": {"accent": "#7C3AED"}, "effect": "stars",
                "prompt": "soft celebratory background, gentle sparkles, minimal, no text"},
-    "new_year": {"name": "New Year", "palette": {"accent": "#CA8A04", "accent2": "#1E3A8A"}, "effect": "confetti",
+    "new_year": {"name": "New Year", "palette": {"accent": "#CA8A04", "accent2": "#1E3A8A"}, "effect": "fireworks",
                   "prompt": "new year night, gold fireworks, elegant minimal, no text"},
     "christmas": {"name": "Christmas", "palette": {"accent": "#B91C1C", "accent2": "#166534"}, "effect": "snow",
                "prompt": "cozy christmas, warm lights, snow, minimal illustration, no text"},
@@ -72,7 +72,7 @@ DECOR: dict[str, dict] = {
     "valentines": {"garland": "hearts", "topping": ""}, "easter": {"garland": "eggs", "topping": "petals"},
     "halloween": {"garland": "pumpkins", "topping": "leaves"}, "spring": {"garland": "", "topping": "petals"},
     "autumn": {"garland": "", "topping": "leaves"}}
-DECOR_OF_EFFECT = {"snow": "christmas", "hearts": "valentines", "pumpkins": "halloween", "confetti": "birthday", "stars": "event",
+DECOR_OF_EFFECT = {"snow": "christmas", "hearts": "valentines", "pumpkins": "halloween", "confetti": "birthday", "stars": "event", "fireworks": "new_year",
                    "leaves": "autumn", "petals": "spring"}
 
 
