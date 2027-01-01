@@ -19,7 +19,8 @@ from .service import BackupService, JobBusy, _short, now_iso
 logger = logging.getLogger("hestia_archive.backup")
 
 #: They change by themselves all day: alone they are no reason to write a new copy (a microSD wears out by writing).
-NOISY = ("llm_usage", "presence_changes", "presence_signals", "presence_snapshot", "outbound_events", "dispatch_logs")
+NOISY = ("llm_usage", "background_calls", "presence_changes", "presence_signals", "presence_snapshot",
+         "outbound_events", "dispatch_logs")
 KEEP = 3
 
 

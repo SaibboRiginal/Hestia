@@ -24,6 +24,8 @@ export { HxkField, HxkImagePicker } from './kit/forms';
 export { HxkSecret, HxkCopy } from './kit/secret';
 export { HxkJob, bytes, canRetry, downloadLine } from './kit/progress';
 export type { DownloadState } from './kit/progress';
+export { HxkDoing, DoingNow, clockTime, lasted } from './kit/doing';
+export type { DoingJob } from './kit/doing';
 export { HxkQuicklog } from './kit/quicklog';
 export { HxkChain } from './kit/chain';
 export { HxkLimits, atTime } from './kit/limits';
@@ -42,6 +44,7 @@ import { HxkDialog } from './kit/dialog';
 import { HxkField, HxkImagePicker } from './kit/forms';
 import { HxkCopy, HxkSecret } from './kit/secret';
 import { HxkJob } from './kit/progress';
+import { HxkDoing } from './kit/doing';
 import { HxkQuicklog } from './kit/quicklog';
 import { HxkChain } from './kit/chain';
 import { HxkLimits } from './kit/limits';
@@ -54,7 +57,7 @@ definePlugin({
   'hxk-icon': HxkIcon, 'hxk-button': HxkButton, 'hxk-badge': HxkBadge, 'hxk-card': HxkCard, 'hxk-stat': HxkStat,
   'hxk-state': HxkState, 'hxk-list': HxkList, 'hxk-chart': HxkChart, 'hxk-field': HxkField, 'hxk-secret': HxkSecret, 'hxk-copy': HxkCopy, 'hxk-job': HxkJob,
   'hxk-image-picker': HxkImagePicker, 'hxk-quicklog': HxkQuicklog, 'hxk-chain': HxkChain, 'hxk-connections': HxkConnections, 'hxk-models': HxkModels,
-  'hxk-page-head': HxkPageHead, 'hxk-empty': HxkEmpty, 'hxk-hero': HxkHero, 'hxk-say': HxkSay, 'hxk-dialog': HxkDialog, 'hxk-limits': HxkLimits,
+  'hxk-page-head': HxkPageHead, 'hxk-empty': HxkEmpty, 'hxk-hero': HxkHero, 'hxk-say': HxkSay, 'hxk-dialog': HxkDialog, 'hxk-limits': HxkLimits, 'hxk-doing': HxkDoing,
 });
 
 export const SDK_VERSION = '1';

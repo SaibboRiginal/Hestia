@@ -29,6 +29,8 @@ def ollama_post(url: str, payload: dict, timeout: float) -> dict:
         response = requests.post(url, json=payload, timeout=(min(CONNECT_SEC, timeout), timeout))
         response.raise_for_status()
         return response.json() or {}
+    from core.services import background_jobs
+    background_jobs.state(background_jobs.RUNNING)
     body = {**payload, "stream": True}
     started = time.monotonic()
     texts: list[str] = []
@@ -50,6 +52,8 @@ def ollama_post(url: str, payload: dict, timeout: float) -> dict:
                 chunk = json.loads(line)
             except ValueError:
                 continue
+            said = chunk.get("message") if isinstance(chunk.get("message"), dict) else {}
+            background_jobs.piece(chunk.get("response") or said.get("content"), chunk.get("thinking") or said.get("thinking"))
             texts.append(str(chunk.get("response") or ""))
             thoughts.append(str(chunk.get("thinking") or ""))
             msg = chunk.get("message")

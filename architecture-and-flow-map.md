@@ -316,7 +316,7 @@ the owner: Oracle adds who speaks and the personal «Language»), Forge and Ward
 `forge.code`) and declare it in their Hub registration (`capabilities.llm_usecases`, `hestia_common.oracle_usecases`);
 Oracle maps each use case to a named chain of provider/model steps (quota skip) and a brain mode (interna / esterna =
 Claude Code or Codex with Hestia's tools over MCP), all chosen in the page Models, never env in the caller.
-Every call becomes a usage row in Archive (`llm-usage`, panel Cervello → Uso).
+Every call becomes a usage row in Archive (`llm-usage`, panel Cervello → Uso). Outside the owner's chat its words go to `background-store` too: page «What I'm doing» and, through Athena, the diary.
 Lists of models: site → Oracle `/api/ui/models/list` → the service itself (Models API, Ollama, the `claude` program's
 handshake); «Update the list of models» → `/api/ui/models/list/refresh` → npm registry → a newer copy of the program.
 

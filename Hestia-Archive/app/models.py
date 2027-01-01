@@ -636,6 +636,28 @@ class LLMUsage(Base):
     detail = Column(String, nullable=True)
 
 
+class BackgroundCall(Base):
+    """One question Oracle asked to the models outside the owner's chat (docs/work/2027-01-01-what-i-am-doing). The
+    exchanges of one piece of work share ``job``. ``words`` (question, reasoning, steps, answer) and ``said`` are emptied
+    after the days Oracle sends with each write; the row stays as long as the usage rows do."""
+    __tablename__ = "background_calls"
+
+    id = Column(Integer, primary_key=True)
+    uid = Column(String, nullable=False, unique=True)
+    job = Column(String, nullable=False, index=True)
+    at = Column(DateTime(timezone=True), nullable=False, index=True)
+    duration_ms = Column(Integer, nullable=False, default=0)
+    module = Column(String, nullable=False)
+    use_case = Column(String, nullable=False)
+    title = Column(String, nullable=True)              # English label or the owner's own name of a routine
+    provider = Column(String, nullable=True)
+    model = Column(String, nullable=True)
+    outcome = Column(String, nullable=False, default="ok")   # ok | failed
+    detail = Column(String, nullable=True)
+    said = Column(String, nullable=True)               # first words of the answer
+    words = Column(JSONB(none_as_null=True), nullable=True)
+
+
 # ── Generic module stores (same shape and protocol as the Hercules/self care/wardrobe stores) ────
 # One table per owner module; Archive only stores, the owner module gives every kind its meaning.
 
