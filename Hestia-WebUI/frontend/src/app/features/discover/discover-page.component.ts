@@ -47,7 +47,7 @@ import { tr, TrPipe } from '../../core/i18n';
     </div>`,
   styles: [`
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .body { flex: 1; overflow: auto; padding: 18px 24px 32px; display: flex; flex-direction: column; gap: 20px; }
+    .body { flex: 1; overflow: auto; padding: 18px 24px var(--foot-inset, 32px); display: flex; flex-direction: column; gap: 20px; }
     .search { position: relative; max-width: 520px; }
     .search hx-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--text-3); }
     .search input { width: 100%; padding-left: 34px; }
@@ -60,7 +60,7 @@ import { tr, TrPipe } from '../../core/i18n';
     .d { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; flex: 1; }
     .f { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
     .r { flex: 1; font-size: 12px; color: var(--text-3); }
-    @media (max-width: 720px) { .body { padding: 14px 12px 28px; } }
+    @media (max-width: 720px) { .body { padding: 14px 12px var(--foot-inset, 28px); } }
   `],
 })
 export class DiscoverPageComponent implements OnInit {

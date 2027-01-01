@@ -213,6 +213,8 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
   - `hand.ts`: the pointer as a character sees it. Passing = the pet turns to look; stopped close = a paw (at most every 9 s); stopped
     overhead = a hop; stroked = it purrs; a click = a caress, then a hop, then (6 in 5 s) it sulks and leaves; after a click it runs along with the
     pointer for at most 6 s; a click on an empty place calls it; shaken in the hand it is dizzy; shaken in front of it = it runs after it, and gives up when the game stops. A pointer used for work is never chased.
+  - 2027-01-01: no strip at the bottom of `main` is reserved for them (it was an empty band under the chat box): the room is
+    `--foot-inset`, inside what scrolls. In the Chat on a phone they are not drawn (`appearance-layer.component.ts`).
   - 2026-12-24, after the owner's test: a menu entry, a title or a button without a box counts as a block only for what
     is written in it (`World.inside`), never for an edge nobody sees; no step is planned beyond the sides of the window
     (`REACH.x1/x2`) and a body that does not advance gives up; on a page made only of cards the pet may stand over a card.
@@ -437,6 +439,8 @@ Codex / Claude Code style page for Forge, Hestia's self-development engine:
   The title says what is inside: «Ragionamento · N passi · M strumenti» only when the model really reasoned (N =
   reasoning steps), «Strumenti usati · M» when the trace holds tool calls alone; an empty frame is not a step
   (docs/work/2026-11-11-empty-reasoning).
+- Every menu and panel (`hx-popover`, `hx-menu`) opens beside its button in the browser's top layer (`ui/beside.ts`): under it or
+  above it, whole inside the window.
 - Header `<hx-chat-context>`: ring with the % of the context window of the provider in use; popover with
   provider/model and billing kind, a coloured bar of what the last prompt was made of (instructions, tools of the
   turn, history, your message, tool results, free space) with a legend whose rows add up to the total, where the

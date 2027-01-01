@@ -48,7 +48,7 @@ import { TrPipe } from '../../core/i18n';
     </div>`,
   styles: [`
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .body { flex: 1; overflow: auto; padding: 18px 24px 32px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); align-content: start; }
+    .body { flex: 1; overflow: auto; padding: 18px 24px var(--foot-inset, 32px); display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); align-content: start; }
     .mod { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
     h2 { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; } h2 hx-icon { color: var(--accent); }
     .d { font-size: 12.5px; color: var(--text-3); }
@@ -64,7 +64,7 @@ import { TrPipe } from '../../core/i18n';
     .pg:hover .pin, .pin:focus-visible, .pin.on { opacity: 1; } .pin.on { color: var(--accent); }
     .pin:hover { background: var(--surface-3); color: var(--text); }
     @media (hover: none) { .pin { opacity: .6; } }
-    @media (max-width: 720px) { .body { padding: 14px 12px 28px; } }
+    @media (max-width: 720px) { .body { padding: 14px 12px var(--foot-inset, 28px); } }
   `],
 })
 export class SystemPageComponent {

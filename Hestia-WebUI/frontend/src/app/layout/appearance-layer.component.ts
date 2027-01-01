@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, linkedSignal, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -14,6 +14,7 @@ import { AppearanceService } from '../services/appearance.service';
  * page (`<hx-characters>`, dossier 2026-12-22-mascot-game).
  * What falls is `<hx-falling>`. With «reduce motion» or the «Animations: reduced» knob the effect is off.
  */
+const PHONE = '(max-width: 860px)';
 const first = (url: string) => url === '/' || url.startsWith('/today') || url.startsWith('/home');
 
 @Component({
@@ -28,7 +29,7 @@ const first = (url: string) => url === '/' || url.startsWith('/today') || url.st
         @if (kind(); as k) { <div class="fx" aria-hidden="true" (animationend)="ended($event)"><hx-falling [kind]="k" /></div> }
       }
     }
-    @defer (on idle) { <hx-characters /> }`,
+    @if (!crowded()) { @defer (on idle) { <hx-characters /> } }`,
   styles: [`
     .fx, .sun { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
     .fx { animation: hx-fx-life 11s var(--ease) forwards; }
@@ -44,10 +45,21 @@ export class AppearanceLayerComponent {
   /** The light effect lives on Today and Home only (proposal 4). */
   readonly onHome = toSignal(this.router.events.pipe(filter(e => e instanceof NavigationEnd),
     map(() => first(this.router.url))), { initialValue: first(this.router.url) });
+  /** The Chat on a phone: the conversation and its box take the whole width, whoever stands there covers a word or a button. */
+  private readonly narrow = signal(matchMedia(PHONE).matches);
+  private readonly inChat = toSignal(this.router.events.pipe(filter(e => e instanceof NavigationEnd),
+    map(() => this.router.url.startsWith('/chat'))), { initialValue: this.router.url.startsWith('/chat') });
+  readonly crowded = computed(() => this.narrow() && this.inChat());
   readonly effect = this.look.lightEffect;
   /** The effect has faded out: its elements leave the page, so nothing keeps moving unseen. A new visit starts it again. */
   readonly over = linkedSignal({ source: () => [this.effect(), this.onHome()], computation: () => false });
   readonly kind = computed(() => { const e = this.effect(); return falls(e) ? e : null; });
+
+  constructor() {
+    const m = matchMedia(PHONE), on = () => this.narrow.set(m.matches);
+    m.addEventListener('change', on);
+    inject(DestroyRef).onDestroy(() => m.removeEventListener('change', on));
+  }
 
   ended(e: AnimationEvent): void { if (e.target === e.currentTarget) this.over.set(true); }
 }
